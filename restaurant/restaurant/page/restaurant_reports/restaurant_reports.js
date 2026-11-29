@@ -91,7 +91,7 @@
             { fieldname: "item_group", label: __("Grupo de productos"), fieldtype: "Link", options: "Item Group" },
             {
                 fieldname: "order_by", label: __("Ordenar por"), fieldtype: "Select", reqd: 1, default: "quantity",
-                options: [{ value: "quantity", label: __("Unidades vendidas") }, { value: "amount", label: __("Total vendido") }],
+                options: [{ value: "quantity", label: __("Unidades vendidas") }, { value: "amount", label: __("Total vendido sin ISV") }],
             },
         ], ({ rows, filters }) => {
             renderRanking(root, rows, filters.order_by);
@@ -312,7 +312,7 @@
         }
         const currency = rows[0].currency;
         return [
-            [__("Total vendido"), amount({ amount: total, currency })],
+            [__("Total cobrado con ISV"), amount({ amount: total, currency })],
             [__("Cuentas cobradas"), quantity(accounts)],
             [__("Promedio por cuenta"), ticketAverage({ average_ticket: accounts ? total / accounts : null, currency })],
         ];
@@ -344,7 +344,7 @@
         return {
             ...prepareSalesPdf(rows, "modality", __("Modalidad"), __("Incluye facturas de venta confirmadas del restaurante.")),
             charts: [
-                printBars(__("Total vendido por modalidad"), modalityPoints(rows, "amount")),
+                printBars(__("Total cobrado con ISV por modalidad"), modalityPoints(rows, "amount")),
                 printBars(__("Cuentas cobradas por modalidad"), modalityPoints(rows, "invoice_count")),
             ].join(""),
         };
@@ -354,7 +354,7 @@
         return {
             columns: [
                 { fieldname: group, name: label },
-                { fieldname: "amount", name: __("Total vendido") },
+                { fieldname: "amount", name: __("Total cobrado con ISV") },
                 { fieldname: "invoice_count", name: __("Cuentas cobradas") },
                 { fieldname: "average_ticket", name: __("Promedio por cuenta") },
             ],
@@ -490,7 +490,7 @@
         const peakText = peaks.length === 1
             ? __("{0} · {1}", [peakLabel, salesGroupLabel(peaks[0], group)]) : tiedPeakLabel;
         root.querySelector("[data-sales-peak]").textContent = peakText;
-        const data = { labels, datasets: [{ name: isAmount ? __("Total vendido") : __("Cuentas cobradas"), values }] };
+        const data = { labels, datasets: [{ name: isAmount ? __("Total cobrado con ISV") : __("Cuentas cobradas"), values }] };
         const chart = new frappe.Chart(root.querySelector("[data-sales-line]"), {
             type: "line",
             data,

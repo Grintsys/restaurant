@@ -91,7 +91,7 @@
                         <thead>
                             <tr>
                                 <th scope="col">{{ __("Hora") }}</th>
-                                <th scope="col">{{ __("Total vendido") }}</th>
+                                <th scope="col">{{ __("Total cobrado con ISV") }}</th>
                                 <th scope="col">{{ __("Cuentas cobradas") }}</th>
                                 <th scope="col">{{ __("Promedio por cuenta") }}</th>
                             </tr>
@@ -105,7 +105,7 @@
                 <section class="rr-card rr-chart" aria-labelledby="rr-hours-chart-title">
                     <h3 id="rr-hours-chart-title">{{ __("Ventas a lo largo del día") }}</h3>
                     <fieldset class="rr-metrics" aria-label="{{ __("Medida del gráfico") }}">
-                        <label><input type="radio" name="rr-hour-metric" value="amount" checked> {{ __("Total vendido") }}</label>
+                        <label><input type="radio" name="rr-hour-metric" value="amount" checked> {{ __("Total cobrado con ISV") }}</label>
                         <label><input type="radio" name="rr-hour-metric" value="invoice_count"> {{ __("Cuentas cobradas") }}</label>
                     </fieldset>
                     <p class="rr-sales-peak" data-sales-peak aria-live="polite"></p>
@@ -146,7 +146,7 @@
                         <thead>
                             <tr>
                                 <th scope="col">{{ __("Fecha") }}</th>
-                                <th scope="col">{{ __("Total vendido") }}</th>
+                                <th scope="col">{{ __("Total cobrado con ISV") }}</th>
                                 <th scope="col">{{ __("Cuentas cobradas") }}</th>
                                 <th scope="col">{{ __("Promedio por cuenta") }}</th>
                             </tr>
@@ -159,7 +159,7 @@
             <section class="rr-card rr-chart" aria-labelledby="rr-days-chart-title">
                 <h3 id="rr-days-chart-title">{{ __("Evolución de ventas") }}</h3>
                 <fieldset class="rr-metrics" aria-label="{{ __("Medida del gráfico") }}">
-                    <label><input type="radio" name="rr-day-metric" value="amount" checked> {{ __("Total vendido") }}</label>
+                    <label><input type="radio" name="rr-day-metric" value="amount" checked> {{ __("Total cobrado con ISV") }}</label>
                     <label><input type="radio" name="rr-day-metric" value="invoice_count"> {{ __("Cuentas cobradas") }}</label>
                 </fieldset>
                 <p class="rr-sales-peak" data-sales-peak aria-live="polite"></p>
@@ -196,7 +196,7 @@
                         <thead>
                             <tr>
                                 <th scope="col">{{ __("Modalidad") }}</th>
-                                <th scope="col">{{ __("Total vendido") }}</th>
+                                <th scope="col">{{ __("Total cobrado con ISV") }}</th>
                                 <th scope="col">{{ __("Cuentas cobradas") }}</th>
                                 <th scope="col">{{ __("Promedio por cuenta") }}</th>
                             </tr>
@@ -208,7 +208,7 @@
             </section>
             <div class="rr-insights">
                 <section class="rr-card rr-chart" aria-labelledby="rr-modalities-amount-title">
-                    <h3 id="rr-modalities-amount-title">{{ __("Total vendido por modalidad") }}</h3>
+                    <h3 id="rr-modalities-amount-title">{{ __("Total cobrado con ISV por modalidad") }}</h3>
                     <ol data-modality-amount></ol>
                 </section>
                 <section class="rr-card rr-chart" aria-labelledby="rr-modalities-count-title">

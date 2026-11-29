@@ -5,6 +5,7 @@
     const modalityReportName = "Ventas por modalidad";
     const adjustmentsReportName = "Descuentos, anulaciones y devoluciones";
     const cashReportName = "Cuadre de caja por turno";
+    const kitchenReportName = "Tiempos de cocina";
     const invoiceOperations = [
         { value: "discount", label: __("Descuento"), totalLabel: __("Descuentos") },
         { value: "cancellation", label: __("Anulación"), totalLabel: __("Facturas anuladas") },
@@ -16,6 +17,7 @@
         ["ventas-por-modalidad", ["modalities", initializeModalitySales]],
         ["descuentos-anulaciones-y-devoluciones", ["adjustments", initializeInvoiceAdjustments]],
         ["cuadre-de-caja-por-turno", ["cash", initializeCashCount]],
+        ["tiempos-de-cocina", ["kitchen", initializeKitchenTimes]],
     ]);
     const rankingRoles = ["Restaurant Manager", "System Manager", "Accounts Manager", "Accounts User"];
     const previewSize = 10;
@@ -42,7 +44,7 @@
 
     function showReport(root, canViewManagement) {
         const [current, initialize] = reportViews.get(frappe.get_route()[1]) || ["products", initializeRanking];
-        const allowed = current !== "cash" || canViewManagement;
+        const allowed = !["cash", "kitchen"].includes(current) || canViewManagement;
         root.querySelector("[data-no-report-access]").hidden = allowed;
         root.querySelectorAll("[data-report-link]").forEach(link => {
             const active = link.dataset.reportLink === current;
@@ -316,6 +318,56 @@
             .map(([status, count]) => ({ label: __(status), value: count, text: quantity(count) }));
     }
 
+    function initializeKitchenTimes(root) {
+        const updateExport = initializeDownloads(root, {
+            name: kitchenReportName, filename: "tiempos-de-cocina", doctype: "Restaurant Preparation Measurement",
+            preparePdf: prepareKitchenPdf,
+        });
+        initializeReport(root, kitchenReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+            { fieldname: "preparation_display", label: __("Pantalla"), fieldtype: "Link", options: "Restaurant Preparation Display" },
+        ], ({ rows }) => {
+            renderSummary(root, kitchenSummary(rows));
+            root.querySelector("tbody").innerHTML = rows.map(row => `
+                <tr>
+                    <th scope="row">${escape(row.screen)}<small>${escape(row.branch || "")}</small></th>
+                    <td>${quantity(row.completed_count)}</td>
+                    <td>${minutes(row.average_minutes)}</td>
+                    <td>${minutes(row.maximum_minutes)}</td>
+                </tr>
+            `).join("");
+            renderBars(root.querySelector("[data-kitchen-chart]"), kitchenPoints(rows));
+        }, updateExport);
+    }
+
+    function minutes(value) {
+        return escape(__("{0} min", [format_number(value, null, 1)]));
+    }
+
+    function kitchenSummary(rows) {
+        let count = 0;
+        let total = 0;
+        let maximum = 0;
+        for (const row of rows) {
+            count += row.completed_count;
+            total += row.average_minutes * row.completed_count;
+            maximum = Math.max(maximum, row.maximum_minutes);
+        }
+        return [
+            [__("Tickets completados"), quantity(count)],
+            [__("Tiempo promedio"), minutes(total / count)],
+            [__("Tiempo más largo"), minutes(maximum)],
+        ];
+    }
+
+    function kitchenPoints(rows) {
+        return rows.map(row => ({
+            label: row.branch ? `${row.screen} · ${row.branch}` : row.screen,
+            value: row.average_minutes,
+            text: minutes(row.average_minutes),
+        })).sort((first, second) => second.value - first.value);
+    }
+
     function modalityPoints(rows, metric) {
         return rows.map(row => ({
             label: row.modality,
@@ -541,6 +593,26 @@
         };
     }
 
+    function prepareKitchenPdf(rows) {
+        return {
+            columns: [
+                { fieldname: "screen", name: __("Pantalla y sucursal") },
+                { fieldname: "completed_count", name: __("Tickets completados") },
+                { fieldname: "average_minutes", name: __("Tiempo promedio") },
+                { fieldname: "maximum_minutes", name: __("Tiempo más largo") },
+            ],
+            data: rows.map((row, index) => ({
+                _index: index, screen: `${escape(row.screen)}<br><small>${escape(row.branch || "")}</small>`,
+                completed_count: quantity(row.completed_count),
+                average_minutes: minutes(row.average_minutes), maximum_minutes: minutes(row.maximum_minutes),
+            })),
+            note: __("Mide desde el envío hasta que el KDS marca el lote completado."),
+            summary: kitchenSummary(rows).map(([label, value]) => `${escape(label)}: <strong>${value}</strong>`).join(" · "),
+            charts: printBars(__("Tiempo promedio por pantalla"), kitchenPoints(rows)),
+            screen: rows[0].screen,
+        };
+    }
+
     function printBars(title, points) {
         const max = Math.max(...points.map(point => Math.abs(point.value))) || 1;
         const rows = points.map(point => `
@@ -550,11 +622,12 @@
         return `<section class="print-bars"><h3>${escape(title)}</h3>${rows}</section>`;
     }
 
-    function reportPrintHtml(name, filters, { columns, data, note, summary, charts = "" }) {
+    function reportPrintHtml(name, filters, { columns, data, note, summary, charts = "", screen }) {
         const title = __(name);
         const period = __("{0} a {1}", [frappe.datetime.str_to_user(filters.from_date), frappe.datetime.str_to_user(filters.to_date)]);
         const filterLine = [filters.company, period, filters.item_group, filters.branch, filters.status,
-            invoiceOperations.find(operation => operation.value === filters.operation)?.label,].filter(Boolean).map(escape).join(" · ");
+            invoiceOperations.find(operation => operation.value === filters.operation)?.label,
+            filters.preparation_display && screen].filter(Boolean).map(escape).join(" · ");
         const subtitle = summary ? `${filterLine}<p>${summary}</p>` : filterLine;
         const content = frappe.render_template("print_grid", {
             title, subtitle, columns, data,

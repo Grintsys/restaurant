@@ -151,7 +151,7 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         const reports = page.locator('.restaurant-reports .rr-sidebar');
         await reports.waitFor();
         await assertContext(true);
-        assert.deepEqual(await reports.locator('a:visible').allTextContents(), ['Ventas por producto', 'Ventas por hora', 'Ventas por día', 'Ventas por modalidad', 'Ajustes de ventas', 'Cuadre de caja por turno']);
+        assert.deepEqual(await reports.locator('a:visible').allTextContents(), ['Ventas por producto', 'Ventas por hora', 'Ventas por día', 'Ventas por modalidad', 'Ajustes de ventas', 'Cuadre de caja por turno', 'Tiempos de cocina']);
         await reports.getByRole('link', { name: 'Ventas por hora' }).click();
         await page.getByRole('heading', { name: 'Ventas por hora', exact: true }).waitFor();
         await reports.getByRole('link', { name: 'Ventas por día' }).click();
@@ -162,6 +162,8 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         await page.getByRole('heading', { name: 'Descuentos, anulaciones y devoluciones', exact: true }).waitFor();
         await reports.getByRole('link', { name: 'Cuadre de caja por turno' }).click();
         await page.getByRole('heading', { name: 'Cuadre de caja por turno', exact: true }).waitFor();
+        await reports.getByRole('link', { name: 'Tiempos de cocina' }).click();
+        await page.getByRole('heading', { name: 'Tiempos de cocina', exact: true }).waitFor();
         result.catalog_destinations.push('restaurant-reports');
         await route('Workspaces', 'Restaurante');
         await page.locator('[data-action="items"]').click();

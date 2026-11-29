@@ -7,10 +7,9 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
-from restaurant.restaurant.report.sales import INVOICE, restaurant_sales
+from restaurant.restaurant.report.sales import BATCH_SIZE, INVOICE, restaurant_sales
 from restaurant.restaurant.report.sales_period import get_sales_period
 
-BATCH_SIZE = 500
 
 
 def execute(filters=None):

@@ -3,8 +3,8 @@ from decimal import Decimal
 import frappe
 from frappe import _
 
+from restaurant.restaurant.report.sales import BATCH_SIZE, INVOICE, get_invoice_returns
 from restaurant.restaurant.report.sales_period import get_sales_period
-from restaurant.restaurant.report.ventas_por_producto.ventas_por_producto import BATCH_SIZE, INVOICE, _get_invoice_returns
 
 LEDGER = "Stock Ledger Entry"
 
@@ -19,7 +19,7 @@ def execute(filters=None):
     if filters.item_code and not frappe.has_permission("Item", "read", doc=filters.item_code):
         frappe.throw(_("No tienes permiso para consultar este insumo."), frappe.PermissionError)
 
-    invoice_returns = _get_invoice_returns(filters.company, from_date, to_date, filters.branch)
+    invoice_returns = get_invoice_returns(filters.company, from_date, to_date, filters.branch)
     currency = frappe.get_cached_value("Company", filters.company, "default_currency")
     movements = _get_inventory_movements(filters, from_date, to_date, invoice_returns)
     rows = _summarize(movements, invoice_returns, currency)

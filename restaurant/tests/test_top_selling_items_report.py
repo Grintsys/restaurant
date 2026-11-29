@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import frappe
 
+from restaurant.restaurant.report import sales
 from restaurant.restaurant.report.ventas_por_producto import ventas_por_producto as report
 
 
@@ -13,8 +14,8 @@ class TestTopSellingItemsReport(TestCase):
             frappe._dict(name="RETURN-PRIOR", return_against="SALE-PRIOR"),
             frappe._dict(name="RETURN-OTHER", return_against="SALE-OTHER"),
         ]
-        with patch.object(frappe, "get_list", side_effect=[["SALE-CURRENT"], returns, ["SALE-PRIOR"]]) as get_list:
-            invoices = report._get_invoice_returns("Restaurant", "2026-11-01", "2026-11-30")
+        with patch.object(frappe, "get_list", side_effect=[[frappe._dict(name="SALE-CURRENT")], returns, [frappe._dict(name="SALE-PRIOR")]]) as get_list:
+            invoices = sales.get_invoice_returns("Restaurant", "2026-11-01", "2026-11-30")
 
         self.assertEqual(invoices, {"SALE-CURRENT": False, "RETURN-CURRENT": True, "RETURN-PRIOR": True})
         sales_filters, return_filters, original_filters = [call.kwargs["filters"] for call in get_list.call_args_list]
@@ -41,7 +42,7 @@ class TestTopSellingItemsReport(TestCase):
             frappe._dict(name="SALE-PRIOR", order_branch="Centro"),
         ]
         with patch.object(frappe, "get_list", side_effect=[current, returns, originals]) as get_list:
-            invoices = report._get_invoice_returns("Restaurant", "2026-11-01", "2026-11-30", "Centro")
+            invoices = sales.get_invoice_returns("Restaurant", "2026-11-01", "2026-11-30", "Centro")
 
         self.assertEqual(invoices, {"SALE-CENTRO": False, "RETURN-CENTRO": True, "RETURN-PRIOR": True})
         for call in (get_list.call_args_list[0], get_list.call_args_list[2]):
@@ -69,7 +70,7 @@ class TestTopSellingItemsReport(TestCase):
             patch.object(report, "_", side_effect=lambda message: message),
             patch.object(frappe, "has_permission", return_value=True),
             patch.object(frappe, "get_cached_value", return_value="HNL"),
-            patch.object(report, "_get_invoice_returns", return_value={"SALE": False, "RETURN": True}),
+            patch.object(report, "get_invoice_returns", return_value={"SALE": False, "RETURN": True}),
             patch.object(frappe, "get_all", return_value=lines) as get_all,
         ):
             _, by_quantity, _ = report.execute(filters)

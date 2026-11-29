@@ -5,10 +5,10 @@ import frappe
 from frappe import _
 
 from restaurant.cash_count import _classify_payment_method
+from restaurant.restaurant.report.sales import BATCH_SIZE
 from restaurant.restaurant.report.sales_period import get_management_period
 
 CASH_COUNT = "Restaurant Cash Count"
-BATCH_SIZE = 500
 DIFFERENCES = {"Sobrante", "Faltante"}
 
 

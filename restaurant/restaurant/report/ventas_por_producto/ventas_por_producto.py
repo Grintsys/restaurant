@@ -2,17 +2,16 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from restaurant.restaurant.report.sales import BATCH_SIZE, INVOICE, get_invoice_returns
 from restaurant.restaurant.report.sales_period import get_sales_period
 
-INVOICE = "Sales Invoice"
-BATCH_SIZE = 500
 COMBO_DESCRIPTION = "Incluido en el combo {0}"
 
 
 def execute(filters=None):
     filters, from_date, to_date = get_sales_period(filters)
     currency = frappe.get_cached_value("Company", filters.company, "default_currency")
-    invoice_returns = _get_invoice_returns(filters.company, from_date, to_date, filters.branch)
+    invoice_returns = get_invoice_returns(filters.company, from_date, to_date, filters.branch)
     rows = _rank_items(invoice_returns, filters.item_group, currency)
     order_field = "amount" if filters.order_by == "amount" else "quantity"
     rows.sort(key=lambda row: (-row[order_field], row["item_code"], row["stock_uom"]))
@@ -27,41 +26,6 @@ def execute(filters=None):
     ]
     message = _("Las devoluciones se descuentan en su fecha de registro. Los importes se muestran en moneda de la empresa.")
     return columns, rows, message
-
-
-def _get_sale_names(filters, branch):
-    if not branch:
-        return frappe.get_list(INVOICE, filters=filters, pluck="name", limit_page_length=0)
-
-    sales = frappe.get_list(
-        INVOICE, filters=filters,
-        fields=["name", "restaurant_order.branch as order_branch"], limit_page_length=0,
-    )
-    return [row.name for row in sales if row.order_branch == branch]
-
-
-def _get_invoice_returns(company, from_date, to_date, branch=None):
-    """Map eligible invoice names to whether they are returns."""
-    submitted = {"company": company, "docstatus": 1}
-    period = {**submitted, "posting_date": ["between", [from_date, to_date]]}
-    restaurant_sale = {"is_return": 0, "restaurant_order": ["is", "set"]}
-    sales = _get_sale_names({**period, **restaurant_sale}, branch)
-    returns = frappe.get_list(
-        INVOICE, filters={**period, "is_return": 1, "return_against": ["is", "set"]},
-        fields=["name", "return_against"], limit_page_length=0,
-    )
-
-    # A credit note can refer to a sale from a prior period and does not copy restaurant_order.
-    original_names = sorted({row.return_against for row in returns} - set(sales))
-    eligible_originals = set(sales)
-    for offset in range(0, len(original_names), BATCH_SIZE):
-        eligible_originals.update(_get_sale_names({
-            **submitted, **restaurant_sale,
-            "name": ["in", original_names[offset:offset + BATCH_SIZE]],
-        }, branch))
-    invoice_returns = dict.fromkeys(sales, False)
-    invoice_returns.update({row.name: True for row in returns if row.return_against in eligible_originals})
-    return invoice_returns
 
 
 def _rank_items(invoice_returns, item_group, currency):

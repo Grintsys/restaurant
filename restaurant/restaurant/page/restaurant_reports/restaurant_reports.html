@@ -1,0 +1,63 @@
+<div class="restaurant-reports">
+    <nav class="rr-sidebar" aria-label="{{ __("Reportes de Restaurante") }}" hidden>
+        <a href="/app/restaurant-reports" data-report-link="products">{{ __("Ventas por producto") }}</a>
+    </nav>
+
+    <p class="rr-status rr-card" data-no-report-access hidden>{{ __("Tu rol no tiene acceso a los reportes de Restaurante.") }}</p>
+    <section class="rr-content" data-report-view="products" aria-labelledby="rr-title" hidden>
+        <header class="rr-heading">
+            <div>
+                <h2 id="rr-title">{{ __("Ventas por producto") }}</h2>
+                <p>{{ __("Ventas por producto, descontando devoluciones.") }}</p>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="item_group"></div>
+            <div data-filter="order_by"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <section class="rr-card rr-table" aria-labelledby="rr-table-title">
+                <h3 id="rr-table-title">{{ __("Productos") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Producto") }}</th>
+                                <th scope="col">{{ __("Cuántos se vendieron") }}</th>
+                                <th scope="col">{{ __("Total vendido sin ISV") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Las cantidades ya descuentan las devoluciones.") }}</p>
+                <p class="rr-note" data-row-count hidden></p>
+            </section>
+            <div class="rr-insights">
+                <section class="rr-card rr-chart" aria-labelledby="rr-chart-title">
+                    <h3 id="rr-chart-title">{{ __("¿Qué se vendió más?") }}</h3>
+                    <p class="rr-note" data-chart-metric></p>
+                    <ol data-chart></ol>
+                </section>
+                <section class="rr-card rr-least" aria-labelledby="rr-least-title">
+                    <h3 id="rr-least-title">{{ __("Lo que menos se vendió") }}</h3>
+                    <p class="rr-note">{{ __("Por unidades vendidas, después de devoluciones") }}</p>
+                    <div data-least-sold></div>
+                </section>
+            </div>
+        </div>
+    </section>
+</div>

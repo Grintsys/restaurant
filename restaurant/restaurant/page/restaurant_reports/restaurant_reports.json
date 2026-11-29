@@ -1,0 +1,10 @@
+{
+ "doctype": "Page",
+ "module": "Restaurant",
+ "name": "restaurant-reports",
+ "page_name": "restaurant-reports",
+ "title": "Reportes",
+ "standard": "Yes",
+ "roles": [],
+ "system_page": 0
+}

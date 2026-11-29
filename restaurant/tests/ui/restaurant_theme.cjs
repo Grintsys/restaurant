@@ -146,15 +146,13 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
             assert.equal((await color(primary())).background, 'rgb(47, 133, 0)');
             result.catalog_destinations.push(action);
         }
-        for (const [index, report] of ['Sales Analytics', 'Sales Register', 'Item-wise Sales Register'].entries()) {
-            await route('Workspaces', 'Restaurante');
-            await page.locator('[data-action="reports"]').click();
-            const dialog = page.locator('.modal:visible').last();
-            await dialog.locator('.modal-body button').nth(index).click();
-            await page.waitForFunction(name => frappe.get_route()[0] === 'query-report' && frappe.get_route()[1] === name, report);
-            await assertContext(true);
-            result.catalog_destinations.push(report);
-        }
+        await route('Workspaces', 'Restaurante');
+        await page.locator('[data-action="reports"]').click();
+        const reports = page.locator('.restaurant-reports .rr-sidebar');
+        await reports.waitFor();
+        await assertContext(true);
+        assert.deepEqual(await reports.locator('a:visible').allTextContents(), ['Ventas por producto']);
+        result.catalog_destinations.push('restaurant-reports');
         await route('Workspaces', 'Restaurante');
         await page.locator('[data-action="items"]').click();
         await readyItems();

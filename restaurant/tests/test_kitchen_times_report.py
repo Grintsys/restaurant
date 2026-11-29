@@ -55,7 +55,7 @@ class TestKitchenTimesReport(TestCase):
         database = Mock()
         with (
             patch.object(kitchen_timing, "_pending_measurement", return_value=frappe._dict(name="timing", started_at="2026-11-29 17:10:00")),
-            patch.object(frappe.local, "db", database, create=True),
+            patch.object(frappe, "db", database),
         ):
             kitchen_timing.update_preparation_measurement(ticket)
             database.set_value.assert_not_called()

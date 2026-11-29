@@ -151,11 +151,13 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         const reports = page.locator('.restaurant-reports .rr-sidebar');
         await reports.waitFor();
         await assertContext(true);
-        assert.deepEqual(await reports.locator('a:visible').allTextContents(), ['Ventas por producto', 'Ventas por hora', 'Ventas por día']);
+        assert.deepEqual(await reports.locator('a:visible').allTextContents(), ['Ventas por producto', 'Ventas por hora', 'Ventas por día', 'Ventas por modalidad']);
         await reports.getByRole('link', { name: 'Ventas por hora' }).click();
         await page.getByRole('heading', { name: 'Ventas por hora', exact: true }).waitFor();
         await reports.getByRole('link', { name: 'Ventas por día' }).click();
         await page.getByRole('heading', { name: 'Ventas por día', exact: true }).waitFor();
+        await reports.getByRole('link', { name: 'Ventas por modalidad' }).click();
+        await page.getByRole('heading', { name: 'Ventas por modalidad', exact: true }).waitFor();
         result.catalog_destinations.push('restaurant-reports');
         await route('Workspaces', 'Restaurante');
         await page.locator('[data-action="items"]').click();

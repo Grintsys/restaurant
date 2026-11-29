@@ -28,7 +28,7 @@ class TestCashReconciliationReport(TestCase):
         ]
         filters = {"company": "Restaurant", "from_date": "2026-11-01", "to_date": "2026-11-30"}
         with (
-            patch.object(frappe.local, "session", frappe._dict(user="supervisor"), create=True),
+            patch.object(frappe, "session", frappe._dict(user="supervisor")),
             patch.object(frappe, "get_roles", return_value=["Restaurant Manager"]),
             patch.object(report, "_get_active_user_branch", return_value="Centro"),
             patch.object(report, "_", side_effect=lambda message: message),

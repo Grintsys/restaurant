@@ -3,10 +3,9 @@ from decimal import Decimal
 
 import frappe
 from frappe import _
-from frappe.utils import getdate
 
 from restaurant.cash_count import _classify_payment_method
-from restaurant.pos_context import _get_active_user_branch
+from restaurant.restaurant.report.sales_period import get_management_period
 
 CASH_COUNT = "Restaurant Cash Count"
 BATCH_SIZE = 500
@@ -14,25 +13,8 @@ DIFFERENCES = {"Sobrante", "Faltante"}
 
 
 def execute(filters=None):
-    frappe.only_for(("Restaurant Manager", "System Manager"))
-    filters = frappe._dict(filters or {})
-    if not all((filters.company, filters.from_date, filters.to_date)):
-        frappe.throw(_("Selecciona una empresa y el rango de fechas."))
-    from_date, to_date = getdate(filters.from_date), getdate(filters.to_date)
-    if from_date > to_date:
-        frappe.throw(_("La fecha inicial debe ser anterior o igual a la fecha final."))
-    if not frappe.has_permission("Company", "read", doc=filters.company):
-        frappe.throw(_("No tienes permiso para consultar esta empresa."), frappe.PermissionError)
-
+    filters, from_date, to_date = get_management_period(filters)
     branch = filters.branch
-    if frappe.session.user != "Administrator" and "System Manager" not in frappe.get_roles():
-        assigned_branch = _get_active_user_branch()
-        if assigned_branch:
-            if branch and branch != assigned_branch:
-                frappe.throw(_("No tienes permiso para consultar esta sucursal."), frappe.PermissionError)
-            branch = assigned_branch
-    if branch and not frappe.has_permission("Branch", "read", doc=branch):
-        frappe.throw(_("No tienes permiso para consultar esta sucursal."), frappe.PermissionError)
 
     result_filter = filters.status
     if result_filter and result_filter not in DIFFERENCES | {"Cuadrado", "Con diferencia", "Sin detalle"}:

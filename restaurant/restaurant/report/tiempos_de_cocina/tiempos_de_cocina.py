@@ -1,33 +1,16 @@
 import frappe
 from frappe import _
-from frappe.utils import get_datetime, getdate
+from frappe.utils import get_datetime
 
 from restaurant.kitchen_timing import MEASUREMENT
-from restaurant.pos_context import _get_active_user_branch
+from restaurant.restaurant.report.sales_period import get_management_period
 
 DISPLAY = "Restaurant Preparation Display"
 
 
 def execute(filters=None):
-    frappe.only_for(("Restaurant Manager", "System Manager"))
-    filters = frappe._dict(filters or {})
-    if not all((filters.company, filters.from_date, filters.to_date)):
-        frappe.throw(_("Selecciona una empresa y el rango de fechas."))
-    from_date, to_date = getdate(filters.from_date), getdate(filters.to_date)
-    if from_date > to_date:
-        frappe.throw(_("La fecha inicial debe ser anterior o igual a la fecha final."))
-    if not frappe.has_permission("Company", "read", doc=filters.company):
-        frappe.throw(_("No tienes permiso para consultar esta empresa."), frappe.PermissionError)
-
+    filters, from_date, to_date = get_management_period(filters)
     branch = filters.branch
-    if frappe.session.user != "Administrator" and "System Manager" not in frappe.get_roles():
-        assigned_branch = _get_active_user_branch()
-        if assigned_branch:
-            if branch and branch != assigned_branch:
-                frappe.throw(_("No tienes permiso para consultar esta sucursal."), frappe.PermissionError)
-            branch = assigned_branch
-    if branch and not frappe.has_permission("Branch", "read", doc=branch):
-        frappe.throw(_("No tienes permiso para consultar esta sucursal."), frappe.PermissionError)
     if filters.preparation_display and not frappe.has_permission(DISPLAY, "read", doc=filters.preparation_display):
         frappe.throw(_("No tienes permiso para consultar esta pantalla."), frappe.PermissionError)
 

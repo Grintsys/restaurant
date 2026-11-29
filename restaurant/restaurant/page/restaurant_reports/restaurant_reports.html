@@ -4,6 +4,7 @@
         <a href="/app/restaurant-reports/ventas-por-hora" data-report-link="hours">{{ __("Ventas por hora") }}</a>
         <a href="/app/restaurant-reports/ventas-por-dia" data-report-link="days">{{ __("Ventas por día") }}</a>
         <a href="/app/restaurant-reports/ventas-por-modalidad" data-report-link="modalities">{{ __("Ventas por modalidad") }}</a>
+        <a href="/app/restaurant-reports/descuentos-anulaciones-y-devoluciones" data-report-link="adjustments">{{ __("Ajustes de ventas") }}</a>
     </nav>
 
     <p class="rr-status rr-card" data-no-report-access hidden>{{ __("Tu rol no tiene acceso a los reportes de Restaurante.") }}</p>
@@ -216,6 +217,51 @@
                     <ol data-modality-count></ol>
                 </section>
             </div>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="adjustments" aria-labelledby="rr-adjustments-title"
+        data-empty-message="{{ __("No hay descuentos, anulaciones ni devoluciones para estos filtros.") }}" hidden>
+        <header class="rr-heading">
+            <h2 id="rr-adjustments-title">{{ __("Descuentos, anulaciones y devoluciones") }}</h2>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="operation"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table rr-daily-table rr-adjustments-table" aria-labelledby="rr-adjustments-table-title">
+                <h3 id="rr-adjustments-table-title">{{ __("Detalle por documento") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Fecha") }}</th>
+                                <th scope="col">{{ __("Operación") }}</th>
+                                <th scope="col">{{ __("Documento") }}</th>
+                                <th scope="col">{{ __("Sucursal") }}</th>
+                                <th scope="col">{{ __("Monto") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Los descuentos incluyen los aplicados a productos y a la factura. Las devoluciones corresponden a notas de crédito confirmadas. Si falta el historial de una anulación, se usa la fecha de última modificación.") }}</p>
+            </section>
+            <section class="rr-card rr-chart" aria-labelledby="rr-adjustments-chart-title">
+                <h3 id="rr-adjustments-chart-title">{{ __("Monto por operación") }}</h3>
+                <ol data-adjustments-chart></ol>
+            </section>
         </div>
     </section>
 </div>

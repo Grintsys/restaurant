@@ -5,6 +5,19 @@
  "page_name": "restaurant-reports",
  "title": "Reportes",
  "standard": "Yes",
- "roles": [],
+ "roles": [
+  {
+   "role": "Restaurant Manager"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  }
+ ],
  "system_page": 0
 }

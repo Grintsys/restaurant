@@ -7,11 +7,10 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
+from restaurant.restaurant.report.sales import INVOICE, restaurant_sales
 from restaurant.restaurant.report.sales_period import get_sales_period
 
-INVOICE = "Sales Invoice"
 BATCH_SIZE = 500
-BRANCH_FIELD = "restaurant_order.branch as branch"
 
 
 def execute(filters=None):
@@ -53,11 +52,7 @@ def _in_batches(names):
 
 
 def _sale_invoices(criteria, fields, branch):
-    invoices = frappe.get_list(
-        INVOICE, filters={**criteria, "is_return": 0, "restaurant_order": ["is", "set"]},
-        fields=["name", BRANCH_FIELD, *fields], limit_page_length=0,
-    )
-    return [invoice for invoice in invoices if not branch or invoice.branch == branch]
+    return restaurant_sales(criteria, ["name", "restaurant_order.branch as branch", *fields], branch)
 
 
 def _discounts(period, branch):

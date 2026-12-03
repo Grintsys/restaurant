@@ -1,10 +1,16 @@
 (() => {
     const reportName = "Ventas por producto";
+    const hourlyReportName = "Ventas por hora";
+    const reportViews = new Map([
+        ["ventas-por-hora", ["hours", initializeHourlySales]],
+    ]);
     const rankingRoles = ["Restaurant Manager", "System Manager", "Accounts Manager", "Accounts User"];
     const previewSize = 10;
     const escape = value => frappe.utils.escape_html(String(value ?? ""));
     const quantity = value => escape(format_number(value, null, Number.isInteger(value) ? 0 : undefined));
     const amount = row => escape(format_currency(row.amount, row.currency));
+    const ticketAverage = row => row.average_ticket == null
+        ? "—" : amount({ amount: row.average_ticket, currency: row.currency });
 
     frappe.pages["restaurant-reports"].on_page_load = wrapper => {
         const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Reportes"), single_column: true });
@@ -20,7 +26,9 @@
     frappe.pages["restaurant-reports"].on_page_show = wrapper => wrapper.showRestaurantReport?.();
 
     function showReport(root) {
-        const current = "products";
+        const [current, initialize] = reportViews.get(frappe.get_route()[1]) || ["products", initializeRanking];
+        const allowed = true;
+        root.querySelector("[data-no-report-access]").hidden = allowed;
         root.querySelectorAll("[data-report-link]").forEach(link => {
             const active = link.dataset.reportLink === current;
             link.classList.toggle("rr-current", active);
@@ -28,12 +36,13 @@
             else link.removeAttribute("aria-current");
         });
         root.querySelectorAll("[data-report-view]").forEach(view => {
-            view.hidden = view.dataset.reportView !== current;
+            view.hidden = !allowed || view.dataset.reportView !== current;
         });
+        if (!allowed) return;
         const view = root.querySelector(`[data-report-view="${current}"]`);
         if (view.dataset.initialized) return;
         view.dataset.initialized = "true";
-        initializeRanking(view);
+        initialize(view);
     }
 
     function initializeDownloads(root, options) {
@@ -84,6 +93,69 @@
             renderRanking(root, rows, filters.order_by);
             renderLeastSold(root.querySelector("[data-least-sold]"), rows);
         }, updateExport);
+    }
+
+    function initializeHourlySales(root) {
+        const updateTrend = initializeSalesTrend(root, "period");
+        const updateExport = initializeDownloads(root, {
+            name: hourlyReportName, filename: "ventas-por-hora", preparePdf: prepareHourlyPdf,
+        });
+        initializeReport(root, hourlyReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+        ], ({ rows }) => {
+            renderSalesBreakdown(root, rows, "period");
+            updateTrend(rows);
+            renderBars(root.querySelector("[data-ticket-chart]"), rows
+                .filter(row => row.average_ticket != null)
+                .sort((first, second) => second.average_ticket - first.average_ticket)
+                .slice(0, 5)
+                .map(row => {
+                    const accounts = row.invoice_count === 1
+                        ? __("1 cuenta") : __("{0} cuentas", [row.invoice_count]);
+                    return {
+                        label: `${row.period} · ${accounts}`,
+                        value: Number(row.average_ticket),
+                        text: ticketAverage(row),
+                    };
+                }));
+        }, updateExport);
+    }
+
+    function initializeSalesTrend(root, group) {
+        let rows;
+        let chart;
+        function draw() {
+            if (!rows?.length) return;
+            chart?.destroy();
+            chart = renderSalesTrend(root, rows, group);
+        }
+        root.querySelector(".rr-metrics").addEventListener("change", draw);
+        return result => {
+            rows = result;
+            draw();
+        };
+    }
+
+    function renderSalesBreakdown(root, rows, group) {
+        renderSummary(root, salesSummary(rows));
+        root.querySelector("tbody").innerHTML = rows.map(row => `
+            <tr>
+                <th scope="row">${escape(salesGroupLabel(row, group))}</th>
+                <td>${amount(row)}</td>
+                <td>${quantity(row.invoice_count)}</td>
+                <td>${ticketAverage(row)}</td>
+            </tr>
+        `).join("");
+    }
+
+    function salesGroupLabel(row, group) {
+        return group === "date" ? frappe.datetime.str_to_user(row.date) : row[group];
+    }
+
+    function renderSummary(root, entries) {
+        root.querySelector("[data-sales-summary]").innerHTML = entries.map(([label, value]) =>
+            `<div class="rr-card"><dt>${escape(label)}</dt><dd>${value}</dd></div>`
+        ).join("");
     }
 
     async function initializeReport(root, name, additionalFields, render, onResult = () => {}) {
@@ -193,6 +265,21 @@
         setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     }
 
+    function salesSummary(rows) {
+        let total = 0;
+        let accounts = 0;
+        for (const row of rows) {
+            total += Number(row.amount);
+            accounts += row.invoice_count;
+        }
+        const currency = rows[0].currency;
+        return [
+            [__("Total vendido"), amount({ amount: total, currency })],
+            [__("Cuentas cobradas"), quantity(accounts)],
+            [__("Promedio por cuenta"), ticketAverage({ average_ticket: accounts ? total / accounts : null, currency })],
+        ];
+    }
+
     function prepareProductPdf(rows) {
         return {
             columns: [
@@ -204,6 +291,27 @@
                 _index: index, item_name: escape(row.item_name), quantity: quantity(row.quantity), amount: amount(row),
             })),
             note: __("Las cantidades ya descuentan las devoluciones."),
+        };
+    }
+
+    function prepareHourlyPdf(rows) {
+        return prepareSalesPdf(rows, "period", __("Hora"), __("Las cuentas se agrupan según la hora de facturación."));
+    }
+
+    function prepareSalesPdf(rows, group, label, note) {
+        return {
+            columns: [
+                { fieldname: group, name: label },
+                { fieldname: "amount", name: __("Total vendido") },
+                { fieldname: "invoice_count", name: __("Cuentas cobradas") },
+                { fieldname: "average_ticket", name: __("Promedio por cuenta") },
+            ],
+            data: rows.map((row, index) => ({
+                _index: index, [group]: escape(salesGroupLabel(row, group)), amount: amount(row),
+                invoice_count: quantity(row.invoice_count), average_ticket: ticketAverage(row),
+            })),
+            note,
+            summary: salesSummary(rows).map(([label, value]) => `${escape(label)}: <strong>${value}</strong>`).join(" · "),
         };
     }
 
@@ -295,6 +403,50 @@
             value: Number(row[metric]),
             text: metric === "amount" ? amount(row) : quantity(row.quantity),
         })));
+    }
+
+    function renderSalesTrend(root, rows, group) {
+        const metric = root.querySelector(".rr-metrics input:checked").value;
+        const isAmount = metric === "amount";
+        const isDaily = group === "date";
+        const values = rows.map(row => Number(row[metric]));
+        const labels = rows.map(row => isDaily ? salesGroupLabel(row, group) : row.period.slice(0, 5));
+        const billed = rows.filter(row => row.invoice_count > 0);
+        const maximum = billed.reduce((highest, row) => Math.max(highest, Number(row[metric])), -Infinity);
+        const peaks = billed.filter(row => Number(row[metric]) === maximum);
+        const peakLabels = isDaily
+            ? { amount: __("Día de mayor venta"), invoice_count: __("Día con más cuentas") }
+            : { amount: __("Hora de mayor venta"), invoice_count: __("Hora con más cuentas") };
+        const peakLabel = peakLabels[metric];
+        const tiedPeakLabel = isDaily
+            ? __("{0} · {1} días empatados", [peakLabel, peaks.length])
+            : __("{0} · {1} horas empatadas", [peakLabel, peaks.length]);
+        const peakText = peaks.length === 1
+            ? __("{0} · {1}", [peakLabel, salesGroupLabel(peaks[0], group)]) : tiedPeakLabel;
+        root.querySelector("[data-sales-peak]").textContent = peakText;
+        const data = { labels, datasets: [{ name: isAmount ? __("Total vendido") : __("Cuentas cobradas"), values }] };
+        const chart = new frappe.Chart(root.querySelector("[data-sales-line]"), {
+            type: "line",
+            data,
+            colors: ["#2f8500"],
+            height: 210,
+            showLegend: 0,
+            animate: 0,
+            disableEntryAnimation: 1,
+            axisOptions: {
+                xAxisMode: isDaily ? "tick" : "span",
+                xIsSeries: 1,
+                numberFormatter: frappe.utils.format_chart_axis_number,
+                yAxisRange: { min: 0, max: 1 },
+            },
+            lineOptions: { regionFill: 1, showDots: rows.length <= 31 ? 1 : 0 },
+            tooltipOptions: {
+                formatTooltipX: label => isDaily ? label : rows[labels.indexOf(label)]?.period || label,
+                formatTooltipY: value => isAmount ? amount({ amount: value, currency: rows[0].currency }) : quantity(value),
+            },
+        });
+        chart.update(data);
+        return chart;
     }
 
     function renderBars(container, points) {

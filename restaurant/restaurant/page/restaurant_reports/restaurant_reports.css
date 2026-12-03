@@ -78,6 +78,9 @@
 }
 
 .restaurant-reports .rr-filters > div { min-width: 0; }
+.restaurant-reports :is([data-report-view="hours"]) .rr-filters {
+    grid-template-columns: 1.25fr repeat(2, minmax(112px, .8fr)) 1.15fr auto;
+}
 .restaurant-reports .rr-filters .form-group { margin-bottom: 0; }
 .restaurant-reports .rr-filters .btn-primary {
     background-color: var(--rr-accent);
@@ -93,6 +96,15 @@
     align-items: start;
 }
 .restaurant-reports .rr-insights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.restaurant-reports .rr-sales-summary {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+    gap: 12px;
+    margin: 0;
+}
+.restaurant-reports .rr-sales-summary dt { color: var(--rr-muted); font-size: 13px; }
+.restaurant-reports .rr-sales-summary dd { margin: 4px 0 0; font-size: 21px; font-weight: 650; }
 .restaurant-reports [data-least-sold] { margin-top: 12px; }
 .restaurant-reports .rr-least details { margin-top: 8px; }
 .restaurant-reports .rr-least summary { color: var(--rr-muted); cursor: pointer; }
@@ -122,6 +134,23 @@
 .restaurant-reports .rr-status { margin: 0; color: var(--rr-muted); }
 .restaurant-reports [data-no-report-access] { grid-column: 1 / -1; }
 .restaurant-reports .rr-chart ol { list-style: none; margin: 16px 0 0; padding: 0; }
+.restaurant-reports .rr-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 10px 0;
+}
+.restaurant-reports .rr-metrics label { display: flex; align-items: center; gap: 5px; margin: 0; }
+.restaurant-reports .rr-metrics input { margin: 0; accent-color: var(--rr-accent); }
+.restaurant-reports .rr-sales-peak {
+    padding: 8px 10px;
+    margin: 0;
+    background: var(--control-bg, #f4f6f8);
+    border-inline-start: 3px solid var(--rr-accent);
+    border-radius: 4px;
+    font-weight: 600;
+}
+.restaurant-reports .rr-sales-line { margin-top: 12px; min-height: 210px; }
 .restaurant-reports .rr-chart li + li { margin-top: 13px; }
 .restaurant-reports .rr-chart-label {
     display: flex;

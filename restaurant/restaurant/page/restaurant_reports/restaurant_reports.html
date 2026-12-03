@@ -1,6 +1,7 @@
 <div class="restaurant-reports">
     <nav class="rr-sidebar" aria-label="{{ __("Reportes de Restaurante") }}" hidden>
         <a href="/app/restaurant-reports" data-report-link="products">{{ __("Ventas por producto") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-hora" data-report-link="hours">{{ __("Ventas por hora") }}</a>
     </nav>
 
     <p class="rr-status rr-card" data-no-report-access hidden>{{ __("Tu rol no tiene acceso a los reportes de Restaurante.") }}</p>
@@ -56,6 +57,63 @@
                     <h3 id="rr-least-title">{{ __("Lo que menos se vendió") }}</h3>
                     <p class="rr-note">{{ __("Por unidades vendidas, después de devoluciones") }}</p>
                     <div data-least-sold></div>
+                </section>
+            </div>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="hours" aria-labelledby="rr-hours-title" hidden>
+        <header class="rr-heading">
+            <h2 id="rr-hours-title">{{ __("Ventas por hora") }}</h2>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table" aria-labelledby="rr-hours-table-title">
+                <h3 id="rr-hours-table-title">{{ __("Detalle por hora") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Hora") }}</th>
+                                <th scope="col">{{ __("Total vendido") }}</th>
+                                <th scope="col">{{ __("Cuentas cobradas") }}</th>
+                                <th scope="col">{{ __("Promedio por cuenta") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Las cuentas se agrupan según la hora de facturación.") }}</p>
+            </section>
+            <div class="rr-insights">
+                <section class="rr-card rr-chart" aria-labelledby="rr-hours-chart-title">
+                    <h3 id="rr-hours-chart-title">{{ __("Ventas a lo largo del día") }}</h3>
+                    <fieldset class="rr-metrics" aria-label="{{ __("Medida del gráfico") }}">
+                        <label><input type="radio" name="rr-hour-metric" value="amount" checked> {{ __("Total vendido") }}</label>
+                        <label><input type="radio" name="rr-hour-metric" value="invoice_count"> {{ __("Cuentas cobradas") }}</label>
+                    </fieldset>
+                    <p class="rr-sales-peak" data-sales-peak aria-live="polite"></p>
+                    <div class="rr-sales-line" data-sales-line role="img"
+                        aria-label="{{ __("Gráfico de línea. Consulta las cifras exactas en la tabla Detalle por hora.") }}"></div>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-ticket-chart-title">
+                    <h3 id="rr-ticket-chart-title">{{ __("Horas con cuentas más altas") }}</h3>
+                    <p class="rr-note">{{ __("Hasta 5 horas con mayor promedio por cuenta.") }}</p>
+                    <ol data-ticket-chart></ol>
                 </section>
             </div>
         </div>

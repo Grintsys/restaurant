@@ -6,6 +6,7 @@
         <a href="/app/restaurant-reports/ventas-por-modalidad" data-report-link="modalities">{{ __("Ventas por modalidad") }}</a>
         <a href="/app/restaurant-reports/descuentos-anulaciones-y-devoluciones" data-report-link="adjustments">{{ __("Ajustes de ventas") }}</a>
         <a href="/app/restaurant-reports/cuadre-de-caja-por-turno" data-report-link="cash" data-management-report hidden>{{ __("Cuadre de caja por turno") }}</a>
+        <a href="/app/restaurant-reports/tiempos-de-cocina" data-report-link="kitchen" data-management-report hidden>{{ __("Tiempos de cocina") }}</a>
     </nav>
 
     <p class="rr-status rr-card" data-no-report-access hidden>{{ __("Tu rol no tiene acceso a los reportes de Restaurante.") }}</p>
@@ -308,6 +309,50 @@
             <section class="rr-card rr-chart" aria-labelledby="rr-adjustments-chart-title">
                 <h3 id="rr-adjustments-chart-title">{{ __("Monto por operación") }}</h3>
                 <ol data-adjustments-chart></ol>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="kitchen" aria-labelledby="rr-kitchen-title"
+        data-empty-message="{{ __("No hay tickets con tiempo de preparación registrado para estos filtros.") }}" hidden>
+        <header class="rr-heading">
+            <h2 id="rr-kitchen-title">{{ __("Tiempos de cocina") }}</h2>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="preparation_display"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table rr-kitchen-table" aria-labelledby="rr-kitchen-table-title">
+                <h3 id="rr-kitchen-table-title">{{ __("Detalle por pantalla") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Pantalla y sucursal") }}</th>
+                                <th scope="col">{{ __("Tickets completados") }}</th>
+                                <th scope="col">{{ __("Tiempo promedio") }}</th>
+                                <th scope="col">{{ __("Tiempo más largo") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Mide desde el envío hasta que el KDS marca el lote completado. El período corresponde a la fecha de finalización.") }}</p>
+            </section>
+            <section class="rr-card rr-chart" aria-labelledby="rr-kitchen-chart-title">
+                <h3 id="rr-kitchen-chart-title">{{ __("Tiempo promedio por pantalla") }}</h3>
+                <ol data-kitchen-chart></ol>
             </section>
         </div>
     </section>

@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import frappe
 
+from restaurant.restaurant.report import sales_period
 from restaurant.restaurant.report.cuadre_de_caja_por_turno import cuadre_de_caja_por_turno as report
 
 
@@ -30,7 +31,7 @@ class TestCashReconciliationReport(TestCase):
         with (
             patch.object(frappe, "session", frappe._dict(user="supervisor")),
             patch.object(frappe, "get_roles", return_value=["Restaurant Manager"]),
-            patch.object(report, "_get_active_user_branch", return_value="Centro"),
+            patch.object(sales_period, "_get_active_user_branch", return_value="Centro"),
             patch.object(report, "_", side_effect=lambda message: message),
             patch.object(frappe, "only_for"),
             patch.object(frappe, "has_permission", return_value=True),

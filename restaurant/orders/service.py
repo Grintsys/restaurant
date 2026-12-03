@@ -386,7 +386,7 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
     _require_pos_user()
     if not order_name or not frappe.db.exists("Restaurant Order", order_name):
         frappe.throw(_("Guarda la cuenta u orden antes de enviarla a cocina."))
-    doc = frappe.get_doc("Restaurant Order", order_name)
+    doc = frappe.get_doc("Restaurant Order", order_name, for_update=True)
     _check_order_company(doc)
     doc.check_permission("write")
     if not doc.items:
@@ -398,6 +398,7 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
     reprint = cint(include_sent)
 
     stations = {}
+    sent_items = set()
     for row in doc.items:
         row_stations = _row_stations(row)
         if target_station and target_station not in row_stations:
@@ -406,6 +407,7 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
             continue
         if row.kds_status == "Pendiente":
             row.kds_status = "En preparación"
+            sent_items.add(row.name)
         for station_name in row_stations:
             if target_station and station_name != target_station:
                 continue
@@ -427,6 +429,10 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
     if doc.kds_status == "Sin enviar":
         doc.kds_status = "En preparación"
     doc.save()
+    if sent_items:
+        from restaurant.kitchen_timing import record_kitchen_send
+
+        record_kitchen_send(doc, sent_items)
     sent_at_str = f"{nowdate()} {nowtime()[:8]}"
     print_jobs = _dispatch_station_print_jobs(doc, stations, sent_at_str)
     return {

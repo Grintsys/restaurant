@@ -4,6 +4,7 @@
     const dailyReportName = "Ventas por día";
     const modalityReportName = "Ventas por modalidad";
     const adjustmentsReportName = "Descuentos, anulaciones y devoluciones";
+    const cashReportName = "Cuadre de caja por turno";
     const invoiceOperations = [
         { value: "discount", label: __("Descuento"), totalLabel: __("Descuentos") },
         { value: "cancellation", label: __("Anulación"), totalLabel: __("Facturas anuladas") },
@@ -14,6 +15,7 @@
         ["ventas-por-dia", ["days", initializeDailySales]],
         ["ventas-por-modalidad", ["modalities", initializeModalitySales]],
         ["descuentos-anulaciones-y-devoluciones", ["adjustments", initializeInvoiceAdjustments]],
+        ["cuadre-de-caja-por-turno", ["cash", initializeCashCount]],
     ]);
     const rankingRoles = ["Restaurant Manager", "System Manager", "Accounts Manager", "Accounts User"];
     const previewSize = 10;
@@ -29,16 +31,18 @@
         const root = $(frappe.render_template("restaurant_reports")).appendTo(page.body)[0];
         const admin = frappe.session.user === "Administrator";
         const canViewReports = admin || frappe.user.has_role(rankingRoles);
+        const canViewManagement = admin || frappe.user.has_role(["Restaurant Manager", "System Manager"]);
         root.querySelector(".rr-sidebar").hidden = !canViewReports;
         root.querySelector("[data-no-report-access]").hidden = canViewReports;
-        if (canViewReports) wrapper.showRestaurantReport = () => showReport(root);
+        root.querySelectorAll("[data-management-report]").forEach(link => { link.hidden = !canViewManagement; });
+        if (canViewReports) wrapper.showRestaurantReport = () => showReport(root, canViewManagement);
     };
 
     frappe.pages["restaurant-reports"].on_page_show = wrapper => wrapper.showRestaurantReport?.();
 
-    function showReport(root) {
+    function showReport(root, canViewManagement) {
         const [current, initialize] = reportViews.get(frappe.get_route()[1]) || ["products", initializeRanking];
-        const allowed = true;
+        const allowed = current !== "cash" || canViewManagement;
         root.querySelector("[data-no-report-access]").hidden = allowed;
         root.querySelectorAll("[data-report-link]").forEach(link => {
             const active = link.dataset.reportLink === current;
@@ -244,6 +248,74 @@
         return totals.map(total => ({ label: total.label, value: total.amount, text: amount(total) }));
     }
 
+    function initializeCashCount(root) {
+        const updateExport = initializeDownloads(root, {
+            name: cashReportName, filename: "cuadre-de-caja-por-turno", doctype: "Restaurant Cash Count",
+            preparePdf: prepareCashCountPdf, orientation: "Landscape",
+        });
+        initializeReport(root, cashReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+            {
+                fieldname: "status", label: __("Resultado"), fieldtype: "Select",
+                options: ["", "Con diferencia", "Cuadrado", "Sobrante", "Faltante", "Sin detalle"],
+            },
+        ], ({ rows }) => {
+            const totals = cashResultTotals(rows);
+            renderSummary(root, cashSummary(rows, totals));
+            root.querySelector("tbody").innerHTML = rows.map(row => `
+                <tr>
+                    <th scope="row">
+                        <a href="/app/restaurant-cash-count/${encodeURIComponent(row.cash_count)}">${cashDate(row)}</a>
+                        <small>${escape(row.shift)}</small>
+                    </th>
+                    <td>${escape(row.branch || "—")}</td>
+                    <td>${escape(row.cashier_name || "—")}</td>
+                    <td>${cashAmount(row.expected, row.currency)}</td>
+                    <td>${cashAmount(row.counted, row.currency)}</td>
+                    <td>${cashResult(row)}</td>
+                </tr>
+            `).join("");
+            renderBars(root.querySelector("[data-cash-chart]"), cashResultPoints(totals));
+        }, updateExport);
+    }
+
+    function cashDate(row) {
+        return escape(frappe.datetime.str_to_user(row.posting_date));
+    }
+
+    function cashAmount(value, currency) {
+        return value == null ? "—" : amount({ amount: value, currency });
+    }
+
+    function cashResult(row) {
+        if (row.difference == null) return escape(__("Sin detalle de efectivo"));
+        if (!row.difference) return escape(__("Cuadró"));
+        const value = format_currency(Math.abs(row.difference), row.currency);
+        return escape(row.difference > 0 ? __("Sobró {0}", [value]) : __("Faltaron {0}", [value]));
+    }
+
+    function cashResultTotals(rows) {
+        const totals = { Cuadrado: 0, Sobrante: 0, Faltante: 0, "Sin detalle": 0 };
+        for (const row of rows) totals[row.status]++;
+        return totals;
+    }
+
+    function cashSummary(rows, totals) {
+        const entries = [
+            [__("Turnos revisados"), quantity(rows.length)],
+            [__("Turnos cuadrados"), quantity(totals.Cuadrado)],
+            [__("Con diferencia"), quantity(totals.Sobrante + totals.Faltante)],
+        ];
+        if (totals["Sin detalle"]) entries.push([__("Sin detalle de efectivo"), quantity(totals["Sin detalle"])]);
+        return entries;
+    }
+
+    function cashResultPoints(totals) {
+        return Object.entries(totals)
+            .filter(([status, count]) => status !== "Sin detalle" || count > 0)
+            .map(([status, count]) => ({ label: __(status), value: count, text: quantity(count) }));
+    }
+
     function modalityPoints(rows, metric) {
         return rows.map(row => ({
             label: row.modality,
@@ -446,6 +518,29 @@
         };
     }
 
+    function prepareCashCountPdf(rows) {
+        const totals = cashResultTotals(rows);
+        return {
+            columns: [
+                { fieldname: "posting_date", name: __("Cierre y turno") },
+                { fieldname: "branch", name: __("Sucursal") },
+                { fieldname: "cashier_name", name: __("Cajero") },
+                { fieldname: "expected", name: __("Efectivo esperado") },
+                { fieldname: "counted", name: __("Efectivo contado") },
+                { fieldname: "status", name: __("Resultado") },
+            ],
+            data: rows.map((row, index) => ({
+                _index: index, posting_date: `${cashDate(row)}<br><small>${escape(row.shift)}</small>`,
+                branch: escape(row.branch || "—"), cashier_name: escape(row.cashier_name || "—"),
+                expected: cashAmount(row.expected, row.currency), counted: cashAmount(row.counted, row.currency),
+                status: cashResult(row),
+            })),
+            note: __("Incluye los turnos con arqueo y cierre confirmados."),
+            summary: cashSummary(rows, totals).map(([label, value]) => `${escape(label)}: <strong>${value}</strong>`).join(" · "),
+            charts: printBars(__("Resultado de los turnos"), cashResultPoints(totals)),
+        };
+    }
+
     function printBars(title, points) {
         const max = Math.max(...points.map(point => Math.abs(point.value))) || 1;
         const rows = points.map(point => `
@@ -458,7 +553,7 @@
     function reportPrintHtml(name, filters, { columns, data, note, summary, charts = "" }) {
         const title = __(name);
         const period = __("{0} a {1}", [frappe.datetime.str_to_user(filters.from_date), frappe.datetime.str_to_user(filters.to_date)]);
-        const filterLine = [filters.company, period, filters.item_group, filters.branch,
+        const filterLine = [filters.company, period, filters.item_group, filters.branch, filters.status,
             invoiceOperations.find(operation => operation.value === filters.operation)?.label,].filter(Boolean).map(escape).join(" · ");
         const subtitle = summary ? `${filterLine}<p>${summary}</p>` : filterLine;
         const content = frappe.render_template("print_grid", {

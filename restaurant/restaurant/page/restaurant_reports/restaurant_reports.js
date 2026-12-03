@@ -3,10 +3,17 @@
     const hourlyReportName = "Ventas por hora";
     const dailyReportName = "Ventas por día";
     const modalityReportName = "Ventas por modalidad";
+    const adjustmentsReportName = "Descuentos, anulaciones y devoluciones";
+    const invoiceOperations = [
+        { value: "discount", label: __("Descuento"), totalLabel: __("Descuentos") },
+        { value: "cancellation", label: __("Anulación"), totalLabel: __("Facturas anuladas") },
+        { value: "return", label: __("Devolución"), totalLabel: __("Devoluciones") },
+    ];
     const reportViews = new Map([
         ["ventas-por-hora", ["hours", initializeHourlySales]],
         ["ventas-por-dia", ["days", initializeDailySales]],
         ["ventas-por-modalidad", ["modalities", initializeModalitySales]],
+        ["descuentos-anulaciones-y-devoluciones", ["adjustments", initializeInvoiceAdjustments]],
     ]);
     const rankingRoles = ["Restaurant Manager", "System Manager", "Accounts Manager", "Accounts User"];
     const previewSize = 10;
@@ -183,9 +190,58 @@
     }
 
     function renderSummary(root, entries) {
-        root.querySelector("[data-sales-summary]").innerHTML = entries.map(([label, value]) =>
-            `<div class="rr-card"><dt>${escape(label)}</dt><dd>${value}</dd></div>`
+        root.querySelector("[data-sales-summary]").innerHTML = entries.map(([label, value, detail]) =>
+            `<div class="rr-card"><dt>${escape(label)}</dt><dd>${value}${detail ? `<small>${escape(detail)}</small>` : ""}</dd></div>`
         ).join("");
+    }
+
+    function initializeInvoiceAdjustments(root) {
+        const updateExport = initializeDownloads(root, {
+            name: adjustmentsReportName, filename: "descuentos-anulaciones-y-devoluciones", preparePdf: prepareAdjustmentsPdf,
+        });
+        initializeReport(root, adjustmentsReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+            { fieldname: "operation", label: __("Operación"), fieldtype: "Select",
+                options: [{ value: "", label: __("Todas") }, ...invoiceOperations] },
+        ], ({ rows, filters }) => {
+            const totals = adjustmentTotals(rows, filters.operation);
+            renderSummary(root, adjustmentSummary(totals));
+            root.querySelector("tbody").innerHTML = rows.map(row => `
+                <tr>
+                    <th scope="row">${escape(frappe.datetime.str_to_user(row.date))}</th>
+                    <td>${escape(row.operation_label)}</td>
+                    <td>
+                        <a href="/app/sales-invoice/${encodeURIComponent(row.invoice)}">${escape(row.invoice)}</a>
+                        ${row.original_invoice ? `<small>${escape(__("Factura original {0}", [row.original_invoice]))}</small>` : ""}
+                    </td>
+                    <td>${escape(row.branch || "—")}</td>
+                    <td>${amount(row)}</td>
+                </tr>
+            `).join("");
+            renderBars(root.querySelector("[data-adjustments-chart]"), adjustmentPoints(totals));
+        }, updateExport);
+    }
+
+    function adjustmentTotals(rows, operation) {
+        const totals = new Map(invoiceOperations.filter(entry => !operation || entry.value === operation)
+            .map(entry => [entry.value, { label: entry.totalLabel, amount: 0, count: 0, currency: rows[0].currency }]));
+        for (const row of rows) {
+            const total = totals.get(row.operation);
+            total.amount += Number(row.amount);
+            total.count++;
+        }
+        return Array.from(totals.values());
+    }
+
+    function adjustmentSummary(totals) {
+        return totals.map(total => [
+            total.label, amount(total),
+            total.count === 1 ? __("1 documento") : __("{0} documentos", [format_number(total.count, null, 0)]),
+        ]);
+    }
+
+    function adjustmentPoints(totals) {
+        return totals.map(total => ({ label: total.label, value: total.amount, text: amount(total) }));
     }
 
     function modalityPoints(rows, metric) {
@@ -282,7 +338,7 @@
         const isPdf = format === "pdf";
         const method = isPdf ? "frappe.utils.print_format.report_to_pdf" : "frappe.desk.query_report.export_query";
         const params = isPdf
-            ? { html: reportPrintHtml(name, filters, preparePdf(rows)), orientation }
+            ? { html: reportPrintHtml(name, filters, preparePdf(rows, filters)), orientation }
             : { report_name: name, file_format_type: "Excel", filters: JSON.stringify(filters), visible_idx: "[]" };
         const response = await fetch(`/api/method/${method}`, {
             method: "POST",
@@ -350,6 +406,29 @@
         };
     }
 
+    function prepareAdjustmentsPdf(rows, filters) {
+        const totals = adjustmentTotals(rows, filters.operation);
+        return {
+            columns: [
+                { fieldname: "date", name: __("Fecha") },
+                { fieldname: "operation", name: __("Operación") },
+                { fieldname: "invoice", name: __("Documento") },
+                { fieldname: "branch", name: __("Sucursal") },
+                { fieldname: "amount", name: __("Monto") },
+            ],
+            data: rows.map((row, index) => ({
+                _index: index, date: escape(frappe.datetime.str_to_user(row.date)),
+                operation: escape(row.operation_label), branch: escape(row.branch || "—"), amount: amount(row),
+                invoice: escape(row.invoice) + (row.original_invoice
+                    ? `<br><small>${escape(__("Factura original {0}", [row.original_invoice]))}</small>` : ""),
+            })),
+            note: __("Las devoluciones corresponden a notas de crédito confirmadas. Si falta el historial de una anulación, se usa la fecha de última modificación."),
+            summary: adjustmentSummary(totals).map(([label, value, detail]) =>
+                `${escape(label)} <strong>${value}</strong> (${escape(detail)})`).join(" · "),
+            charts: printBars(__("Monto por operación"), adjustmentPoints(totals)),
+        };
+    }
+
     function prepareSalesPdf(rows, group, label, note) {
         return {
             columns: [
@@ -379,7 +458,8 @@
     function reportPrintHtml(name, filters, { columns, data, note, summary, charts = "" }) {
         const title = __(name);
         const period = __("{0} a {1}", [frappe.datetime.str_to_user(filters.from_date), frappe.datetime.str_to_user(filters.to_date)]);
-        const filterLine = [filters.company, period, filters.item_group, filters.branch,].filter(Boolean).map(escape).join(" · ");
+        const filterLine = [filters.company, period, filters.item_group, filters.branch,
+            invoiceOperations.find(operation => operation.value === filters.operation)?.label,].filter(Boolean).map(escape).join(" · ");
         const subtitle = summary ? `${filterLine}<p>${summary}</p>` : filterLine;
         const content = frappe.render_template("print_grid", {
             title, subtitle, columns, data,

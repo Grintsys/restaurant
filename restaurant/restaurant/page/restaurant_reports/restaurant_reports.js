@@ -401,7 +401,7 @@
             { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
             { fieldname: "preparation_display", label: __("Pantalla"), fieldtype: "Link", options: "Restaurant Preparation Display" },
         ], ({ rows }) => {
-            renderSummary(root, kitchenSummary(rows));
+            renderSummary(root, kitchenSummary(rows), ["receipt", "timer", "clock"]);
             root.querySelector("tbody").innerHTML = rows.map(row => `
                 <tr>
                     <th scope="row">${escape(row.screen)}<small>${escape(row.branch || "")}</small></th>

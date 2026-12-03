@@ -348,7 +348,10 @@
         <header class="rr-heading">
             <div class="rr-title">
                 <span class="rr-heading-icon" data-icon="timer" aria-hidden="true"></span>
-                <h2 id="rr-kitchen-title">{{ __("Tiempos de cocina") }}</h2>
+                <div>
+                    <h2 id="rr-kitchen-title">{{ __("Tiempos de cocina") }}</h2>
+                    <p>{{ __("Cuánto tarda la cocina en preparar cada pedido.") }}</p>
+                </div>
             </div>
             <div class="rr-actions">
                 <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
@@ -368,7 +371,7 @@
         <div class="rr-results" hidden>
             <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
             <section class="rr-card rr-table rr-kitchen-table" aria-labelledby="rr-kitchen-table-title">
-                <h3 id="rr-kitchen-table-title">{{ __("Detalle por pantalla") }}</h3>
+                <h3 id="rr-kitchen-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle por pantalla") }}</h3>
                 <div class="rr-table-scroll">
                     <table>
                         <thead>
@@ -385,7 +388,7 @@
                 <p class="rr-note">{{ __("Mide desde el envío hasta que el KDS marca el lote completado. El período corresponde a la fecha de finalización.") }}</p>
             </section>
             <section class="rr-card rr-chart" aria-labelledby="rr-kitchen-chart-title">
-                <h3 id="rr-kitchen-chart-title">{{ __("Tiempo promedio por pantalla") }}</h3>
+                <h3 id="rr-kitchen-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Tiempo promedio por pantalla") }}</h3>
                 <ol data-kitchen-chart></ol>
             </section>
         </div>

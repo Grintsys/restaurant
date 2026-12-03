@@ -21,7 +21,7 @@
     --rr-stripe: #f7f9f6;
     --rr-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 2px 8px rgba(16, 24, 40, .04);
     display: grid;
-    grid-template-columns: minmax(170px, 204px) minmax(0, 1fr);
+    grid-template-columns: minmax(210px, 248px) minmax(0, 1fr);
     align-items: start;
     gap: 20px;
     padding: 8px 0 32px;
@@ -44,11 +44,17 @@
 }
 
 .restaurant-reports .rr-sidebar a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     border-radius: 6px;
     color: inherit;
     padding: 10px 12px;
     text-decoration: none;
 }
+.restaurant-reports .rr-sidebar a[hidden] { display: none; }
+.restaurant-reports .rr-sidebar .rr-icon { width: 18px; height: 18px; color: var(--rr-accent); }
+.restaurant-reports .rr-sidebar .rr-current .rr-icon { color: #fff; }
 
 .restaurant-reports .rr-sidebar a:hover { background: var(--control-bg, #f4f6f8); }
 /* Same navy as the selected "Restaurante" item of the Desk sidebar. */

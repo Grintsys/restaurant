@@ -8,7 +8,7 @@ from restaurant.restaurant.report.ventas_por_modalidad import ventas_por_modalid
 
 
 class TestModalitySalesReport(TestCase):
-    def test_uses_billing_modality_with_order_fallback_and_averages_sales(self):
+    def test_uses_the_pos_modality_names_with_order_fallback_and_averages_sales(self):
         def invoice(modality, amount, order_modality=None, branch="Centro"):
             return frappe._dict(
                 restaurant_service_type=modality, order_service_type=order_modality,
@@ -35,7 +35,7 @@ class TestModalitySalesReport(TestCase):
 
         self.assertEqual(
             [(row["modality"], row["amount"], row["invoice_count"], row["average_ticket"]) for row in rows],
-            [("Salón", 120, 2, 60), ("Domicilio", 75, 1, 75), ("Para llevar", 20, 1, 20), ("Sin modalidad", 10, 1, 10)],
+            [("Comer en el local", 120, 2, 60), ("Entrega", 75, 1, 75), ("Para llevar", 20, 1, 20), ("Sin modalidad", 10, 1, 10)],
         )
         query = get_list.call_args.kwargs
         self.assertEqual(query["filters"]["docstatus"], 1)

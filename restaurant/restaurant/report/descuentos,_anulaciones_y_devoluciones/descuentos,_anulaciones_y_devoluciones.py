@@ -36,8 +36,8 @@ def execute(filters=None):
         {"fieldname": "invoice", "label": _("Documento"), "fieldtype": "Link", "options": INVOICE, "width": 190},
         {"fieldname": "original_invoice", "label": _("Factura original"), "fieldtype": "Link", "options": INVOICE, "width": 190},
         {"fieldname": "branch", "label": _("Sucursal"), "fieldtype": "Link", "options": "Branch", "width": 150},
-        {"fieldname": "amount", "label": _("Monto"), "fieldtype": "Currency", "options": "currency", "width": 130},
-        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 90},
+        {"fieldname": "amount", "label": _("Monto"), "fieldtype": "Currency", "options": "currency", "width": 130, "total": "sum", "total_by": "operation_label"},
+        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 90, "hidden": 1},
     ]
     return columns, rows, _(
         "Las devoluciones son notas de crédito confirmadas. Para las facturas anuladas sin historial se usa la última modificación."

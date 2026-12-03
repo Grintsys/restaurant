@@ -46,3 +46,28 @@ class TestStockConsumptionReport(TestCase):
             "posting_date": ["between", [start, end]], "voucher_type": "Sales Invoice",
             "is_cancelled": 0, "actual_qty": ["!=", 0], "voucher_no": ["in", ["RETURN", "SALE"]],
         })
+
+
+class TestInventoryOverview(TestCase):
+    def test_stock_status_uses_the_native_minimum_level(self):
+        self.assertEqual(report._stock_status(12.5, 15), "Bajo stock")
+        self.assertEqual(report._stock_status(15, 15), "Bajo stock")
+        self.assertEqual(report._stock_status(85, 50), "En stock")
+        self.assertEqual(report._stock_status(0, None), "Sin existencia")
+        self.assertEqual(report._stock_status(20, None), "Sin nivel mínimo")
+
+    def test_inventory_value_on_a_date_sums_the_ledger_up_to_that_day(self):
+        with patch.object(frappe, "get_list", return_value=[frappe._dict(value=3399)]) as get_list:
+            value = report._stock_value_on(["COCA"], ["Bodega"], date(2026, 11, 30))
+
+        self.assertEqual(value, 3399)
+        self.assertEqual(get_list.call_args.kwargs["filters"], {
+            "item_code": ["in", ["COCA"]], "warehouse": ["in", ["Bodega"]],
+            "posting_date": ["<=", date(2026, 11, 30)], "is_cancelled": 0,
+        })
+        self.assertEqual(report._stock_value_on([], ["Bodega"], date(2026, 11, 30)), 0)
+
+    def test_users_without_the_report_role_are_rejected(self):
+        report_doc = frappe._dict(is_permitted=lambda: False)
+        with patch.object(frappe, "get_doc", return_value=report_doc), self.assertRaises(frappe.PermissionError):
+            report.get_inventory_overview("{}")

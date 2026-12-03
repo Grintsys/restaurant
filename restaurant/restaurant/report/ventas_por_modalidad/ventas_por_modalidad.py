@@ -1,21 +1,16 @@
 from frappe import _
 
-from restaurant.restaurant.report.sales import get_submitted_sales, sales_columns, sales_row, total_sales_by
+from restaurant.restaurant.report.sales import (
+    MODALITY_FIELDS, get_submitted_sales, invoice_modality, sales_columns, sales_row, total_sales_by,
+)
 
 
 def execute(filters=None):
-    invoices, currency = get_submitted_sales(filters, [
-        "restaurant_service_type", "restaurant_order.service_type as order_service_type", "base_grand_total",
-    ])
-    labels = {
-        "Comer en el local": _("Salón"),
-        "Para llevar": _("Para llevar"),
-        "Entrega": _("Domicilio"),
-    }
+    invoices, currency = get_submitted_sales(filters, [*MODALITY_FIELDS, "base_grand_total"])
 
     def modality(invoice):
-        service_type = invoice.restaurant_service_type or invoice.order_service_type
-        return labels.get(service_type, service_type) or _("Sin modalidad")
+        # Same names as the POS and the Restaurant Order (Comer en el local, Para llevar, Entrega).
+        return invoice_modality(invoice) or _("Sin modalidad")
 
     totals = total_sales_by(invoices, modality)
     rows = [

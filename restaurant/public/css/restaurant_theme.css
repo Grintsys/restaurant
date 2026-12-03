@@ -201,3 +201,21 @@ body.restaurant-theme-context .page-actions .primary-action.btn-primary:hover {
     margin: 0;
 }
 
+
+/* Restaurant reports in the native report view ("Ver reporte completo"); see restaurant_report_view.js. */
+body.restaurant-report-view .dt-row-header .dt-cell--header {
+    background: #1d5207;
+    color: #fff;
+    font-weight: 600;
+}
+body.restaurant-report-view .dt-row-header .dt-cell--header .dt-dropdown__toggle { color: #fff; }
+body.restaurant-report-view .dt-body .dt-row:nth-child(even) .dt-cell { background: #f7f9f6; }
+body.restaurant-report-view .dt-row-totalRow .dt-cell {
+    background: #effbe9;
+    border-top: 2px solid #2f8500;
+    color: #002456;
+    font-weight: 700;
+}
+[data-theme="dark"] body.restaurant-report-view .dt-body .dt-row:nth-child(even) .dt-cell,
+body.restaurant-report-view[data-theme="dark"] .dt-body .dt-row:nth-child(even) .dt-cell { background: rgba(255, 255, 255, .03); }
+[data-theme="dark"] body.restaurant-report-view .dt-row-totalRow .dt-cell { background: rgba(47, 133, 0, .18); color: inherit; }

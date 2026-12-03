@@ -12,7 +12,6 @@ frappe.pages["restaurant-dashboard"].on_page_hide = function (wrapper) {
 const RD_REFRESH_MS = 60000;
 const RD_REALTIME_DELAY_MS = 1500;
 const RD_REALTIME_EVENT = "restaurant_kds_update";
-const RD_SERVICE_LABELS = { "Comer en el local": "Salón", "Para llevar": "Para llevar", "Entrega": "Domicilio" };
 
 class RestaurantDashboardPage {
     constructor(wrapper) {
@@ -329,7 +328,7 @@ class RestaurantDashboardPage {
             const state = row.delayed ? "Demorado" : row.kds_status;
             const stateClass = row.delayed ? "is-danger" : (row.kds_status === "Listo" ? "is-success" : "is-warning");
             return `<tr class="${row.delayed ? "rd-row-delayed" : ""}"><td><strong>${this.escape(row.name)}</strong></td>
-                <td>${this.escape(RD_SERVICE_LABELS[row.service_type] || row.service_type)}</td>
+                <td>${this.escape(row.service_type)}</td>
                 <td>${this.escape(row.reference)}</td><td>${this.escape(row.items)}</td>
                 <td>${this.escape(this.minutes(row.minutes))}</td>
                 <td><span class="rd-state ${stateClass}">${this.escape(state)}</span></td></tr>`;

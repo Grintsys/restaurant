@@ -1,4 +1,5 @@
 frappe.query_reports["Ventas por producto"] = {
+    ...frappe.restaurant_report_view,
     filters: [
         {
             fieldname: "company",

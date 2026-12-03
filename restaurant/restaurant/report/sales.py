@@ -8,6 +8,9 @@ from restaurant.restaurant.report.sales_period import get_sales_period
 
 INVOICE = "Sales Invoice"
 BATCH_SIZE = 500
+# The invoice keeps the POS modality; older invoices only have it on their Restaurant Order.
+MODALITY_FIELDS = ["restaurant_service_type", "restaurant_order.service_type as order_service_type"]
+MODALITIES = ("Comer en el local", "Para llevar", "Entrega")
 
 
 def restaurant_sales(criteria, fields, branch=None):
@@ -53,14 +56,20 @@ def get_submitted_sales(filters, fields):
     return invoices, frappe.get_cached_value("Company", filters.company, "default_currency")
 
 
+def invoice_modality(invoice):
+    """POS modality of a sale: Comer en el local, Para llevar or Entrega (None when unknown)."""
+    return invoice.restaurant_service_type or invoice.order_service_type or None
+
+
 def sales_columns(group_column):
     """Columns shared by the reports that total invoices (amounts include ISV)."""
     return [
         group_column,
-        {"fieldname": "amount", "label": _("Total cobrado con ISV"), "fieldtype": "Currency", "options": "currency", "width": 170},
-        {"fieldname": "invoice_count", "label": _("Cuentas cobradas"), "fieldtype": "Int", "width": 150},
-        {"fieldname": "average_ticket", "label": _("Promedio por cuenta"), "fieldtype": "Currency", "options": "currency", "width": 170},
-        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 100},
+        {"fieldname": "amount", "label": _("Total cobrado con ISV"), "fieldtype": "Currency", "options": "currency", "width": 170, "total": "sum"},
+        {"fieldname": "invoice_count", "label": _("Cuentas cobradas"), "fieldtype": "Int", "width": 150, "total": "sum"},
+        {"fieldname": "average_ticket", "label": _("Promedio por cuenta"), "fieldtype": "Currency", "options": "currency", "width": 170,
+         "total": "ratio", "total_of": ["amount", "invoice_count"]},
+        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 100, "hidden": 1},
     ]
 
 

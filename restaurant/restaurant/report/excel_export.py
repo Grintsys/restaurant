@@ -32,6 +32,7 @@ REPORTS = {
     "Ventas por producto",
     "Ventas por producto detallado",
     "Ventas por mesero y cajero",
+    "Ventas por método de pago",
     "Ventas por hora",
     "Ventas por día",
     "Ventas por modalidad",

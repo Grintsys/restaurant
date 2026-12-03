@@ -2,6 +2,8 @@
     const reportName = "Ventas por producto";
     const detailedReportName = "Ventas por producto detallado";
     const staffReportName = "Ventas por mesero y cajero";
+    const paymentsReportName = "Ventas por método de pago";
+    const PAYMENT_COLORS = ["#8b5cf6", "#06b6d4", "#ec4899", "#2b7de9", "#2f8500", "#64748b"];
     const ROLE_COLORS = { Mesero: "#1ea7e8", Cajero: "#8b5cf6" };
     const hourlyReportName = "Ventas por hora";
     const dailyReportName = "Ventas por día";
@@ -19,6 +21,7 @@
     ];
     const reportViews = new Map([
         ["ventas-por-producto-detallado", ["productsDetail", initializeDetailedProducts]],
+        ["ventas-por-metodo-de-pago", ["payments", initializePaymentSales]],
         ["ventas-por-mesero-y-cajero", ["staff", initializeStaffSales]],
         ["ventas-por-hora", ["hours", initializeHourlySales]],
         ["ventas-por-dia", ["days", initializeDailySales]],
@@ -64,6 +67,9 @@
         check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
         trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
         "trend-down": '<path d="m3 7 6 6 4-4 8 8"/><path d="M14 17h7v-7"/>',
+        card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+        cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v6M18 9v6"/>',
+        transfer: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
         register: '<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M6 11V5h8v6M14 7h4v4M7 16h4"/>',
         basket: '<path d="M3 10h18l-2 10H5Z"/><path d="m8 10 4-6 4 6M9 14v3M15 14v3"/>',
         scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0ZM19 7l-3 7a3 3 0 0 0 6 0Z"/>',
@@ -310,6 +316,155 @@
                 <td>${sparkline(row.trend_points || [], row.trend)}</td>
             </tr>
         `;
+    }
+
+    function initializePaymentSales(root) {
+        let invoices = [];
+        let methods = [];
+        let chart;
+        const table = pagedTable(root.querySelector(".rr-payments-table"), row => paymentRow(row, methods));
+        const search = root.querySelector("[data-payments-search]");
+        const showInvoices = () => {
+            const text = search.value.trim().toLowerCase();
+            table.show(invoices.filter(row => !text
+                || `${row.invoice} ${row.account || ""} ${row.customer_name || ""}`.toLowerCase().includes(text)));
+        };
+        search.addEventListener("input", showInvoices);
+        const updateExport = initializeDownloads(root, {
+            name: paymentsReportName, filename: "ventas-por-metodo-de-pago", orientation: "Landscape",
+            preparePdf: rows => preparePaymentsPdf(rows, methods),
+        });
+        initializeReport(root, paymentsReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+            { fieldname: "pos_opening_shift", label: __("Turno"), fieldtype: "Link", options: "POS Opening Shift" },
+        ], ({ rows, summary }) => {
+            invoices = rows;
+            methods = paymentMethods(summary);
+            renderPaymentCards(root, summary, methods, rows[0].currency);
+            renderPaymentShare(root, summary, methods, rows[0].currency);
+            chart?.destroy();
+            chart = renderPaymentTrend(root, rows, methods);
+            root.querySelector("[data-payments-head]").innerHTML = `<tr>
+                <th scope="col">${escape(__("Fecha"))}</th><th scope="col">${escape(__("Sucursal"))}</th>
+                <th scope="col">${escape(__("Turno"))}</th><th scope="col">${escape(__("Factura"))}</th>
+                <th scope="col">${escape(__("Mesa / cuenta"))}</th><th scope="col">${escape(__("Cliente"))}</th>
+                ${methods.map(method => `<th scope="col">${escape(method.label)}</th>`).join("")}
+                <th scope="col">${escape(__("Total"))}</th><th scope="col">${escape(__("Método de pago"))}</th></tr>`;
+            showInvoices();
+        }, updateExport);
+    }
+
+    function paymentMethods(summary) {
+        // One entry per configured method; cash keeps amber, the rest take the next colors.
+        let next = 0;
+        return summary.filter(entry => entry.method_type).map(entry => ({
+            ...entry,
+            color: entry.method_type === "Cash" ? "#f59e0b" : PAYMENT_COLORS[next++ % PAYMENT_COLORS.length],
+            icon: entry.method_type === "Cash" ? "cash"
+                : /transfer|giro/i.test(entry.label) ? "transfer" : /tarjeta|card/i.test(entry.label) ? "card" : "receipt",
+        }));
+    }
+
+    function renderPaymentCards(root, summary, methods, currency) {
+        const total = summary.find(entry => entry.key === "total");
+        const share = value => total.value ? __("{0}% del total", [format_number(value * 100 / total.value, null, 1)]) : "—";
+        renderFillCards(root, [
+            ["is-blue", "coins", __("Total recaudado"), amount({ amount: total.value, currency }), stockChange(total.value, total.previous)],
+            ...methods.map(method => [
+                "is-method", method.icon, method.label, amount({ amount: method.value, currency }), escape(share(method.value)),
+            ]),
+        ]);
+        // Each method card takes its own color.
+        root.querySelectorAll(".rr-fill-card.is-method").forEach((card, index) => card.style.setProperty("--rr-method", methods[index].color));
+    }
+
+    function renderPaymentShare(root, summary, methods, currency) {
+        const total = summary.find(entry => entry.key === "total").value;
+        const mixed = summary.find(entry => entry.key === "mixed");
+        const used = methods.filter(method => method.value);
+        root.querySelector("[data-payments-total]").textContent = format_currency(total, currency);
+        root.querySelector("[data-payments-legend]").innerHTML = used.map(method => `
+            <li style="--rr-dot:${method.color}"><span>${escape(method.label)}</span>
+                <strong>${amount({ amount: method.value, currency })}</strong>
+                <small>${escape(format_number(total ? method.value * 100 / total : 0, null, 1))}%</small></li>
+        `).join("") + `<li class="rr-legend-total"><span>${escape(__("Total"))}</span><strong>${amount({ amount: total, currency })}</strong><small>100%</small></li>`;
+        let start = 0;
+        const slices = used.map(method => {
+            const end = start + method.value * 100 / total;
+            const slice = `${method.color} ${start}% ${end}%`;
+            start = end;
+            return slice;
+        });
+        root.querySelector("[data-payments-donut]").style.background = slices.length ? `conic-gradient(${slices.join(", ")})` : "var(--rr-line)";
+        root.querySelector("[data-mixed-count]").textContent = quantity(mixed.value);
+        root.querySelector("[data-mixed-amount]").innerHTML = amount({ amount: mixed.detail.amount, currency });
+        root.querySelector("[data-mixed-share]").textContent = __("{0}% del total de ventas", [
+            format_number(total ? mixed.detail.amount * 100 / total : 0, null, 1),
+        ]);
+    }
+
+    function renderPaymentTrend(root, rows, methods) {
+        const used = methods.filter(method => method.value);
+        const days = [...new Set(rows.map(row => String(row.posting_date)))].sort();
+        if (!days.length || !used.length) return null;
+        const byDay = new Map(days.map(day => [day, {}]));
+        for (const row of rows) {
+            const totals = byDay.get(String(row.posting_date));
+            for (const method of used) totals[method.key] = (totals[method.key] || 0) + Number(row[method.key] || 0);
+        }
+        return new frappe.Chart(root.querySelector("[data-payments-trend]"), {
+            type: "line",
+            height: 230,
+            colors: used.map(method => method.color),
+            data: {
+                labels: days.map(day => frappe.datetime.str_to_user(day)),
+                datasets: used.map(method => ({ name: method.label, values: days.map(day => byDay.get(day)[method.key] || 0) })),
+            },
+            axisOptions: { xAxisMode: "tick", xIsSeries: 1, numberFormatter: frappe.utils.format_chart_axis_number },
+            lineOptions: { regionFill: 1, dotSize: 4 },
+            tooltipOptions: { formatTooltipY: value => amount({ amount: value, currency: rows[0].currency }) },
+        });
+    }
+
+    function paymentRow(row, methods) {
+        const tone = row.method === "Mixto" ? "#db2777" : methods.find(method => method.label === row.method)?.color || "#64748b";
+        return `
+            <tr>
+                <td>${escape(frappe.datetime.str_to_user(row.posting_date))} ${escape(row.posting_time || "")}</td>
+                <td>${escape(row.branch || "—")}</td>
+                <td>${escape(row.shift || "—")}</td>
+                <th scope="row"><a href="/app/sales-invoice/${encodeURIComponent(row.invoice)}">${escape(row.invoice)}</a></th>
+                <td>${escape(row.account || "—")}</td>
+                <td>${escape(row.customer_name || "—")}</td>
+                ${methods.map(method => `<td>${amount({ amount: row[method.key] || 0, currency: row.currency })}</td>`).join("")}
+                <td><strong>${amount({ amount: row.total, currency: row.currency })}</strong></td>
+                <td><span class="rr-badge is-group" style="--rr-group:${tone}">${escape(__(row.method))}</span></td>
+            </tr>
+        `;
+    }
+
+    function preparePaymentsPdf(rows, methods) {
+        return {
+            columns: [
+                { fieldname: "posting_date", name: __("Fecha") },
+                { fieldname: "invoice", name: __("Factura"), align: "left" },
+                { fieldname: "account", name: __("Mesa / cuenta"), align: "left" },
+                ...methods.filter(method => method.value).map(method => ({ fieldname: method.key, name: method.label })),
+                { fieldname: "total", name: __("Total") },
+                { fieldname: "method", name: __("Método"), align: "left" },
+            ],
+            data: rows.map((row, index) => ({
+                _index: index, posting_date: escape(`${frappe.datetime.str_to_user(row.posting_date)} ${row.posting_time || ""}`),
+                invoice: escape(row.invoice), account: escape(row.account || "—"), method: escape(__(row.method)),
+                total: amount({ amount: row.total, currency: row.currency }),
+                ...Object.fromEntries(methods.map(method => [method.key, amount({ amount: row[method.key] || 0, currency: row.currency })])),
+            })),
+            note: __("El vuelto se descuenta del efectivo. Mixto = factura pagada con dos o más métodos."),
+            summary: [
+                [__("Total recaudado"), amount({ amount: rows.reduce((sum, row) => sum + row.total, 0), currency: rows[0].currency })],
+                ...methods.filter(method => method.value).map(method => [method.label, amount({ amount: method.value, currency: rows[0].currency })]),
+            ],
+        };
     }
 
     function initializeStaffSales(root) {

@@ -9,7 +9,7 @@ app_license = "MIT"
 app_include_css = ["/assets/restaurant/css/restaurant_theme.css?v=20261202.1"]
 app_include_js = [
     "/assets/restaurant/js/restaurant_icons.js",
-    "/assets/restaurant/js/restaurant_theme.js?v=20261203.2",
+    "/assets/restaurant/js/restaurant_theme.js?v=20261203.3",
     "/assets/restaurant/js/restaurant_report_view.js?v=20261202.2",
 ]
 

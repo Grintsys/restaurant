@@ -5,6 +5,7 @@
         <a href="/app/restaurant-reports/ventas-por-hora" data-report-link="hours"><span data-icon="clock" aria-hidden="true"></span>{{ __("Ventas por hora") }}</a>
         <a href="/app/restaurant-reports/ventas-por-dia" data-report-link="days"><span data-icon="calendar" aria-hidden="true"></span>{{ __("Ventas por día") }}</a>
         <a href="/app/restaurant-reports/ventas-por-modalidad" data-report-link="modalities"><span data-icon="utensils" aria-hidden="true"></span>{{ __("Ventas por modalidad") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-metodo-de-pago" data-report-link="payments"><span data-icon="card" aria-hidden="true"></span>{{ __("Ventas por método de pago") }}</a>
         <a href="/app/restaurant-reports/ventas-por-mesero-y-cajero" data-report-link="staff"><span data-icon="users" aria-hidden="true"></span>{{ __("Ventas por mesero y cajero") }}</a>
         <a href="/app/restaurant-reports/descuentos-anulaciones-y-devoluciones" data-report-link="adjustments"><span data-icon="receipt" aria-hidden="true"></span>{{ __("Ajustes de ventas") }}</a>
         <a href="/app/restaurant-reports/cuadre-de-caja-por-turno" data-report-link="cash" data-management-report hidden><span data-icon="wallet" aria-hidden="true"></span>{{ __("Cuadre de caja por turno") }}</a>
@@ -161,6 +162,85 @@
                     <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
                 </footer>
                 <p class="rr-note">{{ __("Ingresos sin ISV. Costo: inventario real de cada venta o receta del platillo (Product Bundle) al costo de inventario. «Sin costo»: el platillo no tiene receta o un ingrediente no tiene costo registrado. La tendencia compara las unidades con el período anterior de igual duración.") }}</p>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="payments" aria-labelledby="rr-payments-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="card" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-payments-title">{{ __("Ventas por método de pago") }}</h2>
+                    <p>{{ __("Análisis de las ventas según el método de pago utilizado.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="pos_opening_shift"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-payments-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-payments-charts">
+                <section class="rr-card rr-chart" aria-labelledby="rr-payments-share-title">
+                    <h3 id="rr-payments-share-title"><span data-icon="layers" aria-hidden="true"></span>{{ __("Distribución por método de pago") }}</h3>
+                    <div class="rr-cash-result">
+                        <div class="rr-cash-donut">
+                            <div data-payments-donut></div>
+                            <p class="rr-cash-donut-center"><strong data-payments-total></strong>{{ __("Total de ventas") }}</p>
+                        </div>
+                        <ul class="rr-cash-legend rr-stock-legend" data-payments-legend></ul>
+                    </div>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-payments-trend-title">
+                    <h3 id="rr-payments-trend-title"><span data-icon="trend" aria-hidden="true"></span>{{ __("Tendencia de ventas por método de pago (diario)") }}</h3>
+                    <div class="rr-sales-line" data-payments-trend role="img"
+                        aria-label="{{ __("Gráfico de líneas. Consulta las cifras exactas en el detalle.") }}"></div>
+                </section>
+                <section class="rr-card rr-mixed-card" aria-labelledby="rr-payments-mixed-title">
+                    <h3 id="rr-payments-mixed-title"><span data-icon="layers" aria-hidden="true"></span>{{ __("Pagos combinados") }}</h3>
+                    <p class="rr-note">{{ __("Facturas con dos o más métodos de pago.") }}</p>
+                    <p class="rr-mixed-count"><strong data-mixed-count></strong><span>{{ __("facturas") }}</span></p>
+                    <dl class="rr-mixed-amount"><dt>{{ __("Monto total") }}</dt><dd data-mixed-amount></dd></dl>
+                    <p class="rr-mixed-share" data-mixed-share></p>
+                </section>
+            </div>
+            <section class="rr-card rr-table rr-payments-table" aria-labelledby="rr-payments-table-title">
+                <div class="rr-chart-head">
+                    <h3 id="rr-payments-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle de ventas por método de pago") }}</h3>
+                    <div class="rr-table-tools">
+                        <input type="search" class="form-control" data-payments-search placeholder="{{ __("Buscar por factura, mesa o cliente…") }}"
+                            aria-label="{{ __("Buscar por factura, mesa o cliente") }}">
+                    </div>
+                </div>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead data-payments-head></thead>
+                        <tbody data-paged-rows></tbody>
+                    </table>
+                </div>
+                <footer class="rr-pager">
+                    <p class="rr-note" data-page-range></p>
+                    <label>{{ __("Filas por página") }}
+                        <select data-page-size>
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
+                </footer>
+                <p class="rr-note">{{ __("Una columna por cada método de pago configurado. El vuelto se descuenta del efectivo; Mixto = factura pagada con dos o más métodos.") }}</p>
             </section>
         </div>
     </section>

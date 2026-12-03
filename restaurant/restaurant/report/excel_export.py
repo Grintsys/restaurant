@@ -30,6 +30,7 @@ MUTED = "6B7280"
 # column definition ("total", "total_by", "total_of", "total_weight"), shared with the report view.
 REPORTS = {
     "Ventas por producto",
+    "Ventas por producto detallado",
     "Ventas por hora",
     "Ventas por día",
     "Ventas por modalidad",

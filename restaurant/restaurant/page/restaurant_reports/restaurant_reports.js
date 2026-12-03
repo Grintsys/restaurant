@@ -1,5 +1,6 @@
 (() => {
     const reportName = "Ventas por producto";
+    const detailedReportName = "Ventas por producto detallado";
     const hourlyReportName = "Ventas por hora";
     const dailyReportName = "Ventas por día";
     const modalityReportName = "Ventas por modalidad";
@@ -15,6 +16,7 @@
         { value: "return", label: __("Devolución"), totalLabel: __("Devoluciones") },
     ];
     const reportViews = new Map([
+        ["ventas-por-producto-detallado", ["productsDetail", initializeDetailedProducts]],
         ["ventas-por-hora", ["hours", initializeHourlySales]],
         ["ventas-por-dia", ["days", initializeDailySales]],
         ["ventas-por-modalidad", ["modalities", initializeModalitySales]],
@@ -58,6 +60,8 @@
         table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
         check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
         trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+        "trend-down": '<path d="m3 7 6 6 4-4 8 8"/><path d="M14 17h7v-7"/>',
+        basket: '<path d="M3 10h18l-2 10H5Z"/><path d="m8 10 4-6 4 6M9 14v3M15 14v3"/>',
         scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0ZM19 7l-3 7a3 3 0 0 0 6 0Z"/>',
     };
     const icon = name => `<svg class="rr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -185,6 +189,123 @@
             renderLeastSold(root.querySelector("[data-least-sold]"), rows);
             showItemImages(root);
         }, updateExport);
+    }
+
+    function initializeDetailedProducts(root) {
+        let products = [];
+        let colors = new Map();
+        let sort = { field: "quantity", descending: true };
+        const table = pagedTable(root.querySelector(".rr-detail-table"), row => detailRow(row, colors));
+        const search = root.querySelector("[data-detail-search]");
+        const showProducts = () => {
+            const text = search.value.trim().toLowerCase();
+            const value = row => row[sort.field] ?? -Infinity;
+            table.show(products
+                .filter(row => !text || `${row.item_name} ${row.item_code} ${row.item_group}`.toLowerCase().includes(text))
+                .sort((first, second) => (sort.descending ? value(second) - value(first) : value(first) - value(second))));
+        };
+        search.addEventListener("input", showProducts);
+        root.querySelector(".rr-detail-table thead").addEventListener("click", event => {
+            const button = event.target.closest("[data-sort]");
+            if (!button) return;
+            sort = { field: button.dataset.sort, descending: sort.field === button.dataset.sort ? !sort.descending : true };
+            showProducts();
+        });
+        const updateExport = initializeDownloads(root, {
+            name: detailedReportName, filename: "ventas-por-producto-detallado", preparePdf: prepareDetailedPdf,
+            orientation: "Landscape",
+        });
+        initializeReport(root, detailedReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+            { fieldname: "item_group", label: __("Categoría"), fieldtype: "Link", options: "Item Group" },
+        ], ({ rows, summary }) => {
+            products = rows;
+            colors = categoryColors(rows, []);
+            renderDetailedCards(root, rows, summary);
+            renderDetailedTop(root, rows);
+            renderDetailedLow(root, rows);
+            showProducts();
+        }, updateExport);
+    }
+
+    function renderDetailedCards(root, rows, summary) {
+        const entry = Object.fromEntries(summary.map(item => [item.key, item]));
+        const currency = rows[0].currency;
+        const leader = entry.leader?.detail;
+        const marginChange = entry.margin?.value != null && entry.margin?.previous != null
+            ? entry.margin.value - entry.margin.previous : null;
+        renderFillCards(root, [
+            ["is-blue", "basket", __("Unidades vendidas"), quantity(entry.quantity.value),
+                stockChange(entry.quantity.value, entry.quantity.previous)],
+            ["is-purple", "coins", __("Ingresos (ventas)"), amount({ amount: entry.amount.value, currency }),
+                stockChange(entry.amount.value, entry.amount.previous)],
+            ["is-amber", "trophy", __("Producto líder"), escape(entry.leader.value),
+                leader ? escape(__("{0} unidades · {1}", [format_number(leader.quantity, null, 0), format_currency(leader.amount, currency)])) : ""],
+            ["is-pink", "bars", __("Margen promedio"), entry.margin.value == null ? "—" : `${escape(format_number(entry.margin.value, null, 1))}%`,
+                marginChange == null ? escape(__("Solo productos con costo registrado"))
+                    : `<span class="rr-change">${marginChange >= 0 ? "↑ +" : "↓ "}${escape(format_number(marginChange, null, 1))} pp</span> ${escape(__("vs. período anterior"))}`],
+        ]);
+    }
+
+    function productImage(row) {
+        return `<span class="rr-thumb" aria-hidden="true">${row.image
+            ? `<img src="${escape(encodeURI(row.image))}" alt="" loading="lazy">` : icon("utensils")}</span>`;
+    }
+
+    function renderDetailedTop(root, rows) {
+        const top = rows.filter(row => row.quantity > 0).slice(0, 5);
+        const maximum = top[0]?.quantity || 1;
+        root.querySelector("[data-detail-top]").innerHTML = top.map((row, index) => `
+            <li style="--rr-bar:${CATEGORY_COLORS[index % CATEGORY_COLORS.length]}">
+                ${productImage(row)}
+                <span class="rr-color-bar-label">${escape(row.item_name)}</span>
+                <span class="rr-track" aria-hidden="true"><span style="left:0;width:${row.quantity * 100 / maximum}%"></span></span>
+                <strong>${quantity(row.quantity)}</strong>
+            </li>
+        `).join("");
+    }
+
+    function renderDetailedLow(root, rows) {
+        const low = rows.filter(row => row.quantity > 0).sort((first, second) => first.quantity - second.quantity
+            || first.amount - second.amount).slice(0, 5);
+        root.querySelector("[data-detail-low]").innerHTML = low.map(row => `
+            <tr>
+                <th scope="row"><span class="rr-item-cell">${productImage(row)}${escape(row.item_name)}</span></th>
+                <td>${quantity(row.quantity)}</td>
+                <td>${amount(row)}</td>
+            </tr>
+        `).join("");
+    }
+
+    function marginBadge(margin) {
+        if (margin == null) return `<span class="rr-badge is-grey">${escape(__("Sin costo"))}</span>`;
+        const tone = margin < 0 ? "is-red" : margin < 20 ? "is-amber" : margin < 40 ? "is-purple" : "is-blue";
+        return `<span class="rr-badge ${tone}">${escape(format_number(margin, null, 1))}%</span>`;
+    }
+
+    function sparkline(points, trend) {
+        const maximum = Math.max(...points, 1);
+        const path = points.map((value, index) => `${index * 60 / (points.length - 1 || 1)},${20 - value * 18 / maximum}`).join(" ");
+        const tone = trend == null ? "is-flat" : trend >= 0 ? "is-up" : "is-down";
+        const text = trend == null ? escape(__("Nuevo")) : `${trend >= 0 ? "↗ +" : "↘ "}${escape(format_number(trend, null, 1))}%`;
+        return `<span class="rr-spark ${tone}"><svg viewBox="0 0 60 22" aria-hidden="true" focusable="false">
+            <polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <strong>${text}</strong></span>`;
+    }
+
+    function detailRow(row, colors) {
+        return `
+            <tr>
+                <th scope="row"><span class="rr-item-cell">${productImage(row)}
+                    <a href="/app/item/${encodeURIComponent(row.item_code)}">${escape(row.item_name)}</a></span></th>
+                <td><span class="rr-badge is-group" style="--rr-group:${colors.get(row.item_group)}">${escape(row.item_group || "—")}</span></td>
+                <td>${quantity(row.quantity)}</td>
+                <td>${amount(row)}</td>
+                <td>${row.cost == null ? "—" : amount({ amount: row.cost, currency: row.currency })}</td>
+                <td>${marginBadge(row.margin)}</td>
+                <td>${sparkline(row.trend_points || [], row.trend)}</td>
+            </tr>
+        `;
     }
 
     function initializeHourlySales(root) {
@@ -981,7 +1102,8 @@
                     args: { report_name: name, filters, are_default_filters: false },
                 });
                 const rows = response.message.result;
-                const report = { filters, rows };
+                // report_summary: optional native summary some reports return (e.g. period comparison).
+                const report = { filters, rows, summary: response.message.report_summary || [] };
                 // Some views (e.g. inventory) still have content when the report itself has no rows.
                 if (rows.length || root.dataset.alwaysRender) {
                     results.hidden = false;
@@ -1104,6 +1226,36 @@
             const image = itemImages.get(element.dataset.itemCode);
             if (image) element.innerHTML = `<img src="${escape(encodeURI(image))}" alt="" loading="lazy">`;
         }
+    }
+
+    function prepareDetailedPdf(rows) {
+        const withCost = rows.filter(row => row.cost != null);
+        const revenue = withCost.reduce((total, row) => total + row.amount, 0);
+        const cost = withCost.reduce((total, row) => total + row.cost, 0);
+        return {
+            columns: [
+                { fieldname: "item_name", name: __("Producto") },
+                { fieldname: "item_group", name: __("Categoría"), align: "left" },
+                { fieldname: "quantity", name: __("Unidades") },
+                { fieldname: "amount", name: __("Ingresos") },
+                { fieldname: "cost", name: __("Costo") },
+                { fieldname: "margin", name: __("Margen") },
+                { fieldname: "trend", name: __("Tendencia") },
+            ],
+            data: rows.map((row, index) => ({
+                _index: index, item_name: escape(row.item_name), item_group: escape(row.item_group || "—"),
+                quantity: quantity(row.quantity), amount: amount(row),
+                cost: row.cost == null ? escape(__("Sin costo")) : amount({ amount: row.cost, currency: row.currency }),
+                margin: row.margin == null ? "—" : `${escape(format_number(row.margin, null, 1))}%`,
+                trend: row.trend == null ? escape(__("Nuevo")) : `${escape(format_number(row.trend, null, 1))}%`,
+            })),
+            note: __("Ingresos sin ISV. Costo del inventario o de la receta del platillo; el margen promedio solo incluye productos con costo."),
+            summary: [
+                [__("Unidades vendidas"), quantity(rows.reduce((total, row) => total + row.quantity, 0))],
+                [__("Ingresos (ventas)"), amount({ amount: rows.reduce((total, row) => total + row.amount, 0), currency: rows[0].currency })],
+                [__("Margen promedio"), revenue ? `${escape(format_number((revenue - cost) * 100 / revenue, null, 1))}%` : "—"],
+            ],
+        };
     }
 
     function prepareHourlyPdf(rows) {

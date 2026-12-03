@@ -1,6 +1,7 @@
 <div class="restaurant-reports">
     <nav class="rr-sidebar" aria-label="{{ __("Reportes de Restaurante") }}" hidden>
         <a href="/app/restaurant-reports" data-report-link="products">{{ __("Ventas por producto") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-producto-detallado" data-report-link="productsDetail">{{ __("Ventas por producto detallado") }}</a>
         <a href="/app/restaurant-reports/ventas-por-hora" data-report-link="hours">{{ __("Ventas por hora") }}</a>
         <a href="/app/restaurant-reports/ventas-por-dia" data-report-link="days">{{ __("Ventas por día") }}</a>
         <a href="/app/restaurant-reports/ventas-por-modalidad" data-report-link="modalities">{{ __("Ventas por modalidad") }}</a>
@@ -77,6 +78,89 @@
                     <div data-least-sold></div>
                 </section>
             </div>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="productsDetail" aria-labelledby="rr-detail-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="basket" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-detail-title">{{ __("Ventas por producto detallado") }}</h2>
+                    <p>{{ __("Analiza el rendimiento de tus productos, ingresos, costos y margen de utilidad.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="item_group"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-detail-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-detail-charts">
+                <section class="rr-card rr-chart" aria-labelledby="rr-detail-top-title">
+                    <h3 id="rr-detail-top-title"><span data-icon="trophy" aria-hidden="true"></span>{{ __("Top 5 productos más vendidos") }}</h3>
+                    <p class="rr-note">{{ __("Por unidades vendidas.") }}</p>
+                    <ol class="rr-color-bars" data-detail-top></ol>
+                </section>
+                <section class="rr-card rr-chart rr-table" aria-labelledby="rr-detail-low-title">
+                    <h3 id="rr-detail-low-title"><span data-icon="trend-down" aria-hidden="true"></span>{{ __("Productos con menor desempeño") }}</h3>
+                    <p class="rr-note">{{ __("Menor cantidad de unidades vendidas.") }}</p>
+                    <table>
+                        <thead><tr><th scope="col">{{ __("Producto") }}</th><th scope="col">{{ __("Unidades") }}</th><th scope="col">{{ __("Ingresos") }}</th></tr></thead>
+                        <tbody data-detail-low></tbody>
+                    </table>
+                </section>
+            </div>
+            <section class="rr-card rr-table rr-detail-table" aria-labelledby="rr-detail-table-title">
+                <div class="rr-chart-head">
+                    <div>
+                        <h3 id="rr-detail-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle de productos") }}</h3>
+                        <p class="rr-note">{{ __("Resultados por producto con costos, ingresos y margen de utilidad.") }}</p>
+                    </div>
+                    <div class="rr-table-tools">
+                        <input type="search" class="form-control" data-detail-search placeholder="{{ __("Buscar producto…") }}"
+                            aria-label="{{ __("Buscar producto") }}">
+                    </div>
+                </div>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Producto") }}</th>
+                                <th scope="col">{{ __("Categoría") }}</th>
+                                <th scope="col"><button type="button" data-sort="quantity">{{ __("Unidades") }} <span aria-hidden="true">↕</span></button></th>
+                                <th scope="col"><button type="button" data-sort="amount">{{ __("Ingresos") }} <span aria-hidden="true">↕</span></button></th>
+                                <th scope="col"><button type="button" data-sort="cost">{{ __("Costo") }} <span aria-hidden="true">↕</span></button></th>
+                                <th scope="col"><button type="button" data-sort="margin">{{ __("Margen") }} <span aria-hidden="true">↕</span></button></th>
+                                <th scope="col">{{ __("Tendencia") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody data-paged-rows></tbody>
+                    </table>
+                </div>
+                <footer class="rr-pager">
+                    <p class="rr-note" data-page-range></p>
+                    <label>{{ __("Filas por página") }}
+                        <select data-page-size>
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
+                </footer>
+                <p class="rr-note">{{ __("Ingresos sin ISV. Costo: inventario real de cada venta o receta del platillo (Product Bundle) al costo de inventario. «Sin costo»: el platillo no tiene receta o un ingrediente no tiene costo registrado. La tendencia compara las unidades con el período anterior de igual duración.") }}</p>
+            </section>
         </div>
     </section>
     <section class="rr-content" data-report-view="hours" aria-labelledby="rr-hours-title" hidden>

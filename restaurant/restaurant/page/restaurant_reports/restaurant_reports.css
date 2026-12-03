@@ -116,7 +116,7 @@
 }
 
 .restaurant-reports .rr-filters > div { min-width: 0; }
-.restaurant-reports [data-report-view="days"] .rr-filters {
+.restaurant-reports :is([data-report-view="days"], [data-report-view="productsDetail"]) .rr-filters {
     grid-template-columns: 1.25fr repeat(2, minmax(124px, .8fr)) repeat(2, minmax(0, 1fr)) auto;
 }
 .restaurant-reports :is([data-report-view="hours"], [data-report-view="modalities"]) .rr-filters {
@@ -266,6 +266,45 @@
 .restaurant-reports .rr-days-facts dd { margin: 0; font-size: 16px; font-weight: 700; }
 @media (max-width: 1100px) {
     .restaurant-reports .rr-days-results { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Ventas por producto detallado: top products, weakest products and detail with margin and trend. */
+.restaurant-reports .rr-detail-results { grid-template-columns: minmax(0, 1fr); }
+.restaurant-reports .rr-detail-charts { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+.restaurant-reports .rr-color-bars { margin: 12px 0 0; padding: 0; list-style: none; }
+.restaurant-reports .rr-color-bars li {
+    display: grid;
+    grid-template-columns: 40px minmax(110px, 1fr) minmax(80px, 1.6fr) 44px;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+}
+.restaurant-reports .rr-color-bars .rr-track span { background: var(--rr-bar); }
+.restaurant-reports .rr-color-bars strong { text-align: right; }
+.restaurant-reports .rr-color-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.restaurant-reports .rr-detail-charts .rr-table table { margin-top: 8px; }
+.restaurant-reports .rr-detail-charts .rr-table .rr-thumb,
+.restaurant-reports .rr-detail-table .rr-thumb { width: 34px; height: 34px; }
+.restaurant-reports :is(.rr-detail-charts, .rr-detail-table) :is(th, td):first-child { text-align: left; }
+.restaurant-reports .rr-detail-table :is(th, td):nth-child(2) { text-align: left; }
+.restaurant-reports .rr-detail-table :is(th, td):nth-child(n+6) { text-align: center; }
+.restaurant-reports .rr-detail-table thead button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.restaurant-reports .rr-badge.is-purple { --rr-badge: #ede5fd; --rr-badge-text: #5b21b6; }
+.restaurant-reports .rr-spark { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.restaurant-reports .rr-spark svg { width: 60px; height: 22px; }
+.restaurant-reports .rr-spark.is-up { color: #2f8500; }
+.restaurant-reports .rr-spark.is-down { color: #dc2626; }
+.restaurant-reports .rr-spark.is-flat { color: var(--rr-muted); }
+.restaurant-reports .rr-spark strong { font-size: 12px; }
+@media (max-width: 900px) {
+    .restaurant-reports .rr-detail-charts { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Consumo de insumos: inventory cards, category columns and share, item detail. */

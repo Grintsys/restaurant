@@ -1,8 +1,10 @@
 (() => {
     const reportName = "Ventas por producto";
     const hourlyReportName = "Ventas por hora";
+    const dailyReportName = "Ventas por día";
     const reportViews = new Map([
         ["ventas-por-hora", ["hours", initializeHourlySales]],
+        ["ventas-por-dia", ["days", initializeDailySales]],
     ]);
     const rankingRoles = ["Restaurant Manager", "System Manager", "Accounts Manager", "Accounts User"];
     const previewSize = 10;
@@ -118,6 +120,19 @@
                         text: ticketAverage(row),
                     };
                 }));
+        }, updateExport);
+    }
+
+    function initializeDailySales(root) {
+        const updateTrend = initializeSalesTrend(root, "date");
+        const updateExport = initializeDownloads(root, {
+            name: dailyReportName, filename: "ventas-por-dia", preparePdf: prepareDailyPdf,
+        });
+        initializeReport(root, dailyReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+        ], ({ rows }) => {
+            renderSalesBreakdown(root, [...rows].reverse(), "date");
+            updateTrend(rows);
         }, updateExport);
     }
 
@@ -296,6 +311,10 @@
 
     function prepareHourlyPdf(rows) {
         return prepareSalesPdf(rows, "period", __("Hora"), __("Las cuentas se agrupan según la hora de facturación."));
+    }
+
+    function prepareDailyPdf(rows) {
+        return prepareSalesPdf([...rows].reverse(), "date", __("Fecha"), __("Las cuentas se agrupan según la fecha de facturación."));
     }
 
     function prepareSalesPdf(rows, group, label, note) {

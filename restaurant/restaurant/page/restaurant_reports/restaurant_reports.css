@@ -78,7 +78,7 @@
 }
 
 .restaurant-reports .rr-filters > div { min-width: 0; }
-.restaurant-reports :is([data-report-view="hours"]) .rr-filters {
+.restaurant-reports :is([data-report-view="hours"], [data-report-view="days"]) .rr-filters {
     grid-template-columns: 1.25fr repeat(2, minmax(112px, .8fr)) 1.15fr auto;
 }
 .restaurant-reports .rr-filters .form-group { margin-bottom: 0; }
@@ -111,6 +111,9 @@
 .restaurant-reports .rr-least ul { margin: 6px 0 0; padding-inline-start: 20px; }
 
 .restaurant-reports .rr-table-scroll { overflow-x: auto; }
+.restaurant-reports .rr-daily-table .rr-table-scroll { max-height: 26rem; }
+.restaurant-reports .rr-daily-table thead { position: sticky; top: 0; background: var(--rr-surface); }
+.restaurant-reports .rr-daily-table tbody th { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .restaurant-reports table { width: 100%; margin-top: 12px; }
 .restaurant-reports th, .restaurant-reports td { padding: 10px 8px; border-bottom: 1px solid var(--rr-line); }
 .restaurant-reports thead th { color: var(--rr-muted); font-size: 12px; }

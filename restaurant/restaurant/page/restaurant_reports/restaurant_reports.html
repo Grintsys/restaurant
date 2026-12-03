@@ -2,6 +2,7 @@
     <nav class="rr-sidebar" aria-label="{{ __("Reportes de Restaurante") }}" hidden>
         <a href="/app/restaurant-reports" data-report-link="products">{{ __("Ventas por producto") }}</a>
         <a href="/app/restaurant-reports/ventas-por-hora" data-report-link="hours">{{ __("Ventas por hora") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-dia" data-report-link="days">{{ __("Ventas por día") }}</a>
     </nav>
 
     <p class="rr-status rr-card" data-no-report-access hidden>{{ __("Tu rol no tiene acceso a los reportes de Restaurante.") }}</p>
@@ -116,6 +117,54 @@
                     <ol data-ticket-chart></ol>
                 </section>
             </div>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="days" aria-labelledby="rr-days-title" hidden>
+        <header class="rr-heading">
+            <h2 id="rr-days-title">{{ __("Ventas por día") }}</h2>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table rr-daily-table" aria-labelledby="rr-days-table-title">
+                <h3 id="rr-days-table-title">{{ __("Detalle por día") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Fecha") }}</th>
+                                <th scope="col">{{ __("Total vendido") }}</th>
+                                <th scope="col">{{ __("Cuentas cobradas") }}</th>
+                                <th scope="col">{{ __("Promedio por cuenta") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Las cuentas se agrupan según la fecha de facturación.") }}</p>
+            </section>
+            <section class="rr-card rr-chart" aria-labelledby="rr-days-chart-title">
+                <h3 id="rr-days-chart-title">{{ __("Evolución de ventas") }}</h3>
+                <fieldset class="rr-metrics" aria-label="{{ __("Medida del gráfico") }}">
+                    <label><input type="radio" name="rr-day-metric" value="amount" checked> {{ __("Total vendido") }}</label>
+                    <label><input type="radio" name="rr-day-metric" value="invoice_count"> {{ __("Cuentas cobradas") }}</label>
+                </fieldset>
+                <p class="rr-sales-peak" data-sales-peak aria-live="polite"></p>
+                <div class="rr-sales-line" data-sales-line role="img"
+                    aria-label="{{ __("Gráfico de línea. Consulta las cifras exactas en la tabla Detalle por día.") }}"></div>
+            </section>
         </div>
     </section>
 </div>

@@ -20,9 +20,9 @@ def execute(filters=None):
         {"fieldname": "item_code", "label": _("Código"), "fieldtype": "Link", "options": "Item", "width": 150},
         {"fieldname": "item_name", "label": _("Producto"), "fieldtype": "Data", "width": 260},
         {"fieldname": "stock_uom", "label": _("Unidad de inventario"), "fieldtype": "Link", "options": "UOM", "width": 150},
-        {"fieldname": "quantity", "label": _("Cuántos se vendieron"), "fieldtype": "Float", "width": 160},
-        {"fieldname": "amount", "label": _("Total vendido sin ISV"), "fieldtype": "Currency", "options": "currency", "width": 180},
-        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 90},
+        {"fieldname": "quantity", "label": _("Cuántos se vendieron"), "fieldtype": "Float", "width": 160, "total": "sum", "total_by": "stock_uom"},
+        {"fieldname": "amount", "label": _("Total vendido sin ISV"), "fieldtype": "Currency", "options": "currency", "width": 180, "total": "sum"},
+        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 90, "hidden": 1},
     ]
     message = _("Las devoluciones se descuentan en su fecha de registro. Los importes se muestran en moneda de la empresa.")
     return columns, rows, message

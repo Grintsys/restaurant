@@ -28,9 +28,9 @@ def execute(filters=None):
     columns = [
         {"fieldname": "screen", "label": _("Pantalla"), "fieldtype": "Data", "width": 190},
         {"fieldname": "branch", "label": _("Sucursal"), "fieldtype": "Link", "options": "Branch", "width": 170},
-        {"fieldname": "completed_count", "label": _("Tickets completados"), "fieldtype": "Int", "width": 160},
-        {"fieldname": "average_minutes", "label": _("Promedio (min)"), "fieldtype": "Float", "width": 150},
-        {"fieldname": "maximum_minutes", "label": _("Tiempo más largo (min)"), "fieldtype": "Float", "width": 180},
+        {"fieldname": "completed_count", "label": _("Tickets completados"), "fieldtype": "Int", "width": 160, "total": "sum"},
+        {"fieldname": "average_minutes", "label": _("Promedio (min)"), "fieldtype": "Float", "width": 150, "total": "weighted", "total_weight": "completed_count"},
+        {"fieldname": "maximum_minutes", "label": _("Tiempo más largo (min)"), "fieldtype": "Float", "width": 180, "total": "max"},
     ]
     return columns, _summarize(measurements), _("Mide desde el envío hasta que el KDS marca el lote completado.")
 

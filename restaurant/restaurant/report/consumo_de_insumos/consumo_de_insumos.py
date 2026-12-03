@@ -28,11 +28,11 @@ def execute(filters=None):
         {"fieldname": "item_name", "label": _("Insumo"), "fieldtype": "Data", "width": 210},
         {"fieldname": "warehouse", "label": _("Almacén"), "fieldtype": "Link", "options": "Warehouse", "width": 160},
         {"fieldname": "stock_uom", "label": _("Unidad"), "fieldtype": "Link", "options": "UOM", "width": 105},
-        {"fieldname": "issued_qty", "label": _("Salidas"), "fieldtype": "Float", "width": 110},
-        {"fieldname": "returned_qty", "label": _("Devuelto al almacén"), "fieldtype": "Float", "width": 160},
-        {"fieldname": "net_qty", "label": _("Consumo neto"), "fieldtype": "Float", "width": 135},
-        {"fieldname": "amount", "label": _("Costo neto"), "fieldtype": "Currency", "options": "currency", "width": 135},
-        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 95},
+        {"fieldname": "issued_qty", "label": _("Salidas"), "fieldtype": "Float", "width": 110, "total": "sum", "total_by": "stock_uom"},
+        {"fieldname": "returned_qty", "label": _("Devuelto al almacén"), "fieldtype": "Float", "width": 160, "total": "sum", "total_by": "stock_uom"},
+        {"fieldname": "net_qty", "label": _("Consumo neto"), "fieldtype": "Float", "width": 135, "total": "sum", "total_by": "stock_uom"},
+        {"fieldname": "amount", "label": _("Costo neto"), "fieldtype": "Currency", "options": "currency", "width": 135, "total": "sum"},
+        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 95, "hidden": 1},
     ]
     return columns, rows, _(
         "Incluye salidas por ventas confirmadas y reingresos por devoluciones del restaurante al costo de inventario."

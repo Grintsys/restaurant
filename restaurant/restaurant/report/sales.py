@@ -57,10 +57,11 @@ def sales_columns(group_column):
     """Columns shared by the reports that total invoices (amounts include ISV)."""
     return [
         group_column,
-        {"fieldname": "amount", "label": _("Total cobrado con ISV"), "fieldtype": "Currency", "options": "currency", "width": 170},
-        {"fieldname": "invoice_count", "label": _("Cuentas cobradas"), "fieldtype": "Int", "width": 150},
-        {"fieldname": "average_ticket", "label": _("Promedio por cuenta"), "fieldtype": "Currency", "options": "currency", "width": 170},
-        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 100},
+        {"fieldname": "amount", "label": _("Total cobrado con ISV"), "fieldtype": "Currency", "options": "currency", "width": 170, "total": "sum"},
+        {"fieldname": "invoice_count", "label": _("Cuentas cobradas"), "fieldtype": "Int", "width": 150, "total": "sum"},
+        {"fieldname": "average_ticket", "label": _("Promedio por cuenta"), "fieldtype": "Currency", "options": "currency", "width": 170,
+         "total": "ratio", "total_of": ["amount", "invoice_count"]},
+        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 100, "hidden": 1},
     ]
 
 

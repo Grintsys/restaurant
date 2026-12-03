@@ -76,11 +76,11 @@ def execute(filters=None):
         {"fieldname": "shift", "label": _("Turno"), "fieldtype": "Data", "width": 155},
         {"fieldname": "branch", "label": _("Sucursal"), "fieldtype": "Link", "options": "Branch", "width": 180},
         {"fieldname": "cashier_name", "label": _("Cajero"), "fieldtype": "Data", "width": 160},
-        {"fieldname": "expected", "label": _("Efectivo esperado"), "fieldtype": "Currency", "options": "currency", "width": 150},
-        {"fieldname": "counted", "label": _("Efectivo contado"), "fieldtype": "Currency", "options": "currency", "width": 150},
-        {"fieldname": "difference", "label": _("Diferencia"), "fieldtype": "Currency", "options": "currency", "width": 130},
+        {"fieldname": "expected", "label": _("Efectivo esperado"), "fieldtype": "Currency", "options": "currency", "width": 150, "total": "sum"},
+        {"fieldname": "counted", "label": _("Efectivo contado"), "fieldtype": "Currency", "options": "currency", "width": 150, "total": "sum"},
+        {"fieldname": "difference", "label": _("Diferencia"), "fieldtype": "Currency", "options": "currency", "width": 130, "total": "sum"},
         {"fieldname": "status", "label": _("Resultado"), "fieldtype": "Data", "width": 120},
-        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 95},
+        {"fieldname": "currency", "label": _("Moneda"), "fieldtype": "Link", "options": "Currency", "width": 95, "hidden": 1},
         {"fieldname": "cash_count", "label": _("Arqueo"), "fieldtype": "Link", "options": CASH_COUNT, "width": 155},
     ]
     return columns, rows, _("Solo se incluyen turnos con arqueo y cierre de caja confirmados. La diferencia corresponde al efectivo.")

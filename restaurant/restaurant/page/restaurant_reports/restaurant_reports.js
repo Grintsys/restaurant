@@ -353,16 +353,35 @@
         ]);
     }
 
+    function axisScale(maximum, steps = 6) {
+        // Round scale (1, 2, 2.5 or 5 x 10^n per line) so the axis reads like 0, 5,000, 10,000…
+        const rough = Math.max(maximum, 1) / steps;
+        const power = 10 ** Math.floor(Math.log10(rough));
+        const step = [1, 2, 2.5, 5, 10].map(factor => factor * power).find(candidate => candidate >= rough);
+        const top = step * Math.ceil(Math.max(maximum, 1) / step);
+        return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, index) => index * step) };
+    }
+
     function renderStaffBars(root, rows, metric) {
-        const maximum = Math.max(...rows.map(row => Number(row[metric])), 1);
         const currency = rows[0]?.currency;
+        const { top, ticks } = axisScale(Math.max(...rows.map(row => Number(row[metric])), 0));
+        const label = value => metric === "amount" ? format_currency(value, currency, 0) : format_number(value, null, 0);
         const value = row => metric === "amount" ? amount(row) : quantity(row.order_count);
-        root.querySelector("[data-staff-bars]").innerHTML = rows.map(row => `
-            <li style="--rr-bar:${ROLE_COLORS[row.role]}">
-                <strong>${value(row)}</strong>
-                <span class="rr-column-bar" style="height:${Math.max(Number(row[metric]) * 82 / maximum, 3)}%"></span>
-                <small>${escape(row.employee_name)}<br>(${escape(__(row.role))})</small>
-            </li>
+        root.querySelector("[data-staff-ticks]").innerHTML = ticks.map(tick =>
+            `<span style="bottom:${tick * 100 / top}%">${escape(label(tick))}</span>`).join("");
+        root.querySelector("[data-staff-grid]").innerHTML = ticks.map(tick =>
+            `<span style="bottom:${tick * 100 / top}%"></span>`).join("");
+        root.querySelector("[data-staff-bars]").innerHTML = rows.map(row => {
+            const height = Number(row[metric]) * 100 / top;
+            return `
+                <li style="--rr-bar:${ROLE_COLORS[row.role]}" title="${escape(row.employee_name)}">
+                    <strong style="bottom:calc(${height}% + 4px)">${value(row)}</strong>
+                    <span class="rr-column-bar" style="height:${Math.max(height, 0.5)}%"></span>
+                </li>
+            `;
+        }).join("");
+        root.querySelector("[data-staff-names]").innerHTML = rows.map(row => `
+            <li>${escape(row.employee_name)}<br>(${escape(__(row.role))})</li>
         `).join("");
         root.querySelector("[data-staff-legend]").innerHTML = Object.entries(ROLE_COLORS).map(([role, color]) => {
             const total = rows.filter(row => row.role === role).reduce((sum, row) => sum + row.amount, 0);

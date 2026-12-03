@@ -194,7 +194,7 @@
             <section class="rr-card rr-chart" aria-labelledby="rr-staff-chart-title">
                 <div class="rr-chart-head">
                     <div>
-                        <h3 id="rr-staff-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Ventas por empleado") }}</h3>
+                        <h3 id="rr-staff-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Ventas por mesero / cajero") }}</h3>
                         <p class="rr-note">{{ __("Comparativo de ventas entre meseros y cajeros en el período seleccionado.") }}</p>
                     </div>
                     <div class="rr-staff-legend" data-staff-legend></div>
@@ -203,11 +203,18 @@
                         <label><input type="radio" name="rr-staff-metric" value="order_count"> {{ __("Órdenes") }}</label>
                     </fieldset>
                 </div>
-                <ol class="rr-column-bars rr-staff-bars" data-staff-bars></ol>
+                <div class="rr-axis-chart">
+                    <div class="rr-axis-ticks" data-staff-ticks aria-hidden="true"></div>
+                    <div class="rr-axis-plot">
+                        <div class="rr-axis-grid" data-staff-grid aria-hidden="true"></div>
+                        <ol class="rr-axis-bars" data-staff-bars></ol>
+                    </div>
+                    <ol class="rr-axis-names" data-staff-names aria-hidden="true"></ol>
+                </div>
             </section>
             <section class="rr-card rr-table rr-staff-table" aria-labelledby="rr-staff-table-title">
                 <div class="rr-chart-head">
-                    <h3 id="rr-staff-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Rendimiento por empleado") }}</h3>
+                    <h3 id="rr-staff-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Rendimiento por mesero / cajero") }}</h3>
                     <div class="rr-table-tools">
                         <input type="search" class="form-control" data-staff-search placeholder="{{ __("Buscar empleado…") }}"
                             aria-label="{{ __("Buscar empleado") }}">

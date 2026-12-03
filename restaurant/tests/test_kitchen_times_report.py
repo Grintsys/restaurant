@@ -68,6 +68,45 @@ class TestKitchenTimesReport(TestCase):
             kitchen_timing.update_preparation_measurement(ticket)
             database.set_value.assert_called_once_with(kitchen_timing.MEASUREMENT, "timing", "abandoned", 1)
 
+    def test_a_timing_failure_never_stops_the_kitchen(self):
+        database = Mock()
+        database.is_deadlocked.return_value = False
+        database.is_timedout.return_value = False
+        with (
+            patch.object(frappe, "db", database),
+            patch.object(frappe, "log_error") as log_error,
+            patch.object(kitchen_timing, "_pending_measurement", side_effect=ValueError("broken")),
+        ):
+            kitchen_timing.abandon_pending_measurement("ticket")
+
+        database.rollback.assert_called_once_with(save_point="kitchen_timing")
+        database.release_savepoint.assert_not_called()
+        log_error.assert_called_once()
+
+    def test_a_successful_timing_keeps_its_changes(self):
+        database = Mock()
+        with (
+            patch.object(frappe, "db", database),
+            patch.object(kitchen_timing, "_pending_measurement", return_value=frappe._dict(name="timing")),
+        ):
+            kitchen_timing.abandon_pending_measurement("ticket")
+
+        database.set_value.assert_called_once_with(kitchen_timing.MEASUREMENT, "timing", "abandoned", 1)
+        database.release_savepoint.assert_called_once_with("kitchen_timing")
+        database.rollback.assert_not_called()
+
+    def test_a_deadlock_still_reaches_the_caller(self):
+        database = Mock()
+        database.is_deadlocked.return_value = True
+        error = RuntimeError("deadlock")
+        with (
+            patch.object(frappe, "db", database),
+            patch.object(kitchen_timing, "_pending_measurement", side_effect=error),
+            self.assertRaises(RuntimeError),
+        ):
+            kitchen_timing.abandon_pending_measurement("ticket")
+        database.rollback.assert_not_called()
+
 
 class TestKitchenOrderDetails(TestCase):
     def details(self, measurements, orders, items, permitted=True):

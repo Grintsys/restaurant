@@ -67,3 +67,62 @@ class TestKitchenTimesReport(TestCase):
             ticket.cleared_at = "2026-11-29 17:19:00"
             kitchen_timing.update_preparation_measurement(ticket)
             database.set_value.assert_called_once_with(kitchen_timing.MEASUREMENT, "timing", "abandoned", 1)
+
+
+class TestKitchenOrderDetails(TestCase):
+    def details(self, measurements, orders, items, permitted=True):
+        report_doc = Mock()
+        report_doc.is_permitted.return_value = permitted
+        with (
+            patch.object(frappe, "get_doc", return_value=report_doc),
+            patch.object(report, "_get_measurements", return_value=measurements),
+            patch.object(frappe, "get_list", return_value=orders) as get_list,
+            patch.object(frappe, "get_all", return_value=items),
+        ):
+            rows = report.get_order_details("{}")
+        return rows, get_list
+
+    def test_lists_each_completed_order_from_the_slowest(self):
+        def measurement(order, start, end):
+            return frappe._dict(
+                restaurant_order=order, preparation_display="screen-id", screen_name="Cocina",
+                branch="Centro", started_at=start, completed_at=end,
+            )
+
+        rows, get_list = self.details(
+            [
+                measurement("ORD-1", "2026-12-02 12:00:00", "2026-12-02 12:04:00"),
+                measurement("ORD-2", "2026-12-02 12:00:00", "2026-12-02 12:09:00"),
+                measurement("ORD-3", "2026-12-02 12:00:00", "2026-12-02 11:59:00"),
+            ],
+            [
+                frappe._dict(name="ORD-1", service_type="Para llevar", table_label=None, waiter_name="Ana"),
+                frappe._dict(name="ORD-2", service_type="Comer en el local", table_label="Mesa 4", waiter_name="Luis"),
+            ],
+            [
+                frappe._dict(parent="ORD-2", item_name="Hamburguesa", qty=2),
+                frappe._dict(parent="ORD-2", item_name="Coca-cola", qty=1),
+                frappe._dict(parent="ORD-1", item_name="Agua", qty=1),
+            ],
+        )
+
+        self.assertEqual(
+            [(row["restaurant_order"], row["minutes"], row["service_type"], row["items"]) for row in rows],
+            [
+                ("ORD-2", 9, "Comer en el local", ["2 × Hamburguesa", "1 × Coca-cola"]),
+                ("ORD-1", 4, "Para llevar", ["1 × Agua"]),
+            ],
+        )
+        self.assertEqual(get_list.call_args.kwargs["filters"], {"name": ["in", ["ORD-1", "ORD-2"]]})
+
+    def test_orders_the_user_cannot_read_are_not_listed(self):
+        rows, _ = self.details(
+            [frappe._dict(restaurant_order="ORD-9", started_at="2026-12-02 12:00:00", completed_at="2026-12-02 12:05:00")],
+            [],
+            [],
+        )
+        self.assertEqual(rows, [])
+
+    def test_users_without_the_report_role_are_rejected(self):
+        with self.assertRaises(frappe.PermissionError):
+            self.details([], [], [], permitted=False)

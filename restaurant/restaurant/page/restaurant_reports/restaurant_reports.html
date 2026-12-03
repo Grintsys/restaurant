@@ -391,6 +391,24 @@
                 <h3 id="rr-kitchen-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Tiempo promedio por pantalla") }}</h3>
                 <ol data-kitchen-chart></ol>
             </section>
+            <section class="rr-card rr-table rr-kitchen-orders" aria-labelledby="rr-kitchen-orders-title">
+                <h3 id="rr-kitchen-orders-title"><span data-icon="receipt" aria-hidden="true"></span>{{ __("Detalle por pedido") }}</h3>
+                <p class="rr-note">{{ __("Del pedido más lento al más rápido. Si un pedido se envió a cocina en varias tandas, cada tanda aparece en su propia fila.") }}</p>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Pedido") }}</th>
+                                <th scope="col">{{ __("Productos del pedido") }}</th>
+                                <th scope="col">{{ __("Enviado a cocina") }}</th>
+                                <th scope="col">{{ __("Terminado") }}</th>
+                                <th scope="col">{{ __("Minutos") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody data-kitchen-orders></tbody>
+                    </table>
+                </div>
+            </section>
         </div>
     </section>
     <section class="rr-content" data-report-view="stock" aria-labelledby="rr-stock-title"

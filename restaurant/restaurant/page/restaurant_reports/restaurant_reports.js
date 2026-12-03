@@ -393,16 +393,17 @@
     }
 
     function initializeKitchenTimes(root) {
+        let orderDetails = [];
         const updateExport = initializeDownloads(root, {
             name: kitchenReportName, filename: "tiempos-de-cocina", doctype: "Restaurant Preparation Measurement",
-            preparePdf: prepareKitchenPdf,
+            preparePdf: rows => prepareKitchenPdf(rows, orderDetails),
         });
         initializeReport(root, kitchenReportName, [
             { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
             { fieldname: "preparation_display", label: __("Pantalla"), fieldtype: "Link", options: "Restaurant Preparation Display" },
-        ], ({ rows }) => {
+        ], async ({ rows, filters }) => {
             renderSummary(root, kitchenSummary(rows), ["receipt", "timer", "clock"]);
-            root.querySelector("tbody").innerHTML = rows.map(row => `
+            root.querySelector(".rr-kitchen-table tbody").innerHTML = rows.map(row => `
                 <tr>
                     <th scope="row">${escape(row.screen)}<small>${escape(row.branch || "")}</small></th>
                     <td>${quantity(row.completed_count)}</td>
@@ -411,7 +412,36 @@
                 </tr>
             `).join("");
             renderBars(root.querySelector("[data-kitchen-chart]"), kitchenPoints(rows));
+            orderDetails = await loadKitchenOrders(root, filters);
         }, updateExport);
+    }
+
+    async function loadKitchenOrders(root, filters) {
+        const body = root.querySelector("[data-kitchen-orders]");
+        body.innerHTML = `<tr><td colspan="5">${escape(__("Cargando pedidos…"))}</td></tr>`;
+        try {
+            const { message } = await frappe.call({
+                method: "restaurant.restaurant.report.tiempos_de_cocina.tiempos_de_cocina.get_order_details",
+                args: { filters },
+            });
+            body.innerHTML = message.map(row => `
+                <tr>
+                    <th scope="row">${escape(row.restaurant_order)}<small>${escape(kitchenOrderContext(row))}</small></th>
+                    <td>${row.items.map(escape).join("<br>")}</td>
+                    <td>${escape(frappe.datetime.str_to_user(row.started_at))}</td>
+                    <td>${escape(frappe.datetime.str_to_user(row.completed_at))}</td>
+                    <td>${minutes(row.minutes)}</td>
+                </tr>
+            `).join("");
+            return message;
+        } catch {
+            body.innerHTML = `<tr><td colspan="5">${escape(__("No se pudo cargar el detalle por pedido."))}</td></tr>`;
+            return [];
+        }
+    }
+
+    function kitchenOrderContext(row) {
+        return [row.service_type, row.table_label, row.waiter_name, row.screen].filter(Boolean).join(" · ");
     }
 
     function minutes(value) {
@@ -767,7 +797,23 @@
         };
     }
 
-    function prepareKitchenPdf(rows) {
+    function prepareKitchenPdf(rows, orders) {
+        const orderRows = orders.map((row, index) => `
+            <tr><td class="rp-index">${index + 1}</td>
+                <td class="rp-left">${escape(row.restaurant_order)}<br><small>${escape(kitchenOrderContext(row))}</small></td>
+                <td class="rp-left">${row.items.map(escape).join("<br>")}</td>
+                <td class="rp-right">${escape(frappe.datetime.str_to_user(row.started_at))}</td>
+                <td class="rp-right">${minutes(row.minutes)}</td></tr>
+        `).join("");
+        const orderTable = orders.length ? `
+            <div class="rp-section"><h3>${escape(__("Detalle por pedido"))}</h3>
+                <table class="rp-data">
+                    <thead><tr><th class="rp-left">#</th><th class="rp-left">${escape(__("Pedido"))}</th>
+                        <th class="rp-left">${escape(__("Productos del pedido"))}</th>
+                        <th class="rp-right">${escape(__("Enviado a cocina"))}</th><th class="rp-right">${escape(__("Minutos"))}</th></tr></thead>
+                    <tbody>${orderRows}</tbody>
+                </table>
+            </div>` : "";
         return {
             columns: [
                 { fieldname: "screen", name: __("Pantalla y sucursal") },
@@ -782,7 +828,7 @@
             })),
             note: __("Mide desde el envío hasta que el KDS marca el lote completado."),
             summary: kitchenSummary(rows),
-            charts: printBars(__("Tiempo promedio por pantalla"), kitchenPoints(rows)),
+            charts: printBars(__("Tiempo promedio por pantalla"), kitchenPoints(rows)) + orderTable,
             screen: rows[0].screen,
         };
     }

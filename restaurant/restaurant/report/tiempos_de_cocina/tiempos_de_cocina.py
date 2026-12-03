@@ -6,25 +6,12 @@ from restaurant.kitchen_timing import MEASUREMENT
 from restaurant.restaurant.report.sales_period import get_management_period
 
 DISPLAY = "Restaurant Preparation Display"
+ORDER = "Restaurant Order"
+REPORT = "Tiempos de cocina"
 
 
 def execute(filters=None):
-    filters, from_date, to_date = get_management_period(filters)
-    branch = filters.branch
-    if filters.preparation_display and not frappe.has_permission(DISPLAY, "read", doc=filters.preparation_display):
-        frappe.throw(_("No tienes permiso para consultar esta pantalla."), frappe.PermissionError)
-
-    criteria = {"company": filters.company, "completed_at": ["between", [from_date, to_date]], "abandoned": 0}
-    if branch:
-        criteria["branch"] = branch
-    if filters.preparation_display:
-        criteria["preparation_display"] = filters.preparation_display
-
-    measurements = frappe.get_list(
-        MEASUREMENT, filters=criteria,
-        fields=["preparation_display", "preparation_display.display_name as screen_name", "branch", "started_at", "completed_at"],
-        limit_page_length=0,
-    )
+    measurements = _get_measurements(filters, ["branch"])
     columns = [
         {"fieldname": "screen", "label": _("Pantalla"), "fieldtype": "Data", "width": 190},
         {"fieldname": "branch", "label": _("Sucursal"), "fieldtype": "Link", "options": "Branch", "width": 170},
@@ -35,13 +22,83 @@ def execute(filters=None):
     return columns, _summarize(measurements), _("Mide desde el envío hasta que el KDS marca el lote completado.")
 
 
+@frappe.whitelist()
+def get_order_details(filters):
+    """Each completed kitchen batch of the period with its order, from the slowest to the fastest."""
+    if not frappe.get_doc("Report", REPORT).is_permitted():
+        frappe.throw(_("No tienes permiso para consultar este reporte."), frappe.PermissionError)
+    measurements = [
+        measurement for measurement in _get_measurements(frappe.parse_json(filters), ["restaurant_order", "branch"])
+        if _seconds(measurement) is not None
+    ]
+    order_names = sorted({measurement.restaurant_order for measurement in measurements})
+    # get_list applies the user's permissions on Restaurant Order; items are read only for those orders.
+    orders = {
+        order.name: order for order in frappe.get_list(
+            ORDER, filters={"name": ["in", order_names]},
+            fields=["name", "service_type", "table_label", "waiter_name"], limit_page_length=0,
+        )
+    } if order_names else {}
+    items = {}
+    if orders:
+        for item in frappe.get_all(
+            "Restaurant Order Item",
+            filters={"parenttype": ORDER, "parent": ["in", list(orders)], "is_cancelled": 0},
+            fields=["parent", "item_name", "qty"], order_by="idx asc",
+        ):
+            items.setdefault(item.parent, []).append(f"{frappe.utils.flt(item.qty):g} × {item.item_name}")
+
+    rows = []
+    for measurement in measurements:
+        order = orders.get(measurement.restaurant_order)
+        if not order:
+            continue
+        rows.append({
+            "restaurant_order": order.name,
+            "service_type": order.service_type,
+            "table_label": order.table_label,
+            "waiter_name": order.waiter_name,
+            "items": items.get(order.name, []),
+            "screen": measurement.screen_name or measurement.preparation_display,
+            "branch": measurement.branch,
+            "started_at": measurement.started_at,
+            "completed_at": measurement.completed_at,
+            "minutes": _seconds(measurement) / 60,
+        })
+    return sorted(rows, key=lambda row: (-row["minutes"], row["restaurant_order"]))
+
+
+def _get_measurements(filters, fields):
+    """Completed, not abandoned kitchen measurements of the period, with the report's permissions."""
+    filters, from_date, to_date = get_management_period(filters)
+    if filters.preparation_display and not frappe.has_permission(DISPLAY, "read", doc=filters.preparation_display):
+        frappe.throw(_("No tienes permiso para consultar esta pantalla."), frappe.PermissionError)
+
+    criteria = {"company": filters.company, "completed_at": ["between", [from_date, to_date]], "abandoned": 0}
+    if filters.branch:
+        criteria["branch"] = filters.branch
+    if filters.preparation_display:
+        criteria["preparation_display"] = filters.preparation_display
+    return frappe.get_list(
+        MEASUREMENT, filters=criteria,
+        fields=[*fields, "preparation_display", "preparation_display.display_name as screen_name", "started_at", "completed_at"],
+        limit_page_length=0,
+    )
+
+
+def _seconds(measurement):
+    """Preparation time of one batch, or None when its times are missing or inconsistent."""
+    if not measurement.started_at or not measurement.completed_at:
+        return None
+    seconds = (get_datetime(measurement.completed_at) - get_datetime(measurement.started_at)).total_seconds()
+    return seconds if seconds >= 0 else None
+
+
 def _summarize(measurements):
     screens = {}
     for measurement in measurements:
-        if not measurement.started_at or not measurement.completed_at:
-            continue
-        seconds = (get_datetime(measurement.completed_at) - get_datetime(measurement.started_at)).total_seconds()
-        if seconds < 0:
+        seconds = _seconds(measurement)
+        if seconds is None:
             continue
         key = (measurement.preparation_display, measurement.branch or "")
         total = screens.setdefault(key, {

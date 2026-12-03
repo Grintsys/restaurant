@@ -171,7 +171,12 @@
 .restaurant-reports .rr-cash-results th:nth-child(-n+3),
 .restaurant-reports .rr-cash-results td:nth-child(-n+3) { text-align: left; }
 .restaurant-reports .rr-cash-results small { display: block; color: var(--rr-muted); }
-.restaurant-reports .rr-kitchen-table small { display: block; color: var(--rr-muted); }
+.restaurant-reports :is(.rr-kitchen-table, .rr-kitchen-orders) small { display: block; color: var(--rr-muted); font-weight: 400; }
+.restaurant-reports .rr-kitchen-orders { grid-column: 1 / -1; }
+.restaurant-reports .rr-kitchen-orders td[colspan] { text-align: left; font-weight: 400; color: var(--rr-muted); }
+.restaurant-reports .rr-kitchen-orders .rr-table-scroll { max-height: 26rem; }
+.restaurant-reports .rr-kitchen-orders :is(th, td) { vertical-align: top; }
+.restaurant-reports .rr-kitchen-orders :is(th, td):nth-child(2) { text-align: left; white-space: normal; font-weight: 400; }
 .restaurant-reports .rr-cash-results td:last-child { font-weight: 600; }
 .restaurant-reports .rr-sales-summary {
     grid-column: 1 / -1;

@@ -115,7 +115,8 @@
 .restaurant-reports .rr-sales-summary dt { color: var(--rr-muted); font-size: 13px; }
 .restaurant-reports .rr-sales-summary dd { margin: 4px 0 0; font-size: 21px; font-weight: 650; }
 .restaurant-reports .rr-sales-summary small,
-.restaurant-reports .rr-adjustments-table small { display: block; color: var(--rr-muted); font-size: 12px; font-weight: 400; }
+.restaurant-reports .rr-adjustments-table small,
+.restaurant-reports .rr-stock-table small { display: block; color: var(--rr-muted); font-size: 12px; font-weight: 400; }
 .restaurant-reports [data-least-sold] { margin-top: 12px; }
 .restaurant-reports .rr-least details { margin-top: 8px; }
 .restaurant-reports .rr-least summary { color: var(--rr-muted); cursor: pointer; }
@@ -135,6 +136,7 @@
 }
 .restaurant-reports td { white-space: nowrap; }
 .restaurant-reports .rr-adjustments-table :is(th, td):not(:last-child) { text-align: left; }
+.restaurant-reports .rr-stock-table :is(th, td):nth-child(2) { text-align: left; }
 .restaurant-reports .rr-table .rr-note { margin-top: 12px; }
 .restaurant-reports .rr-item-detail summary { cursor: pointer; }
 .restaurant-reports .rr-item-detail dl {

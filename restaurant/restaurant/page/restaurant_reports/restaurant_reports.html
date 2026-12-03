@@ -7,6 +7,7 @@
         <a href="/app/restaurant-reports/descuentos-anulaciones-y-devoluciones" data-report-link="adjustments">{{ __("Ajustes de ventas") }}</a>
         <a href="/app/restaurant-reports/cuadre-de-caja-por-turno" data-report-link="cash" data-management-report hidden>{{ __("Cuadre de caja por turno") }}</a>
         <a href="/app/restaurant-reports/tiempos-de-cocina" data-report-link="kitchen" data-management-report hidden>{{ __("Tiempos de cocina") }}</a>
+        <a href="/app/restaurant-reports/consumo-de-insumos" data-report-link="stock" data-stock-report hidden>{{ __("Consumo de insumos") }}</a>
     </nav>
 
     <p class="rr-status rr-card" data-no-report-access hidden>{{ __("Tu rol no tiene acceso a los reportes de Restaurante.") }}</p>
@@ -353,6 +354,53 @@
             <section class="rr-card rr-chart" aria-labelledby="rr-kitchen-chart-title">
                 <h3 id="rr-kitchen-chart-title">{{ __("Tiempo promedio por pantalla") }}</h3>
                 <ol data-kitchen-chart></ol>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="stock" aria-labelledby="rr-stock-title"
+        data-empty-message="{{ __("No se registraron salidas ni devoluciones de inventario por ventas del restaurante para estos filtros.") }}" hidden>
+        <header class="rr-heading">
+            <h2 id="rr-stock-title">{{ __("Consumo de insumos") }}</h2>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="warehouse"></div>
+            <div data-filter="item_code"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table rr-daily-table rr-stock-table" aria-labelledby="rr-stock-table-title">
+                <h3 id="rr-stock-table-title">{{ __("Detalle por insumo y almacén") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Insumo") }}</th>
+                                <th scope="col">{{ __("Unidad") }}</th>
+                                <th scope="col">{{ __("Salidas") }}</th>
+                                <th scope="col">{{ __("Devuelto al almacén") }}</th>
+                                <th scope="col">{{ __("Consumo neto") }}</th>
+                                <th scope="col">{{ __("Costo neto") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Movimientos de inventario por ventas del restaurante. El consumo neto descuenta lo devuelto al almacén.") }}</p>
+            </section>
+            <section class="rr-card rr-chart" aria-labelledby="rr-stock-chart-title">
+                <h3 id="rr-stock-chart-title">{{ __("Costo neto por insumo") }}</h3>
+                <ol data-stock-chart></ol>
             </section>
         </div>
     </section>

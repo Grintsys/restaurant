@@ -6,6 +6,9 @@
     const adjustmentsReportName = "Descuentos, anulaciones y devoluciones";
     const cashReportName = "Cuadre de caja por turno";
     const kitchenReportName = "Tiempos de cocina";
+    const stockReportName = "Consumo de insumos";
+    const stockReportSlug = "consumo-de-insumos";
+    const stockLedgerDoctype = "Stock Ledger Entry";
     const invoiceOperations = [
         { value: "discount", label: __("Descuento"), totalLabel: __("Descuentos") },
         { value: "cancellation", label: __("Anulación"), totalLabel: __("Facturas anuladas") },
@@ -18,8 +21,10 @@
         ["descuentos-anulaciones-y-devoluciones", ["adjustments", initializeInvoiceAdjustments]],
         ["cuadre-de-caja-por-turno", ["cash", initializeCashCount]],
         ["tiempos-de-cocina", ["kitchen", initializeKitchenTimes]],
+        [stockReportSlug, ["stock", initializeStockConsumption]],
     ]);
     const rankingRoles = ["Restaurant Manager", "System Manager", "Accounts Manager", "Accounts User"];
+    const stockReportRoles = ["Stock User", "Accounts Manager", "Restaurant Manager", "System Manager"];
     const previewSize = 10;
     const escape = value => frappe.utils.escape_html(String(value ?? ""));
     const quantity = value => escape(format_number(value, null, Number.isInteger(value) ? 0 : undefined));
@@ -34,17 +39,27 @@
         const admin = frappe.session.user === "Administrator";
         const canViewReports = admin || frappe.user.has_role(rankingRoles);
         const canViewManagement = admin || frappe.user.has_role(["Restaurant Manager", "System Manager"]);
-        root.querySelector(".rr-sidebar").hidden = !canViewReports;
-        root.querySelector("[data-no-report-access]").hidden = canViewReports;
-        root.querySelectorAll("[data-management-report]").forEach(link => { link.hidden = !canViewManagement; });
-        if (canViewReports) wrapper.showRestaurantReport = () => showReport(root, canViewManagement);
+        const canViewStock = admin || (frappe.user.has_role(stockReportRoles)
+            && frappe.model.can_get_report(stockLedgerDoctype)
+            && frappe.model.can_read(stockLedgerDoctype) && frappe.model.can_read("Sales Invoice"));
+        const canViewAny = canViewReports || canViewStock;
+        root.querySelector(".rr-sidebar").hidden = !canViewAny;
+        root.querySelector("[data-no-report-access]").hidden = canViewAny;
+        root.querySelectorAll("[data-report-link]").forEach(link => {
+            if (link.hasAttribute("data-stock-report")) link.hidden = !canViewStock;
+            else if (link.hasAttribute("data-management-report")) link.hidden = !canViewManagement;
+            else link.hidden = !canViewReports;
+        });
+        if (canViewAny) wrapper.showRestaurantReport = () => showReport(root, { canViewReports, canViewManagement, canViewStock });
     };
 
     frappe.pages["restaurant-reports"].on_page_show = wrapper => wrapper.showRestaurantReport?.();
 
-    function showReport(root, canViewManagement) {
-        const [current, initialize] = reportViews.get(frappe.get_route()[1]) || ["products", initializeRanking];
-        const allowed = !["cash", "kitchen"].includes(current) || canViewManagement;
+    function showReport(root, { canViewReports, canViewManagement, canViewStock }) {
+        const fallback = canViewReports ? ["products", initializeRanking] : reportViews.get(stockReportSlug);
+        const [current, initialize] = reportViews.get(frappe.get_route()[1]) || fallback;
+        const allowed = current === "stock" ? canViewStock
+            : canViewReports && (!["cash", "kitchen"].includes(current) || canViewManagement);
         root.querySelector("[data-no-report-access]").hidden = allowed;
         root.querySelectorAll("[data-report-link]").forEach(link => {
             const active = link.dataset.reportLink === current;
@@ -368,6 +383,57 @@
         })).sort((first, second) => second.value - first.value);
     }
 
+    function initializeStockConsumption(root) {
+        const updateExport = initializeDownloads(root, {
+            name: stockReportName, filename: stockReportSlug, doctype: stockLedgerDoctype,
+            preparePdf: prepareStockPdf, orientation: "Landscape",
+        });
+        initializeReport(root, stockReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+            { fieldname: "warehouse", label: __("Almacén"), fieldtype: "Link", options: "Warehouse",
+                get_query: () => ({ filters: { company: root.querySelector("[data-filter=company] input").value, is_group: 0 } }) },
+            { fieldname: "item_code", label: __("Insumo"), fieldtype: "Link", options: "Item",
+                get_query: () => ({ filters: { is_stock_item: 1 } }) },
+        ], ({ rows }) => {
+            renderSummary(root, stockSummary(rows));
+            root.querySelector("tbody").innerHTML = rows.map(row => `
+                <tr>
+                    <th scope="row">
+                        <a href="/app/item/${encodeURIComponent(row.item_code)}">${escape(row.item_name)}</a>
+                        <small>${escape(row.warehouse)}</small>
+                    </th>
+                    <td>${escape(row.stock_uom || "—")}</td>
+                    <td>${quantity(row.issued_qty)}</td>
+                    <td>${quantity(row.returned_qty)}</td>
+                    <td>${quantity(row.net_qty)}</td>
+                    <td>${amount(row)}</td>
+                </tr>
+            `).join("");
+            renderBars(root.querySelector("[data-stock-chart]"), stockPoints(rows));
+        }, updateExport);
+    }
+
+    function stockSummary(rows) {
+        const total = rows.reduce((sum, row) => sum + Number(row.amount), 0);
+        return [
+            [__("Insumos con movimiento"), quantity(new Set(rows.map(row => row.item_code)).size)],
+            [__("Costo neto de inventario"), amount({ amount: total, currency: rows[0].currency })],
+        ];
+    }
+
+    function stockPoints(rows) {
+        const costs = new Map();
+        for (const row of rows) {
+            const item = costs.get(row.item_code) || { item_name: row.item_name, amount: 0, currency: row.currency };
+            item.amount += Number(row.amount);
+            costs.set(row.item_code, item);
+        }
+        return Array.from(costs.values())
+            .sort((first, second) => Math.abs(second.amount) - Math.abs(first.amount))
+            .slice(0, 8)
+            .map(item => ({ label: item.item_name, value: item.amount, text: amount(item) }));
+    }
+
     function modalityPoints(rows, metric) {
         return rows.map(row => ({
             label: row.modality,
@@ -613,11 +679,38 @@
         };
     }
 
+    function prepareStockPdf(rows) {
+        return {
+            columns: [
+                { fieldname: "item", name: __("Insumo y almacén") },
+                { fieldname: "stock_uom", name: __("Unidad") },
+                { fieldname: "issued_qty", name: __("Salidas") },
+                { fieldname: "returned_qty", name: __("Devuelto al almacén") },
+                { fieldname: "net_qty", name: __("Consumo neto") },
+                { fieldname: "amount", name: __("Costo neto") },
+            ],
+            data: rows.map((row, index) => ({
+                _index: index, item: `${escape(row.item_name)}<br><small>${escape(row.warehouse)}</small>`,
+                stock_uom: escape(row.stock_uom || "—"), issued_qty: quantity(row.issued_qty),
+                returned_qty: quantity(row.returned_qty), net_qty: quantity(row.net_qty), amount: amount(row),
+            })),
+            note: __("El consumo neto descuenta los reingresos por devoluciones. Los valores usan el costo de inventario."),
+            summary: stockSummary(rows).map(([label, value]) => `${escape(label)} <strong>${value}</strong>`).join(" · "),
+            charts: printBars(__("Costo neto por insumo"), stockPoints(rows)),
+        };
+    }
+
     function printBars(title, points) {
-        const max = Math.max(...points.map(point => Math.abs(point.value))) || 1;
+        const values = points.map(point => point.value);
+        const min = Math.min(0, ...values);
+        const max = Math.max(0, ...values);
+        const scale = 100 / (max - min || 1);
         const rows = points.map(point => `
             <div class="print-bar-label">${escape(point.label)} <strong>${point.text}</strong></div>
-            <div class="print-bar-track"><div style="width:${100 * Math.abs(point.value) / max}%"></div></div>
+            <div class="print-bar-track">
+                <div class="${point.value < 0 ? "print-bar-negative" : ""}"
+                    style="margin-left:${(Math.min(0, point.value) - min) * scale}%;width:${Math.abs(point.value) * scale}%"></div>
+            </div>
         `).join("");
         return `<section class="print-bars"><h3>${escape(title)}</h3>${rows}</section>`;
     }
@@ -626,6 +719,7 @@
         const title = __(name);
         const period = __("{0} a {1}", [frappe.datetime.str_to_user(filters.from_date), frappe.datetime.str_to_user(filters.to_date)]);
         const filterLine = [filters.company, period, filters.item_group, filters.branch, filters.status,
+            filters.warehouse, filters.item_code,
             invoiceOperations.find(operation => operation.value === filters.operation)?.label,
             filters.preparation_display && screen].filter(Boolean).map(escape).join(" · ");
         const subtitle = summary ? `${filterLine}<p>${summary}</p>` : filterLine;
@@ -648,6 +742,7 @@
                     .print-bar-label strong { float: right; }
                     .print-bar-track { height: 5px; background: #eef0ee; margin: 3px 0 8px; }
                     .print-bar-track div { height: 5px; background: #2f8500; }
+                    .print-bar-track .print-bar-negative { background: #a94747; }
                 </style>
             </head>
             <body>${content}${charts}<p>${escape(note)}</p></body>

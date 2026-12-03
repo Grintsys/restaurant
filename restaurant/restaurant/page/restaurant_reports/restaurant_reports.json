@@ -17,6 +17,9 @@
   },
   {
    "role": "Accounts User"
+  },
+  {
+   "role": "Stock User"
   }
  ],
  "system_page": 0

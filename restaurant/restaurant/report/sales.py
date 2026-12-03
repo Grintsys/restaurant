@@ -7,6 +7,7 @@ from restaurant.restaurant.report.sales_period import get_sales_period
 
 
 INVOICE = "Sales Invoice"
+BATCH_SIZE = 500
 
 
 def restaurant_sales(criteria, fields, branch=None):
@@ -20,6 +21,27 @@ def restaurant_sales(criteria, fields, branch=None):
         limit_page_length=0,
     )
     return [invoice for invoice in invoices if not branch or invoice.order_branch == branch]
+
+
+def get_invoice_returns(company, from_date, to_date, branch=None):
+    """Map the restaurant sales of the period, and the credit notes against restaurant sales, to whether they are returns."""
+    submitted = {"company": company, "docstatus": 1}
+    period = {**submitted, "posting_date": ["between", [from_date, to_date]]}
+    sales = [invoice.name for invoice in restaurant_sales(period, ["name"], branch)]
+    returns = frappe.get_list(
+        INVOICE, filters={**period, "is_return": 1, "return_against": ["is", "set"]},
+        fields=["name", "return_against"], limit_page_length=0,
+    )
+
+    # A credit note can refer to a sale from a prior period and does not copy restaurant_order.
+    original_names = sorted({row.return_against for row in returns} - set(sales))
+    eligible_originals = set(sales)
+    for offset in range(0, len(original_names), BATCH_SIZE):
+        batch = {**submitted, "name": ["in", original_names[offset:offset + BATCH_SIZE]]}
+        eligible_originals.update(invoice.name for invoice in restaurant_sales(batch, ["name"], branch))
+    invoice_returns = dict.fromkeys(sales, False)
+    invoice_returns.update({row.name: True for row in returns if row.return_against in eligible_originals})
+    return invoice_returns
 
 
 def get_submitted_sales(filters, fields):

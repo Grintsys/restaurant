@@ -146,7 +146,10 @@
         <header class="rr-heading">
             <div class="rr-title">
                 <span class="rr-heading-icon" data-icon="calendar" aria-hidden="true"></span>
-                <h2 id="rr-days-title">{{ __("Ventas por día") }}</h2>
+                <div>
+                    <h2 id="rr-days-title">{{ __("Ventas por día") }}</h2>
+                    <p>{{ __("Análisis de ventas diarias del período seleccionado.") }}</p>
+                </div>
             </div>
             <div class="rr-actions">
                 <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
@@ -159,38 +162,65 @@
             <div data-filter="from_date"></div>
             <div data-filter="to_date"></div>
             <div data-filter="branch"></div>
+            <div data-filter="service_type"></div>
             <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
         </form>
         <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
-        <div class="rr-results" hidden>
+        <div class="rr-results rr-days-results" hidden>
             <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
-            <section class="rr-card rr-table rr-daily-table" aria-labelledby="rr-days-table-title">
-                <h3 id="rr-days-table-title">{{ __("Detalle por día") }}</h3>
-                <div class="rr-table-scroll">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th scope="col">{{ __("Fecha") }}</th>
-                                <th scope="col">{{ __("Total cobrado con ISV") }}</th>
-                                <th scope="col">{{ __("Cuentas cobradas") }}</th>
-                                <th scope="col">{{ __("Promedio por cuenta") }}</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-                <p class="rr-note">{{ __("Las cuentas se agrupan según la fecha de facturación.") }}</p>
-            </section>
-            <section class="rr-card rr-chart" aria-labelledby="rr-days-chart-title">
-                <h3 id="rr-days-chart-title">{{ __("Evolución de ventas") }}</h3>
-                <fieldset class="rr-metrics" aria-label="{{ __("Medida del gráfico") }}">
-                    <label><input type="radio" name="rr-day-metric" value="amount" checked> {{ __("Total cobrado con ISV") }}</label>
-                    <label><input type="radio" name="rr-day-metric" value="invoice_count"> {{ __("Cuentas cobradas") }}</label>
-                </fieldset>
-                <p class="rr-sales-peak" data-sales-peak aria-live="polite"></p>
-                <div class="rr-sales-line" data-sales-line role="img"
-                    aria-label="{{ __("Gráfico de línea. Consulta las cifras exactas en la tabla Detalle por día.") }}"></div>
-            </section>
+            <div class="rr-days-column">
+                <section class="rr-card rr-table rr-daily-table" aria-labelledby="rr-days-table-title">
+                    <h3 id="rr-days-table-title"><span data-icon="calendar" aria-hidden="true"></span>{{ __("Detalle de ventas diarias") }}</h3>
+                    <p class="rr-note">{{ __("Ventas, cuentas y su variación respecto al día anterior.") }}</p>
+                    <div class="rr-table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ __("Fecha") }}</th>
+                                    <th scope="col">{{ __("Total cobrado con ISV") }}</th>
+                                    <th scope="col">{{ __("Cuentas") }}</th>
+                                    <th scope="col">{{ __("Promedio por cuenta") }}</th>
+                                    <th scope="col">{{ __("Variación diaria") }}</th>
+                                </tr>
+                            </thead>
+                            <tbody data-daily-rows></tbody>
+                        </table>
+                    </div>
+                    <p class="rr-note rr-info-note"><span data-icon="info" aria-hidden="true"></span>{{ __("La variación compara las ventas con las del día calendario anterior.") }}</p>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-weekday-title">
+                    <h3 id="rr-weekday-title"><span data-icon="calendar" aria-hidden="true"></span>{{ __("Rendimiento por día de la semana") }}</h3>
+                    <p class="rr-note">{{ __("Ventas de cada día de la semana respecto al mejor día del período.") }}</p>
+                    <ol class="rr-weekdays" data-weekdays></ol>
+                </section>
+            </div>
+            <div class="rr-days-column">
+                <section class="rr-card rr-chart" aria-labelledby="rr-days-chart-title">
+                    <div class="rr-chart-head">
+                        <div>
+                            <h3 id="rr-days-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Evolución de ventas") }}</h3>
+                            <p class="rr-note">{{ __("Comportamiento de ventas, cuentas y promedio por día.") }}</p>
+                        </div>
+                        <div class="rr-chart-type" data-chart-type role="group" aria-label="{{ __("Tipo de gráfico") }}">
+                            <button type="button" data-type="line" aria-pressed="true" title="{{ __("Línea") }}"><span data-icon="trend" aria-hidden="true"></span></button>
+                            <button type="button" data-type="bar" aria-pressed="false" title="{{ __("Barras") }}"><span data-icon="bars" aria-hidden="true"></span></button>
+                        </div>
+                    </div>
+                    <fieldset class="rr-metrics rr-segmented" aria-label="{{ __("Medida del gráfico") }}">
+                        <label><input type="radio" name="rr-day-metric" value="amount" checked> {{ __("Ventas") }}</label>
+                        <label><input type="radio" name="rr-day-metric" value="invoice_count"> {{ __("Cuentas") }}</label>
+                        <label><input type="radio" name="rr-day-metric" value="average_ticket"> {{ __("Promedio") }}</label>
+                    </fieldset>
+                    <div class="rr-sales-line" data-sales-line role="img"
+                        aria-label="{{ __("Gráfico de ventas por día. Consulta las cifras exactas en el detalle de ventas diarias.") }}"></div>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-top-days-title">
+                    <h3 id="rr-top-days-title"><span data-icon="trophy" aria-hidden="true"></span>{{ __("Días destacados") }}</h3>
+                    <p class="rr-note">{{ __("Los 5 días con mayores ventas del período.") }}</p>
+                    <ol class="rr-top-days" data-top-days></ol>
+                </section>
+                <dl class="rr-card rr-days-facts" data-days-facts></dl>
+            </div>
         </div>
     </section>
     <section class="rr-content" data-report-view="modalities" aria-labelledby="rr-modalities-title" hidden>

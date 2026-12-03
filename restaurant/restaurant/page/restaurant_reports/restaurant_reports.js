@@ -57,6 +57,7 @@
         users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.5c2.6.2 4.4 2 5 4.5"/>',
         table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
         check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+        trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
         scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0ZM19 7l-3 7a3 3 0 0 0 6 0Z"/>',
     };
     const icon = name => `<svg class="rr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -218,10 +219,104 @@
         });
         initializeReport(root, dailyReportName, [
             { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
-        ], ({ rows }) => {
-            renderSalesBreakdown(root, [...rows].reverse(), "date");
+            {
+                fieldname: "service_type", label: __("Modalidad"), fieldtype: "Select",
+                options: ["", "Comer en el local", "Para llevar", "Entrega"],
+            },
+        ], ({ rows, filters }) => {
+            renderSummary(root, dailySummary(rows), ["coins", "receipt", "users", "calendar", "trophy"]);
+            renderDailyRows(root, rows);
             updateTrend(rows);
+            renderTopDays(root, rows);
+            renderWeekdays(root, rows);
+            renderDayFacts(root, rows, filters);
         }, updateExport);
+    }
+
+    function bestDay(rows) {
+        return rows.reduce((best, row) => (row.amount > (best?.amount ?? 0) ? row : best), null);
+    }
+
+    function longDate(value, options = { day: "numeric", month: "long" }) {
+        return frappe.datetime.str_to_obj(value).toLocaleDateString(frappe.boot.lang || "es", options);
+    }
+
+    function dailySummary(rows) {
+        const total = rows.reduce((sum, row) => sum + Number(row.amount), 0);
+        const best = bestDay(rows);
+        return [
+            ...salesSummary(rows),
+            [__("Promedio diario del período"), amount({ amount: rows.length ? total / rows.length : 0, currency: rows[0].currency })],
+            [__("Día de mayor venta"), best ? escape(frappe.datetime.str_to_user(best.date)) : "—"],
+        ];
+    }
+
+    function renderDailyRows(root, rows) {
+        // Rows come one per calendar day, oldest first; the table shows the newest first.
+        root.querySelector("[data-daily-rows]").innerHTML = rows.map((row, index) => {
+            const previous = rows[index - 1];
+            let variation = "—";
+            if (previous && previous.amount > 0) {
+                const change = (row.amount - previous.amount) * 100 / previous.amount;
+                const tone = change >= 0 ? "is-up" : "is-down";
+                variation = `<span class="rr-trend ${tone}">${change >= 0 ? "↑" : "↓"} ${escape(format_number(change, null, 2))}%</span>`;
+            }
+            return `
+                <tr class="${row.invoice_count ? "" : "rr-empty-row"}">
+                    <th scope="row">${escape(frappe.datetime.str_to_user(row.date))}</th>
+                    <td>${amount(row)}</td>
+                    <td>${quantity(row.invoice_count)}</td>
+                    <td>${ticketAverage(row)}</td>
+                    <td>${variation}</td>
+                </tr>
+            `;
+        }).reverse().join("");
+    }
+
+    function renderTopDays(root, rows) {
+        const top = rows.filter(row => row.amount > 0).sort((first, second) => second.amount - first.amount).slice(0, 5);
+        const maximum = top[0]?.amount || 1;
+        root.querySelector("[data-top-days]").innerHTML = top.map((row, index) => `
+            <li>
+                <span class="rr-rank">${index + 1}</span>
+                <span class="rr-top-day"><strong>${escape(longDate(row.date))}</strong>
+                    <small>${escape(row.invoice_count === 1 ? __("1 cuenta cobrada") : __("{0} cuentas cobradas", [row.invoice_count]))}</small></span>
+                <span class="rr-track" aria-hidden="true"><span style="left:0;width:${row.amount * 100 / maximum}%"></span></span>
+                <strong class="rr-top-amount">${amount(row)}</strong>
+            </li>
+        `).join("") || `<li class="rr-note">${escape(__("No hay ventas en el período."))}</li>`;
+    }
+
+    function renderWeekdays(root, rows) {
+        const totals = [0, 0, 0, 0, 0, 0, 0];
+        for (const row of rows) totals[(frappe.datetime.str_to_obj(row.date).getDay() + 6) % 7] += Number(row.amount);
+        const maximum = Math.max(...totals);
+        // 2024-01-01 was a Monday: it gives the weekday names in the user's language.
+        const names = totals.map((_, index) => longDate(`2024-01-0${index + 1}`, { weekday: "long" }));
+        root.querySelector("[data-weekdays]").innerHTML = totals.map((total, index) => {
+            const share = maximum ? total * 100 / maximum : 0;
+            return `
+                <li class="${maximum && total === maximum ? "rr-best" : ""}" title="${escape(amount({ amount: total, currency: rows[0].currency }))}">
+                    <strong>${maximum ? escape(format_number(share, null, 0)) + "%" : "—"}</strong>
+                    <span class="rr-weekday-bar" style="height:${Math.max(share, 2)}%"></span>
+                    <small>${escape(names[index].charAt(0).toUpperCase() + names[index].slice(1))}</small>
+                </li>
+            `;
+        }).join("");
+    }
+
+    function renderDayFacts(root, rows, filters) {
+        const withSales = rows.filter(row => row.invoice_count > 0).length;
+        const facts = [
+            ["check", __("Días con ventas"), quantity(withSales)],
+            ["calendar", __("Días sin ventas"), quantity(rows.length - withSales)],
+            ["calendar", __("Período del reporte"), escape(__("{0} a {1}", [
+                frappe.datetime.str_to_user(filters.from_date), frappe.datetime.str_to_user(filters.to_date),
+            ]))],
+        ];
+        root.querySelector("[data-days-facts]").innerHTML = facts.map(([iconName, label, value]) => `
+            <div><span aria-hidden="true">${icon(iconName)}</span><dt>${escape(label)}</dt><dd>${value}</dd></div>
+        `).join("");
     }
 
     function initializeSalesTrend(root, group) {
@@ -233,6 +328,14 @@
             chart = renderSalesTrend(root, rows, group);
         }
         root.querySelector(".rr-metrics").addEventListener("change", draw);
+        root.querySelector("[data-chart-type]")?.addEventListener("click", event => {
+            const button = event.target.closest("[data-type]");
+            if (!button) return;
+            button.parentElement.querySelectorAll("[data-type]").forEach(option => {
+                option.setAttribute("aria-pressed", String(option === button));
+            });
+            draw();
+        });
         return result => {
             rows = result;
             draw();
@@ -1234,9 +1337,10 @@
 
     function renderSalesTrend(root, rows, group) {
         const metric = root.querySelector(".rr-metrics input:checked").value;
-        const isAmount = metric === "amount";
+        const isAmount = metric !== "invoice_count";
         const isDaily = group === "date";
-        const values = rows.map(row => Number(row[metric]));
+        const type = root.querySelector('[data-chart-type] [aria-pressed="true"]')?.dataset.type || "line";
+        const values = rows.map(row => Number(row[metric] ?? 0));
         const labels = rows.map(row => isDaily ? salesGroupLabel(row, group) : row.period.slice(0, 5));
         const billed = rows.filter(row => row.invoice_count > 0);
         const maximum = billed.reduce((highest, row) => Math.max(highest, Number(row[metric])), -Infinity);
@@ -1250,10 +1354,14 @@
             : __("{0} · {1} horas empatadas", [peakLabel, peaks.length]);
         const peakText = peaks.length === 1
             ? __("{0} · {1}", [peakLabel, salesGroupLabel(peaks[0], group)]) : tiedPeakLabel;
-        root.querySelector("[data-sales-peak]").textContent = peakText;
-        const data = { labels, datasets: [{ name: isAmount ? __("Total cobrado con ISV") : __("Cuentas cobradas"), values }] };
+        const peak = root.querySelector("[data-sales-peak]");
+        if (peak) peak.textContent = peakText;
+        const names = {
+            amount: __("Total cobrado con ISV"), invoice_count: __("Cuentas cobradas"), average_ticket: __("Promedio por cuenta"),
+        };
+        const data = { labels, datasets: [{ name: names[metric], values }] };
         const chart = new frappe.Chart(root.querySelector("[data-sales-line]"), {
-            type: "line",
+            type,
             data,
             colors: ["#2f8500"],
             height: 210,

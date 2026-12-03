@@ -116,7 +116,10 @@
 }
 
 .restaurant-reports .rr-filters > div { min-width: 0; }
-.restaurant-reports :is([data-report-view="hours"], [data-report-view="days"], [data-report-view="modalities"]) .rr-filters {
+.restaurant-reports [data-report-view="days"] .rr-filters {
+    grid-template-columns: 1.25fr repeat(2, minmax(124px, .8fr)) repeat(2, minmax(0, 1fr)) auto;
+}
+.restaurant-reports :is([data-report-view="hours"], [data-report-view="modalities"]) .rr-filters {
     grid-template-columns: 1.25fr repeat(2, minmax(112px, .8fr)) 1.15fr auto;
 }
 .restaurant-reports :is([data-report-view="kitchen"], [data-report-view="adjustments"]) .rr-filters {
@@ -168,6 +171,103 @@
 }
 .restaurant-reports .rr-insights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .restaurant-reports .rr-cash-results { grid-template-columns: minmax(0, 1fr); }
+/* Ventas por día: two columns, daily variation, chart switches, top days and weekdays. */
+.restaurant-reports .rr-days-results { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.restaurant-reports .rr-days-column { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.restaurant-reports .rr-summary-card:nth-child(5) { --rr-card-color: #0f9d8a; --rr-card-tint: #e0f5f1; }
+.restaurant-reports .rr-trend {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.restaurant-reports .rr-trend.is-up { background: #e7f6dd; color: #246700; }
+.restaurant-reports .rr-trend.is-down { background: #fde2e2; color: #b91c1c; }
+.restaurant-reports .rr-info-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--rr-line);
+    border-radius: 8px;
+}
+.restaurant-reports .rr-info-note .rr-icon { color: var(--rr-accent); }
+.restaurant-reports .rr-chart-head { display: flex; justify-content: space-between; gap: 12px; }
+.restaurant-reports .rr-chart-type { display: flex; align-self: start; border: 1px solid var(--rr-line); border-radius: 8px; overflow: hidden; }
+.restaurant-reports .rr-chart-type button { padding: 6px 10px; border: 0; background: var(--rr-surface); color: var(--rr-muted); }
+.restaurant-reports .rr-chart-type [aria-pressed="true"] { background: var(--rr-soft); color: var(--rr-accent); }
+.restaurant-reports .rr-segmented {
+    display: inline-flex;
+    align-self: center;
+    gap: 0;
+    margin: 12px auto 0;
+    padding: 3px;
+    border: 1px solid var(--rr-line);
+    border-radius: 10px;
+}
+.restaurant-reports .rr-segmented label { padding: 5px 16px; border-radius: 8px; font-size: 13px; }
+.restaurant-reports .rr-segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.restaurant-reports .rr-segmented label:has(input:checked) { background: var(--rr-accent); color: #fff; font-weight: 600; }
+.restaurant-reports .rr-segmented label:has(input:focus-visible) { outline: 2px solid var(--rr-navy); }
+.restaurant-reports [data-report-view="days"] .rr-chart { display: flex; flex-direction: column; }
+.restaurant-reports .rr-top-days { margin: 12px 0 0; padding: 0; list-style: none; }
+.restaurant-reports .rr-top-days li {
+    display: grid;
+    grid-template-columns: 28px minmax(110px, 1fr) minmax(60px, 1.4fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rr-line);
+}
+.restaurant-reports .rr-rank {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--rr-soft);
+    color: var(--rr-accent-dark);
+    font-weight: 700;
+}
+.restaurant-reports .rr-top-day small { display: block; color: var(--rr-muted); font-size: 12px; }
+.restaurant-reports .rr-top-amount { white-space: nowrap; }
+.restaurant-reports .rr-weekdays {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    height: 170px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.restaurant-reports .rr-weekdays li { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.restaurant-reports .rr-weekdays strong { font-size: 12px; }
+.restaurant-reports .rr-weekday-bar { width: 100%; max-width: 56px; border-radius: 6px 6px 0 0; background: #4a90e2; }
+.restaurant-reports .rr-weekdays .rr-best .rr-weekday-bar { background: linear-gradient(var(--rr-accent), var(--rr-accent-dark)); }
+.restaurant-reports .rr-weekdays small { color: var(--rr-muted); font-size: 12px; }
+.restaurant-reports .rr-days-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    background: linear-gradient(110deg, var(--rr-surface) 30%, var(--rr-soft));
+}
+.restaurant-reports .rr-days-facts > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+}
+.restaurant-reports .rr-days-facts > div + div { border-left: 1px solid var(--rr-line); padding-left: 12px; }
+.restaurant-reports .rr-days-facts span { grid-row: span 2; color: var(--rr-accent); }
+.restaurant-reports .rr-days-facts span .rr-icon { width: 24px; height: 24px; }
+.restaurant-reports .rr-days-facts dt { font-size: 12px; font-weight: 500; }
+.restaurant-reports .rr-days-facts dd { margin: 0; font-size: 16px; font-weight: 700; }
+@media (max-width: 1100px) {
+    .restaurant-reports .rr-days-results { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Cuadre de caja: filled cards, comparison chart, result donut and paged detail. */
 .restaurant-reports .rr-cash-cards {
     display: grid;
@@ -292,7 +392,7 @@
     margin: 0;
 }
 .restaurant-reports .rr-sales-summary dt { color: var(--text-color, #1f272e); font-size: 13px; font-weight: 500; }
-.restaurant-reports .rr-sales-summary dd { margin: 2px 0 0; font-size: 26px; font-weight: 700; line-height: 1.2; }
+.restaurant-reports .rr-sales-summary dd { margin: 2px 0 0; font-size: clamp(18px, 1.6vw, 24px); font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .restaurant-reports .rr-summary-card {
     --rr-card-color: #2f8500;
     --rr-card-tint: #eaf7e1;
@@ -309,14 +409,14 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 52px;
-    height: 52px;
+    width: 44px;
+    height: 44px;
     border-radius: 12px;
     background: linear-gradient(145deg, color-mix(in srgb, var(--rr-card-color) 80%, #fff), var(--rr-card-color));
     box-shadow: 0 4px 10px color-mix(in srgb, var(--rr-card-color) 30%, transparent);
     color: #fff;
 }
-.restaurant-reports .rr-summary-icon svg { width: 26px; height: 26px; }
+.restaurant-reports .rr-summary-icon svg { width: 22px; height: 22px; }
 .restaurant-reports .rr-sales-summary small,
 .restaurant-reports .rr-adjustments-table small,
 .restaurant-reports .rr-stock-table small { display: block; color: var(--rr-muted); font-size: 12px; font-weight: 400; }

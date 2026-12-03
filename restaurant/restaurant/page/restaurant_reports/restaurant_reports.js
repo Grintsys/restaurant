@@ -78,6 +78,7 @@
         preparation_display: __("Todas"),
     };
     const itemImages = new Map();
+    const CATEGORY_COLORS = ["#2b7de9", "#7c4ddb", "#0ea5b7", "#f59e0b", "#ec4899", "#6366f1", "#2f8500", "#94a3b8"];
     const companyBrandings = new Map();
 
     frappe.pages["restaurant-reports"].on_page_load = wrapper => {
@@ -430,7 +431,7 @@
     }
 
     function initializeCashCount(root) {
-        const table = cashTable(root);
+        const table = pagedTable(root.querySelector(".rr-cash-table"), cashRow);
         const updateExport = initializeDownloads(root, {
             name: cashReportName, filename: "cuadre-de-caja-por-turno", doctype: "Restaurant Cash Count",
             preparePdf: prepareCashCountPdf, orientation: "Landscape",
@@ -471,15 +472,19 @@
         const differenceText = difference < 0 ? __("Faltante del período")
             : difference > 0 ? __("Sobrante del período") : __("Todo cuadró en el período");
         const cards = [
-            ["is-navy", "wallet", __("Cajas abiertas"), quantity(openShifts.length), __("Turnos abiertos ahora")],
-            ["is-green", "check", __("Cajas cerradas"), quantity(rows.length), __("Cierres del período")],
-            ["is-blue", "coins", __("Efectivo esperado"), cashAmount(expected, currency), __("Fondo + ventas + ingresos − egresos")],
-            [difference < 0 ? "is-amber" : "is-teal", "scale", __("Diferencia total"), cashAmount(difference, currency), differenceText],
+            ["is-navy", "wallet", __("Cajas abiertas"), quantity(openShifts.length), escape(__("Turnos abiertos ahora"))],
+            ["is-green", "check", __("Cajas cerradas"), quantity(rows.length), escape(__("Cierres del período"))],
+            ["is-blue", "coins", __("Efectivo esperado"), cashAmount(expected, currency), escape(__("Fondo + ventas + ingresos − egresos"))],
+            [difference < 0 ? "is-amber" : "is-teal", "scale", __("Diferencia total"), cashAmount(difference, currency), escape(differenceText)],
         ];
-        root.querySelector("[data-cash-cards]").innerHTML = cards.map(([tone, iconName, label, value, detail]) => `
-            <div class="rr-cash-card ${tone}">
-                <span class="rr-cash-card-icon" aria-hidden="true">${icon(iconName)}</span>
-                <div><dt>${escape(label)}</dt><dd>${value}<small>${escape(detail)}</small></dd></div>
+        renderFillCards(root, cards);
+    }
+
+    function renderFillCards(root, cards) {
+        root.querySelector("[data-fill-cards]").innerHTML = cards.map(([tone, iconName, label, value, detail]) => `
+            <div class="rr-fill-card ${tone}">
+                <span class="rr-fill-card-icon" aria-hidden="true">${icon(iconName)}</span>
+                <div><dt>${escape(label)}</dt><dd>${value}<small>${detail}</small></dd></div>
             </div>
         `).join("");
     }
@@ -549,54 +554,71 @@
             ? `conic-gradient(${slices.join(", ")})` : "var(--rr-line)";
     }
 
-    function cashTable(root) {
-        const body = root.querySelector("[data-cash-rows]");
-        const sizeSelect = root.querySelector("[data-cash-page-size]");
-        const pages = root.querySelector("[data-cash-pages]");
+    function pagedTable(section, renderRow) {
+        const body = section.querySelector("[data-paged-rows]");
+        const sizeSelect = section.querySelector("[data-page-size]");
+        const pages = section.querySelector("[data-pages]");
         let rows = [];
         let page = 0;
+
+        function pageButtons(pageCount) {
+            // First, last and the pages around the current one; gaps become "…".
+            const shown = [...new Set([0, page - 1, page, page + 1, pageCount - 1])]
+                .filter(index => index >= 0 && index < pageCount).sort((first, second) => first - second);
+            const buttons = [`<button type="button" data-page="${page - 1}" ${page ? "" : "disabled"}
+                aria-label="${escape(__("Página anterior"))}">‹</button>`];
+            shown.forEach((index, position) => {
+                if (position && index - shown[position - 1] > 1) buttons.push('<span aria-hidden="true">…</span>');
+                buttons.push(`<button type="button" data-page="${index}" class="${index === page ? "rr-current" : ""}"
+                    ${index === page ? 'aria-current="page"' : ""}>${index + 1}</button>`);
+            });
+            buttons.push(`<button type="button" data-page="${page + 1}" ${page < pageCount - 1 ? "" : "disabled"}
+                aria-label="${escape(__("Página siguiente"))}">›</button>`);
+            return buttons.join("");
+        }
 
         function draw() {
             const size = cint(sizeSelect.value);
             const pageCount = Math.max(1, Math.ceil(rows.length / size));
-            page = Math.min(page, pageCount - 1);
+            page = Math.min(Math.max(page, 0), pageCount - 1);
             const visible = rows.slice(page * size, (page + 1) * size);
-            body.innerHTML = visible.map(row => `
-                <tr>
-                    <th scope="row">${cashDate(row)}</th>
-                    <td>${escape(row.branch || "—")}</td>
-                    <td>${escape(row.shift)}<small>${escape(cashShiftStart(row))}</small></td>
-                    <td>${escape(row.cashier_name || "—")}</td>
-                    <td>${cashAmount(row.opening, row.currency)}</td>
-                    <td>${cashAmount(row.sales, row.currency)}</td>
-                    <td>${cashAmount(row.income, row.currency)}</td>
-                    <td>${cashAmount(row.expense, row.currency)}</td>
-                    <td>${cashAmount(row.expected, row.currency)}</td>
-                    <td>${cashAmount(row.counted, row.currency)}</td>
-                    <td class="${flt(row.difference) < 0 ? "rr-negative-amount" : flt(row.difference) > 0 ? "rr-positive-amount" : ""}">${cashAmount(row.difference, row.currency)}</td>
-                    <td><span class="rr-badge ${cashBadge(row.status)}">${escape(cashStatusLabel(row.status))}</span></td>
-                    <td><a class="rr-row-link" href="/app/restaurant-cash-count/${encodeURIComponent(row.cash_count)}"
-                        title="${escape(__("Abrir arqueo {0}", [row.cash_count]))}">${icon("file")}</a></td>
-                </tr>
-            `).join("");
-            const from = rows.length ? page * size + 1 : 0;
-            root.querySelector("[data-cash-range]").textContent = __("Mostrando {0} a {1} de {2} registros", [
-                from, page * size + visible.length, rows.length,
+            body.innerHTML = visible.map((row, index) => renderRow(row, page * size + index)).join("");
+            section.querySelector("[data-page-range]").textContent = __("Mostrando {0} a {1} de {2} registros", [
+                rows.length ? page * size + 1 : 0, page * size + visible.length, rows.length,
             ]);
-            pages.innerHTML = Array.from({ length: pageCount }, (_, index) => `
-                <button type="button" class="${index === page ? "rr-current" : ""}" data-page="${index}"
-                    ${index === page ? 'aria-current="page"' : ""}>${index + 1}</button>
-            `).join("");
+            pages.innerHTML = pageButtons(pageCount);
         }
 
         sizeSelect.addEventListener("change", () => { page = 0; draw(); });
         pages.addEventListener("click", event => {
             const button = event.target.closest("[data-page]");
-            if (!button) return;
+            if (!button || button.disabled) return;
             page = cint(button.dataset.page);
             draw();
         });
         return { show(newRows) { rows = newRows; page = 0; draw(); } };
+    }
+
+    function cashRow(row) {
+        const differenceClass = flt(row.difference) < 0 ? "rr-negative-amount" : flt(row.difference) > 0 ? "rr-positive-amount" : "";
+        return `
+            <tr>
+                <th scope="row">${cashDate(row)}</th>
+                <td>${escape(row.branch || "—")}</td>
+                <td>${escape(row.shift)}<small>${escape(cashShiftStart(row))}</small></td>
+                <td>${escape(row.cashier_name || "—")}</td>
+                <td>${cashAmount(row.opening, row.currency)}</td>
+                <td>${cashAmount(row.sales, row.currency)}</td>
+                <td>${cashAmount(row.income, row.currency)}</td>
+                <td>${cashAmount(row.expense, row.currency)}</td>
+                <td>${cashAmount(row.expected, row.currency)}</td>
+                <td>${cashAmount(row.counted, row.currency)}</td>
+                <td class="${differenceClass}">${cashAmount(row.difference, row.currency)}</td>
+                <td><span class="rr-badge ${cashBadge(row.status)}">${escape(cashStatusLabel(row.status))}</span></td>
+                <td><a class="rr-row-link" href="/app/restaurant-cash-count/${encodeURIComponent(row.cash_count)}"
+                    title="${escape(__("Abrir arqueo {0}", [row.cash_count]))}">${icon("file")}</a></td>
+            </tr>
+        `;
     }
 
     function cashShiftStart(row) {
@@ -730,6 +752,19 @@
     }
 
     function initializeStockConsumption(root) {
+        let items = [];
+        let colors = new Map();
+        let currency;
+        const table = pagedTable(root.querySelector(".rr-stock-table"), (item, index) => stockRow(item, index, colors, currency));
+        const search = root.querySelector("[data-stock-search]");
+        const lowStock = root.querySelector("[data-low-stock]");
+        const showItems = () => {
+            const text = search.value.trim().toLowerCase();
+            table.show(items.filter(item => (!lowStock.checked || item.status === "Bajo stock")
+                && (!text || `${item.item_name} ${item.item_code} ${item.item_group}`.toLowerCase().includes(text))));
+        };
+        search.addEventListener("input", showItems);
+        lowStock.addEventListener("change", showItems);
         const updateExport = initializeDownloads(root, {
             name: stockReportName, filename: stockReportSlug, doctype: stockLedgerDoctype,
             preparePdf: prepareStockPdf, orientation: "Landscape",
@@ -738,25 +773,122 @@
             { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
             { fieldname: "warehouse", label: __("Almacén"), fieldtype: "Link", options: "Warehouse",
                 get_query: () => ({ filters: { company: root.querySelector("[data-filter=company] input").value, is_group: 0 } }) },
-            { fieldname: "item_code", label: __("Insumo"), fieldtype: "Link", options: "Item",
-                get_query: () => ({ filters: { is_stock_item: 1 } }) },
-        ], ({ rows }) => {
-            renderSummary(root, stockSummary(rows));
-            root.querySelector("tbody").innerHTML = rows.map(row => `
-                <tr>
-                    <th scope="row">
-                        <a href="/app/item/${encodeURIComponent(row.item_code)}">${escape(row.item_name)}</a>
-                        <small>${escape(row.warehouse)}</small>
-                    </th>
-                    <td>${escape(row.stock_uom || "—")}</td>
-                    <td>${quantity(row.issued_qty)}</td>
-                    <td>${quantity(row.returned_qty)}</td>
-                    <td>${quantity(row.net_qty)}</td>
-                    <td>${amount(row)}</td>
-                </tr>
-            `).join("");
-            renderBars(root.querySelector("[data-stock-chart]"), stockPoints(rows));
+            { fieldname: "item_group", label: __("Categoría"), fieldtype: "Link", options: "Item Group" },
+        ], async ({ filters }) => {
+            const overview = await loadInventory(filters);
+            if (!overview) return;
+            // Most consumed first, like the category charts.
+            items = overview.items.sort((first, second) => second.consumed_amount - first.consumed_amount
+                || first.item_name.localeCompare(second.item_name));
+            currency = overview.currency;
+            const groups = stockGroups(items);
+            colors = categoryColors(items, groups);
+            renderStockCards(root, overview, items);
+            renderStockGroups(root, groups, overview.currency);
+            showItems();
         }, updateExport);
+    }
+
+    async function loadInventory(filters) {
+        try {
+            const { message } = await frappe.call({
+                method: "restaurant.restaurant.report.consumo_de_insumos.consumo_de_insumos.get_inventory_overview",
+                args: { filters },
+            });
+            return message;
+        } catch {
+            return null;
+        }
+    }
+
+    function stockChange(current, previous) {
+        if (!previous) return escape(__("Sin datos del período anterior"));
+        const change = (current - previous) * 100 / Math.abs(previous);
+        return `<span class="rr-change">${change >= 0 ? "↑" : "↓"} ${escape(format_number(change, null, 1))}%</span> ${escape(__("vs. período anterior"))}`;
+    }
+
+    function renderStockCards(root, overview, items) {
+        const currency = overview.currency;
+        const low = items.filter(item => item.status === "Bajo stock").length;
+        const withoutMinimum = items.filter(item => item.minimum_qty == null).length;
+        renderFillCards(root, [
+            ["is-blue", "box", __("Valor de inventario (costo)"), amount({ amount: overview.inventory_value, currency }),
+                stockChange(overview.inventory_value, overview.previous_inventory_value)],
+            ["is-purple", "utensils", __("Insumos consumidos"), amount({ amount: overview.consumed_amount, currency }),
+                stockChange(overview.consumed_amount, overview.previous_consumed_amount)],
+            ["is-amber", "info", __("Insumos bajo stock"), quantity(low),
+                escape(low ? __("Reabastecimiento sugerido") : __("Ninguno por debajo del nivel mínimo"))],
+            ["is-pink", "layers", __("Insumos sin nivel mínimo"), quantity(withoutMinimum),
+                escape(__("Configúralo en Artículo → Reabastecimiento"))],
+        ]);
+    }
+
+    function stockGroups(items) {
+        const groups = new Map();
+        for (const item of items) groups.set(item.item_group, (groups.get(item.item_group) || 0) + Number(item.consumed_amount));
+        return [...groups].filter(([, total]) => total > 0).sort((first, second) => second[1] - first[1])
+            .map(([name, total], index) => ({ name, total, color: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }));
+    }
+
+    function renderStockGroups(root, groups, currency) {
+        const total = groups.reduce((sum, group) => sum + group.total, 0);
+        const maximum = groups[0]?.total || 1;
+        root.querySelector("[data-stock-groups]").innerHTML = groups.map(group => `
+            <li style="--rr-bar:${group.color}">
+                <strong>${amount({ amount: group.total, currency })}</strong>
+                <span class="rr-column-bar" style="height:${Math.max(group.total * 100 / maximum, 3)}%"></span>
+                <small>${escape(group.name)}</small>
+            </li>
+        `).join("") || `<li class="rr-note">${escape(__("No hubo consumo de insumos en el período."))}</li>`;
+        root.querySelector("[data-stock-share-note]").textContent = __("Distribución del costo consumido ({0}).", [
+            format_currency(total, currency),
+        ]);
+        root.querySelector("[data-stock-donut-total]").textContent = format_currency(total, currency);
+        root.querySelector("[data-stock-legend]").innerHTML = groups.map(group => `
+            <li style="--rr-dot:${group.color}"><span>${escape(group.name)}</span>
+                <small>${escape(format_number(group.total * 100 / total, null, 1))}%</small>
+                <strong>${amount({ amount: group.total, currency })}</strong></li>
+        `).join("");
+        let start = 0;
+        const slices = groups.map(group => {
+            const end = start + group.total * 100 / total;
+            const slice = `${group.color} ${start}% ${end}%`;
+            start = end;
+            return slice;
+        });
+        root.querySelector("[data-stock-donut]").style.background = slices.length
+            ? `conic-gradient(${slices.join(", ")})` : "var(--rr-line)";
+    }
+
+    function categoryColors(items, groups) {
+        // Categories with consumption keep their chart color; the rest take the next colors.
+        const colors = new Map(groups.map(group => [group.name, group.color]));
+        for (const item of items) {
+            if (!colors.has(item.item_group)) colors.set(item.item_group, CATEGORY_COLORS[colors.size % CATEGORY_COLORS.length]);
+        }
+        return colors;
+    }
+
+    function stockRow(item, index, colors, currency) {
+        const unit = escape(__(item.stock_uom || ""));
+        const image = item.image
+            ? `<img src="${escape(encodeURI(item.image))}" alt="" loading="lazy">` : icon("package");
+        const badges = { "En stock": "is-blue", "Bajo stock": "is-amber", "Sin existencia": "is-red", "Sin nivel mínimo": "is-grey" };
+        return `
+            <tr>
+                <td>${index + 1}</td>
+                <th scope="row"><span class="rr-item-cell"><span class="rr-thumb" aria-hidden="true">${image}</span>
+                    <a href="/app/item/${encodeURIComponent(item.item_code)}">${escape(item.item_name)}</a></span></th>
+                <td><span class="rr-badge is-group" style="--rr-group:${colors.get(item.item_group)}">${escape(item.item_group)}</span></td>
+                <td>${unit}</td>
+                <td>${quantity(item.actual_qty)}</td>
+                <td>${item.minimum_qty == null ? "—" : quantity(item.minimum_qty)}</td>
+                <td>${quantity(item.consumed_qty)}</td>
+                <td>${amount({ amount: item.stock_value, currency })}
+                    ${item.unit_cost == null ? "" : `<small>${escape(__("{0} por unidad", [format_currency(item.unit_cost, currency)]))}</small>`}</td>
+                <td><span class="rr-badge ${badges[item.status] || "is-grey"}">${escape(__(item.status))}</span></td>
+            </tr>
+        `;
     }
 
     function stockSummary(rows) {
@@ -850,7 +982,8 @@
                 });
                 const rows = response.message.result;
                 const report = { filters, rows };
-                if (rows.length) {
+                // Some views (e.g. inventory) still have content when the report itself has no rows.
+                if (rows.length || root.dataset.alwaysRender) {
                     results.hidden = false;
                     render(report);
                     showStatus("");

@@ -303,7 +303,7 @@
         </form>
         <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
         <div class="rr-results rr-cash-results" hidden>
-            <dl class="rr-cash-cards" data-cash-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
             <div class="rr-cash-charts">
                 <section class="rr-card rr-chart" aria-labelledby="rr-cash-chart-title">
                     <h3 id="rr-cash-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Comparativo: efectivo esperado vs. efectivo contado") }}</h3>
@@ -343,19 +343,19 @@
                                 <th scope="col"><span class="sr-only">{{ __("Arqueo") }}</span></th>
                             </tr>
                         </thead>
-                        <tbody data-cash-rows></tbody>
+                        <tbody data-paged-rows></tbody>
                     </table>
                 </div>
                 <footer class="rr-pager">
-                    <p class="rr-note" data-cash-range></p>
+                    <p class="rr-note" data-page-range></p>
                     <label>{{ __("Filas por página") }}
-                        <select data-cash-page-size>
+                        <select data-page-size>
                             <option value="5">5</option>
                             <option value="10" selected>10</option>
                             <option value="25">25</option>
                         </select>
                     </label>
-                    <nav class="rr-pages" data-cash-pages aria-label="{{ __("Páginas") }}"></nav>
+                    <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
                 </footer>
                 <p class="rr-note">{{ __("Ventas, ingresos y egresos son solo en efectivo. Efectivo esperado = fondo inicial + ventas + ingresos − egresos.") }}</p>
             </section>
@@ -477,12 +477,14 @@
             </section>
         </div>
     </section>
-    <section class="rr-content" data-report-view="stock" aria-labelledby="rr-stock-title"
-        data-empty-message="{{ __("No se registraron salidas ni devoluciones de inventario por ventas del restaurante para estos filtros.") }}" hidden>
+    <section class="rr-content" data-report-view="stock" aria-labelledby="rr-stock-title" data-always-render="1" hidden>
         <header class="rr-heading">
             <div class="rr-title">
-                <span class="rr-heading-icon" data-icon="package" aria-hidden="true"></span>
-                <h2 id="rr-stock-title">{{ __("Consumo de insumos") }}</h2>
+                <span class="rr-heading-icon" data-icon="layers" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-stock-title">{{ __("Consumo de insumos") }}</h2>
+                    <p>{{ __("Existencias, consumo y control de insumos del restaurante.") }}</p>
+                </div>
             </div>
             <div class="rr-actions">
                 <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
@@ -496,34 +498,72 @@
             <div data-filter="to_date"></div>
             <div data-filter="branch"></div>
             <div data-filter="warehouse"></div>
-            <div data-filter="item_code"></div>
+            <div data-filter="item_group"></div>
             <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
         </form>
         <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
-        <div class="rr-results" hidden>
-            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
-            <section class="rr-card rr-table rr-daily-table rr-stock-table" aria-labelledby="rr-stock-table-title">
-                <h3 id="rr-stock-table-title">{{ __("Detalle por insumo y almacén") }}</h3>
+        <div class="rr-results rr-stock-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-stock-charts">
+                <section class="rr-card rr-chart" aria-labelledby="rr-stock-chart-title">
+                    <h3 id="rr-stock-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Consumo de insumos por categoría") }}</h3>
+                    <p class="rr-note">{{ __("Costo de los insumos consumidos en el período, por categoría.") }}</p>
+                    <ol class="rr-column-bars" data-stock-groups></ol>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-stock-share-title">
+                    <h3 id="rr-stock-share-title"><span data-icon="layers" aria-hidden="true"></span>{{ __("Consumo por categoría") }}</h3>
+                    <p class="rr-note" data-stock-share-note></p>
+                    <div class="rr-cash-result">
+                        <div class="rr-cash-donut">
+                            <div data-stock-donut></div>
+                            <p class="rr-cash-donut-center"><strong data-stock-donut-total></strong>{{ __("Total consumido") }}</p>
+                        </div>
+                        <ul class="rr-cash-legend rr-stock-legend" data-stock-legend></ul>
+                    </div>
+                </section>
+            </div>
+            <section class="rr-card rr-table rr-stock-table" aria-labelledby="rr-stock-table-title">
+                <div class="rr-chart-head">
+                    <div>
+                        <h3 id="rr-stock-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle de insumos") }}</h3>
+                        <p class="rr-note">{{ __("Existencias, consumo y estado por insumo (artículos que llevan inventario).") }}</p>
+                    </div>
+                    <div class="rr-table-tools">
+                        <label class="rr-switch"><input type="checkbox" data-low-stock> <span>{{ __("Solo bajo stock") }}</span></label>
+                        <input type="search" class="form-control" data-stock-search placeholder="{{ __("Buscar insumo…") }}"
+                            aria-label="{{ __("Buscar insumo") }}">
+                    </div>
+                </div>
                 <div class="rr-table-scroll">
                     <table>
                         <thead>
                             <tr>
+                                <th scope="col">#</th>
                                 <th scope="col">{{ __("Insumo") }}</th>
+                                <th scope="col">{{ __("Categoría") }}</th>
                                 <th scope="col">{{ __("Unidad") }}</th>
-                                <th scope="col">{{ __("Salidas") }}</th>
-                                <th scope="col">{{ __("Devuelto al almacén") }}</th>
-                                <th scope="col">{{ __("Consumo neto") }}</th>
-                                <th scope="col">{{ __("Costo neto") }}</th>
+                                <th scope="col">{{ __("Existencia actual") }}</th>
+                                <th scope="col">{{ __("Nivel mínimo") }}</th>
+                                <th scope="col">{{ __("Consumo (período)") }}</th>
+                                <th scope="col">{{ __("Valor (costo)") }}</th>
+                                <th scope="col">{{ __("Estado") }}</th>
                             </tr>
                         </thead>
-                        <tbody></tbody>
+                        <tbody data-paged-rows></tbody>
                     </table>
                 </div>
-                <p class="rr-note">{{ __("Movimientos de inventario por ventas del restaurante. El consumo neto descuenta lo devuelto al almacén.") }}</p>
-            </section>
-            <section class="rr-card rr-chart" aria-labelledby="rr-stock-chart-title">
-                <h3 id="rr-stock-chart-title">{{ __("Costo neto por insumo") }}</h3>
-                <ol data-stock-chart></ol>
+                <footer class="rr-pager">
+                    <p class="rr-note" data-page-range></p>
+                    <label>{{ __("Filas por página") }}
+                        <select data-page-size>
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
+                </footer>
+                <p class="rr-note">{{ __("Existencia y valor actuales por almacén (la sucursal solo filtra el consumo). El nivel mínimo es el de Reabastecimiento automático de cada artículo. El consumo sale de las ventas confirmadas del restaurante, al costo de inventario.") }}</p>
             </section>
         </div>
     </section>

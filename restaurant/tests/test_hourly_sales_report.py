@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import frappe
 
+from restaurant.restaurant.report import sales
 from restaurant.restaurant.report.ventas_por_hora import ventas_por_hora as report
 
 
@@ -20,6 +21,7 @@ class TestHourlySalesReport(TestCase):
         filters = {"company": "Restaurant", "from_date": "2026-11-01", "to_date": "2026-11-30", "branch": "Centro"}
         with (
             patch.object(report, "_", side_effect=lambda message: message),
+            patch.object(sales, "_", side_effect=lambda message: message),
             patch.object(frappe, "has_permission", return_value=True),
             patch.object(frappe, "get_cached_value", return_value="HNL"),
             patch.object(frappe, "get_list", return_value=invoices) as get_list,

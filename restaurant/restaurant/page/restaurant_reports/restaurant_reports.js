@@ -2,9 +2,11 @@
     const reportName = "Ventas por producto";
     const hourlyReportName = "Ventas por hora";
     const dailyReportName = "Ventas por día";
+    const modalityReportName = "Ventas por modalidad";
     const reportViews = new Map([
         ["ventas-por-hora", ["hours", initializeHourlySales]],
         ["ventas-por-dia", ["days", initializeDailySales]],
+        ["ventas-por-modalidad", ["modalities", initializeModalitySales]],
     ]);
     const rankingRoles = ["Restaurant Manager", "System Manager", "Accounts Manager", "Accounts User"];
     const previewSize = 10;
@@ -89,7 +91,7 @@
             { fieldname: "item_group", label: __("Grupo de productos"), fieldtype: "Link", options: "Item Group" },
             {
                 fieldname: "order_by", label: __("Ordenar por"), fieldtype: "Select", reqd: 1, default: "quantity",
-                options: [{ value: "quantity", label: __("Unidades vendidas") }, { value: "amount", label: __("Total vendido") }],
+                options: [{ value: "quantity", label: __("Unidades vendidas") }, { value: "amount", label: __("Total vendido sin ISV") }],
             },
         ], ({ rows, filters }) => {
             renderRanking(root, rows, filters.order_by);
@@ -151,6 +153,19 @@
         };
     }
 
+    function initializeModalitySales(root) {
+        const updateExport = initializeDownloads(root, {
+            name: modalityReportName, filename: "ventas-por-modalidad", preparePdf: prepareModalityPdf,
+        });
+        initializeReport(root, modalityReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+        ], ({ rows }) => {
+            renderSalesBreakdown(root, rows, "modality");
+            renderBars(root.querySelector("[data-modality-amount]"), modalityPoints(rows, "amount"));
+            renderBars(root.querySelector("[data-modality-count]"), modalityPoints(rows, "invoice_count"));
+        }, updateExport);
+    }
+
     function renderSalesBreakdown(root, rows, group) {
         renderSummary(root, salesSummary(rows));
         root.querySelector("tbody").innerHTML = rows.map(row => `
@@ -171,6 +186,14 @@
         root.querySelector("[data-sales-summary]").innerHTML = entries.map(([label, value]) =>
             `<div class="rr-card"><dt>${escape(label)}</dt><dd>${value}</dd></div>`
         ).join("");
+    }
+
+    function modalityPoints(rows, metric) {
+        return rows.map(row => ({
+            label: row.modality,
+            value: Number(row[metric]),
+            text: metric === "amount" ? amount(row) : quantity(row.invoice_count),
+        })).sort((first, second) => second.value - first.value);
     }
 
     async function initializeReport(root, name, additionalFields, render, onResult = () => {}) {
@@ -289,7 +312,7 @@
         }
         const currency = rows[0].currency;
         return [
-            [__("Total vendido"), amount({ amount: total, currency })],
+            [__("Total cobrado con ISV"), amount({ amount: total, currency })],
             [__("Cuentas cobradas"), quantity(accounts)],
             [__("Promedio por cuenta"), ticketAverage({ average_ticket: accounts ? total / accounts : null, currency })],
         ];
@@ -317,11 +340,21 @@
         return prepareSalesPdf([...rows].reverse(), "date", __("Fecha"), __("Las cuentas se agrupan según la fecha de facturación."));
     }
 
+    function prepareModalityPdf(rows) {
+        return {
+            ...prepareSalesPdf(rows, "modality", __("Modalidad"), __("Incluye facturas de venta confirmadas del restaurante.")),
+            charts: [
+                printBars(__("Total cobrado con ISV por modalidad"), modalityPoints(rows, "amount")),
+                printBars(__("Cuentas cobradas por modalidad"), modalityPoints(rows, "invoice_count")),
+            ].join(""),
+        };
+    }
+
     function prepareSalesPdf(rows, group, label, note) {
         return {
             columns: [
                 { fieldname: group, name: label },
-                { fieldname: "amount", name: __("Total vendido") },
+                { fieldname: "amount", name: __("Total cobrado con ISV") },
                 { fieldname: "invoice_count", name: __("Cuentas cobradas") },
                 { fieldname: "average_ticket", name: __("Promedio por cuenta") },
             ],
@@ -332,6 +365,15 @@
             note,
             summary: salesSummary(rows).map(([label, value]) => `${escape(label)}: <strong>${value}</strong>`).join(" · "),
         };
+    }
+
+    function printBars(title, points) {
+        const max = Math.max(...points.map(point => Math.abs(point.value))) || 1;
+        const rows = points.map(point => `
+            <div class="print-bar-label">${escape(point.label)} <strong>${point.text}</strong></div>
+            <div class="print-bar-track"><div style="width:${100 * Math.abs(point.value) / max}%"></div></div>
+        `).join("");
+        return `<section class="print-bars"><h3>${escape(title)}</h3>${rows}</section>`;
     }
 
     function reportPrintHtml(name, filters, { columns, data, note, summary, charts = "" }) {
@@ -353,6 +395,11 @@
                     th, td { padding: 6px 8px; border-bottom: 1px solid #ddd; text-align: left; }
                     td:nth-child(n+3), th:nth-child(n+3) { text-align: right; }
                     tr { page-break-inside: avoid; }
+                    .print-bars { margin-top: 18px; page-break-inside: avoid; }
+                    .print-bars h3 { font-size: 12pt; margin: 0 0 6px; }
+                    .print-bar-label strong { float: right; }
+                    .print-bar-track { height: 5px; background: #eef0ee; margin: 3px 0 8px; }
+                    .print-bar-track div { height: 5px; background: #2f8500; }
                 </style>
             </head>
             <body>${content}${charts}<p>${escape(note)}</p></body>
@@ -443,7 +490,7 @@
         const peakText = peaks.length === 1
             ? __("{0} · {1}", [peakLabel, salesGroupLabel(peaks[0], group)]) : tiedPeakLabel;
         root.querySelector("[data-sales-peak]").textContent = peakText;
-        const data = { labels, datasets: [{ name: isAmount ? __("Total vendido") : __("Cuentas cobradas"), values }] };
+        const data = { labels, datasets: [{ name: isAmount ? __("Total cobrado con ISV") : __("Cuentas cobradas"), values }] };
         const chart = new frappe.Chart(root.querySelector("[data-sales-line]"), {
             type: "line",
             data,

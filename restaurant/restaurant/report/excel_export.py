@@ -102,6 +102,8 @@ def build_workbook(report_name, filters, data):
             cell = ws.cell(row=row_number, column=column_index, value=_excel_value(row.get(column["fieldname"]), column))
             cell.number_format = _number_format(column, currency_symbol)
             cell.border = Border(bottom=Side(style="thin", color="E5E7EB"))
+            if _is_text(column):
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
             if offset % 2:
                 cell.fill = PatternFill("solid", fgColor=STRIPE)
     last_data_row = first_data_row + len(rows) - 1
@@ -227,6 +229,9 @@ def _excel_value(value, column):
 
 
 def _number_format(column, currency_symbol):
+    if column.get("fieldtype") == "Float" and column.get("precision") is not None:
+        decimals = int(column["precision"])
+        return "#,##0" + (f".{'0' * decimals}" if decimals else "")
     return {
         "Currency": f'"{currency_symbol}" #,##0.00;-"{currency_symbol}" #,##0.00',
         "Int": "#,##0",
@@ -241,8 +246,11 @@ def _is_text(column):
 
 
 def _column_width(column, rows):
-    longest = max([len(str(_(column.get("label") or ""))) * 0.8] + [len(str(row.get(column["fieldname"]) or "")) for row in rows])
-    return min(max(longest + 3, 11), 45)
+    # The header also holds the Excel filter button, so it needs room beyond its text.
+    header = len(str(_(column.get("label") or ""))) + 4
+    fixed = {"Date": 12, "Datetime": 18}.get(column.get("fieldtype"))
+    longest = max([header] + [fixed or len(str(row.get(column["fieldname"]) or "")) + 2 for row in rows])
+    return min(max(longest, 11), 45)
 
 
 def _sheet_title(title):

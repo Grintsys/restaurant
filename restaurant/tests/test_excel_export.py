@@ -101,3 +101,12 @@ class TestExcelExport(TestCase):
             with self.assertRaises(frappe.PermissionError):
                 excel_export.export_report("General Ledger", "{}")
         run_report.assert_not_called()
+
+    def test_minutes_keep_one_decimal(self):
+        columns = [{"fieldname": "average_minutes", "label": "Promedio (min)", "fieldtype": "Float", "precision": 1}]
+        sheet = build("Tiempos de cocina", columns, [{"average_minutes": 5.6336584}])
+        self.assertEqual(sheet["A7"].number_format, "#,##0.0")
+
+    def test_header_width_leaves_room_for_the_filter_button(self):
+        column = {"fieldname": "completed_count", "label": "Tickets completados", "fieldtype": "Int"}
+        self.assertGreaterEqual(excel_export._column_width(column, [{"completed_count": 2}]), len("Tickets completados") + 4)

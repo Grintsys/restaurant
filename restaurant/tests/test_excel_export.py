@@ -110,3 +110,20 @@ class TestExcelExport(TestCase):
     def test_header_width_leaves_room_for_the_filter_button(self):
         column = {"fieldname": "completed_count", "label": "Tickets completados", "fieldtype": "Int"}
         self.assertGreaterEqual(excel_export._column_width(column, [{"completed_count": 2}]), len("Tickets completados") + 4)
+
+    def test_order_details_go_to_a_second_sheet(self):
+        details = {
+            "title": "Detalle por pedido",
+            "columns": [{"fieldname": "restaurant_order", "label": "Pedido", "fieldtype": "Link"}],
+            "rows": [{"restaurant_order": "ORD-00182"}],
+        }
+        columns = [{"fieldname": "screen", "label": "Pantalla", "fieldtype": "Data"}]
+        with patch.object(excel_export, "_currency_symbol", return_value="L"), patch.object(excel_export, "_add_logo"):
+            content = excel_export.build_workbook(
+                "Tiempos de cocina", FILTERS, {"columns": columns, "result": [{"screen": "Cocina"}]}, details,
+            )
+        workbook = load_workbook(BytesIO(content))
+
+        self.assertEqual(workbook.sheetnames, ["Tiempos de cocina", "Detalle por pedido"])
+        self.assertEqual(workbook["Detalle por pedido"]["A2"].value, "Detalle por pedido")
+        self.assertEqual(workbook["Detalle por pedido"]["A7"].value, "ORD-00182")

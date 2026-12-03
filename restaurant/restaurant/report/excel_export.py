@@ -5,6 +5,7 @@ same report engine and permissions (frappe.desk.query_report.run) and only adds 
 company header, styled table and Excel formulas for the totals.
 """
 
+import importlib
 import json
 from io import BytesIO
 
@@ -56,22 +57,40 @@ def export_report(report_name, filters):
     filters = frappe._dict(json.loads(filters) if isinstance(filters, str) else filters)
     # run() checks the report roles and the report permission on its reference doctype.
     data = run(report_name, filters, are_default_filters=False)
-    content = build_workbook(report_name, filters, data)
+    content = build_workbook(report_name, filters, data, _report_details(report_name, filters))
     provide_binary_file(_(report_name), "xlsx", content)
 
 
-def build_workbook(report_name, filters, data):
-    columns = [column for column in data["columns"] if not column.get("hidden")]
-    rows = data["result"]
+def _report_details(report_name, filters):
+    """Extra sheet a report may offer with get_excel_details(filters), e.g. the orders of Tiempos de cocina."""
+    module_name = frappe.scrub(report_name)
+    module = importlib.import_module(f"restaurant.restaurant.report.{module_name}.{module_name}")
+    get_details = getattr(module, "get_excel_details", None)
+    return get_details(filters) if get_details else None
+
+
+def build_workbook(report_name, filters, data, details=None):
     currency_symbol = _currency_symbol(filters.company)
     wb = Workbook()
-    ws = wb.active
-    ws.title = _sheet_title(_(report_name))
+    _write_sheet(wb.active, _(report_name), filters, data["columns"], data["result"], data.get("message"), currency_symbol)
+    if details:
+        _write_sheet(
+            wb.create_sheet(), details["title"], filters, details["columns"], details["rows"],
+            details.get("message"), currency_symbol,
+        )
+    output = BytesIO()
+    wb.save(output)
+    return output.getvalue()
+
+
+def _write_sheet(ws, title, filters, columns, rows, message, currency_symbol):
+    columns = [column for column in columns if not column.get("hidden")]
+    ws.title = _sheet_title(title)
     last_column = get_column_letter(len(columns))
 
     header_lines = [
         (filters.company, Font(size=16, bold=True, color=NAVY)),
-        (_(report_name), Font(size=13, bold=True, color=GREEN)),
+        (title, Font(size=13, bold=True, color=GREEN)),
         (_header_details(filters), Font(size=10, color="374151")),
         (_("Generado el {0} por {1} · LEAF ERP").format(
             format_datetime(now_datetime(), "dd-MM-yyyy HH:mm"), frappe.utils.get_fullname()
@@ -112,8 +131,8 @@ def build_workbook(report_name, filters, data):
     if rows:
         ws.auto_filter.ref = f"A{header_row}:{last_column}{last_data_row}"
         next_row = _write_totals(ws, columns, rows, first_data_row, last_data_row, currency_symbol)
-    if data.get("message"):
-        note = ws.cell(row=next_row + 1, column=1, value=frappe.utils.strip_html(str(data["message"])))
+    if message:
+        note = ws.cell(row=next_row + 1, column=1, value=frappe.utils.strip_html(str(message)))
         note.font = Font(size=9, italic=True, color=MUTED)
 
     for column_index, column in enumerate(columns, start=1):
@@ -124,10 +143,6 @@ def build_workbook(report_name, filters, data):
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.sheet_properties.pageSetUpPr.fitToPage = True
-
-    output = BytesIO()
-    wb.save(output)
-    return output.getvalue()
 
 
 def _write_totals(ws, columns, rows, first_row, last_row, currency_symbol):

@@ -70,6 +70,28 @@ def get_order_details(filters):
     return sorted(rows, key=lambda row: (-row["minutes"], row["restaurant_order"]))
 
 
+def get_excel_details(filters):
+    """Second sheet of the Excel download: the same order detail shown on the Reportes page."""
+    columns = [
+        {"fieldname": "restaurant_order", "label": _("Pedido"), "fieldtype": "Link"},
+        {"fieldname": "service_type", "label": _("Modalidad"), "fieldtype": "Data"},
+        {"fieldname": "table_label", "label": _("Mesa"), "fieldtype": "Data"},
+        {"fieldname": "waiter_name", "label": _("Mesero"), "fieldtype": "Data"},
+        {"fieldname": "screen", "label": _("Pantalla"), "fieldtype": "Data"},
+        {"fieldname": "items", "label": _("Productos del pedido"), "fieldtype": "Data"},
+        {"fieldname": "started_at", "label": _("Enviado a cocina"), "fieldtype": "Datetime"},
+        {"fieldname": "completed_at", "label": _("Terminado"), "fieldtype": "Datetime"},
+        {"fieldname": "minutes", "label": _("Minutos"), "fieldtype": "Float", "precision": 1},
+    ]
+    rows = [{**row, "items": ", ".join(row["items"])} for row in get_order_details(filters)]
+    return {
+        "title": _("Detalle por pedido"),
+        "columns": columns,
+        "rows": rows,
+        "message": _("Del pedido más lento al más rápido. Cada tanda enviada a cocina aparece en su propia fila."),
+    }
+
+
 def _get_measurements(filters, fields):
     """Completed, not abandoned kitchen measurements of the period, with the report's permissions."""
     filters, from_date, to_date = get_management_period(filters)

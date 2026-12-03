@@ -251,7 +251,10 @@
         <header class="rr-heading">
             <div class="rr-title">
                 <span class="rr-heading-icon" data-icon="wallet" aria-hidden="true"></span>
-                <h2 id="rr-cash-title">{{ __("Cuadre de caja por turno") }}</h2>
+                <div>
+                    <h2 id="rr-cash-title">{{ __("Cuadre de caja por turno") }}</h2>
+                    <p>{{ __("Control de apertura, movimientos y cierre de caja por sucursal, cajero y turno.") }}</p>
+                </div>
             </div>
             <div class="rr-actions">
                 <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
@@ -264,34 +267,67 @@
             <div data-filter="from_date"></div>
             <div data-filter="to_date"></div>
             <div data-filter="branch"></div>
+            <div data-filter="cashier"></div>
             <div data-filter="status"></div>
             <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
         </form>
         <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
         <div class="rr-results rr-cash-results" hidden>
-            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
-            <section class="rr-card rr-table" aria-labelledby="rr-cash-table-title">
-                <h3 id="rr-cash-table-title">{{ __("Cierres de turno") }}</h3>
+            <dl class="rr-cash-cards" data-cash-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-cash-charts">
+                <section class="rr-card rr-chart" aria-labelledby="rr-cash-chart-title">
+                    <h3 id="rr-cash-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Comparativo: efectivo esperado vs. efectivo contado") }}</h3>
+                    <p class="rr-note" data-cash-chart-period></p>
+                    <div class="rr-cash-comparison" data-cash-comparison role="img"
+                        aria-label="{{ __("Gráfico de barras. Consulta las cifras exactas en el detalle de cierres.") }}"></div>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-cash-result-title">
+                    <h3 id="rr-cash-result-title"><span data-icon="receipt" aria-hidden="true"></span>{{ __("Resultado del arqueo") }}</h3>
+                    <div class="rr-cash-result">
+                        <div class="rr-cash-donut">
+                            <div data-cash-donut></div>
+                            <p class="rr-cash-donut-center"><strong data-cash-donut-total></strong>{{ __("Cierres") }}</p>
+                        </div>
+                        <ul class="rr-cash-legend" data-cash-legend></ul>
+                    </div>
+                </section>
+            </div>
+            <section class="rr-card rr-table rr-cash-table" aria-labelledby="rr-cash-table-title">
+                <h3 id="rr-cash-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle de cierres de caja") }}</h3>
                 <div class="rr-table-scroll">
                     <table>
                         <thead>
                             <tr>
-                                <th scope="col">{{ __("Cierre y turno") }}</th>
+                                <th scope="col">{{ __("Fecha") }}</th>
                                 <th scope="col">{{ __("Sucursal") }}</th>
+                                <th scope="col">{{ __("Turno") }}</th>
                                 <th scope="col">{{ __("Cajero") }}</th>
+                                <th scope="col">{{ __("Fondo inicial") }}</th>
+                                <th scope="col">{{ __("Ventas") }}</th>
+                                <th scope="col">{{ __("Ingresos") }}</th>
+                                <th scope="col">{{ __("Egresos") }}</th>
                                 <th scope="col">{{ __("Efectivo esperado") }}</th>
                                 <th scope="col">{{ __("Efectivo contado") }}</th>
-                                <th scope="col">{{ __("Resultado") }}</th>
+                                <th scope="col">{{ __("Diferencia") }}</th>
+                                <th scope="col">{{ __("Estado") }}</th>
+                                <th scope="col"><span class="sr-only">{{ __("Arqueo") }}</span></th>
                             </tr>
                         </thead>
-                        <tbody></tbody>
+                        <tbody data-cash-rows></tbody>
                     </table>
                 </div>
-                <p class="rr-note">{{ __("Incluye los turnos con arqueo y cierre confirmados.") }}</p>
-            </section>
-            <section class="rr-card rr-chart" aria-labelledby="rr-cash-chart-title">
-                <h3 id="rr-cash-chart-title">{{ __("Resultado de los turnos") }}</h3>
-                <ol data-cash-chart></ol>
+                <footer class="rr-pager">
+                    <p class="rr-note" data-cash-range></p>
+                    <label>{{ __("Filas por página") }}
+                        <select data-cash-page-size>
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <nav class="rr-pages" data-cash-pages aria-label="{{ __("Páginas") }}"></nav>
+                </footer>
+                <p class="rr-note">{{ __("Ventas, ingresos y egresos son solo en efectivo. Efectivo esperado = fondo inicial + ventas + ingresos − egresos.") }}</p>
             </section>
         </div>
     </section>

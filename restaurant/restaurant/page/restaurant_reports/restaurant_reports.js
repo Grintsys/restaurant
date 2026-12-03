@@ -56,6 +56,8 @@
         coins: '<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v4c0 1.7 2.7 3 6 3s6-1.3 6-3V6"/><path d="M3 10v4c0 1.7 2.7 3 6 3 1 0 2-.1 2.8-.4"/><ellipse cx="17" cy="15" rx="4" ry="2"/><path d="M13 15v3c0 1.1 1.8 2 4 2s4-.9 4-2v-3"/>',
         users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.5c2.6.2 4.4 2 5 4.5"/>',
         table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
+        check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+        scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0ZM19 7l-3 7a3 3 0 0 0 6 0Z"/>',
     };
     const icon = name => `<svg class="rr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round" focusable="false">${iconPaths[name]}</svg>`;
@@ -325,34 +327,185 @@
     }
 
     function initializeCashCount(root) {
+        const table = cashTable(root);
         const updateExport = initializeDownloads(root, {
             name: cashReportName, filename: "cuadre-de-caja-por-turno", doctype: "Restaurant Cash Count",
             preparePdf: prepareCashCountPdf, orientation: "Landscape",
         });
         initializeReport(root, cashReportName, [
             { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+            { fieldname: "cashier", label: __("Cajero"), fieldtype: "Link", options: "User" },
             {
                 fieldname: "status", label: __("Resultado"), fieldtype: "Select",
                 options: ["", "Con diferencia", "Cuadrado", "Sobrante", "Faltante", "Sin detalle"],
             },
-        ], ({ rows }) => {
+        ], async ({ rows, filters }) => {
             const totals = cashResultTotals(rows);
-            renderSummary(root, cashSummary(rows, totals));
-            root.querySelector("tbody").innerHTML = rows.map(row => `
+            table.show(rows);
+            renderCashComparison(root, rows, filters);
+            const openShifts = await loadOpenShifts(filters);
+            renderCashCards(root, rows, openShifts);
+            renderCashResult(root, totals, openShifts.length);
+        }, updateExport);
+    }
+
+    async function loadOpenShifts(filters) {
+        try {
+            const { message } = await frappe.call({
+                method: "restaurant.restaurant.report.cuadre_de_caja_por_turno.cuadre_de_caja_por_turno.get_open_shifts",
+                args: { filters },
+            });
+            return message || [];
+        } catch {
+            return [];
+        }
+    }
+
+    function renderCashCards(root, rows, openShifts) {
+        const currency = rows[0]?.currency;
+        const expected = rows.reduce((total, row) => total + flt(row.expected), 0);
+        const difference = rows.reduce((total, row) => total + flt(row.difference), 0);
+        const differenceText = difference < 0 ? __("Faltante del período")
+            : difference > 0 ? __("Sobrante del período") : __("Todo cuadró en el período");
+        const cards = [
+            ["is-navy", "wallet", __("Cajas abiertas"), quantity(openShifts.length), __("Turnos abiertos ahora")],
+            ["is-green", "check", __("Cajas cerradas"), quantity(rows.length), __("Cierres del período")],
+            ["is-blue", "coins", __("Efectivo esperado"), cashAmount(expected, currency), __("Fondo + ventas + ingresos − egresos")],
+            [difference < 0 ? "is-amber" : "is-teal", "scale", __("Diferencia total"), cashAmount(difference, currency), differenceText],
+        ];
+        root.querySelector("[data-cash-cards]").innerHTML = cards.map(([tone, iconName, label, value, detail]) => `
+            <div class="rr-cash-card ${tone}">
+                <span class="rr-cash-card-icon" aria-hidden="true">${icon(iconName)}</span>
+                <div><dt>${escape(label)}</dt><dd>${value}<small>${escape(detail)}</small></dd></div>
+            </div>
+        `).join("");
+    }
+
+    function renderCashComparison(root, rows, filters) {
+        root.querySelector("[data-cash-chart-period]").textContent = __("Cierres de caja del {0} al {1}.", [
+            frappe.datetime.str_to_user(filters.from_date), frappe.datetime.str_to_user(filters.to_date),
+        ]);
+        const byDate = new Map();
+        for (const row of [...rows].reverse()) {
+            if (row.expected == null) continue;
+            const date = frappe.datetime.str_to_user(String(row.posting_date).slice(0, 10));
+            const total = byDate.get(date) || { expected: 0, counted: 0 };
+            total.expected += flt(row.expected);
+            total.counted += flt(row.counted);
+            byDate.set(date, total);
+        }
+        const container = root.querySelector("[data-cash-comparison]");
+        container.innerHTML = "";
+        if (!byDate.size) {
+            container.textContent = __("No hay cierres con detalle de efectivo para comparar.");
+            return;
+        }
+        const totals = [...byDate.values()];
+        new frappe.Chart(container, {
+            type: "bar",
+            height: 240,
+            colors: ["#002456", "#2f8500"],
+            data: {
+                labels: [...byDate.keys()],
+                datasets: [
+                    { name: __("Efectivo esperado"), values: totals.map(total => total.expected) },
+                    { name: __("Efectivo contado"), values: totals.map(total => total.counted) },
+                ],
+            },
+            barOptions: { spaceRatio: 0.4 },
+            valuesOverPoints: 1,
+            axisOptions: { xAxisMode: "tick", numberFormatter: frappe.utils.format_chart_axis_number },
+            tooltipOptions: { formatTooltipY: value => amount({ amount: value, currency: rows[0].currency }) },
+        });
+    }
+
+    function renderCashResult(root, totals, openCount) {
+        const closed = totals.Cuadrado + totals.Faltante + totals.Sobrante + totals["Sin detalle"];
+        const parts = [
+            ["is-green", __("Cierres cuadrados"), totals.Cuadrado, "#2f8500"],
+            ["is-red", __("Con faltante"), totals.Faltante, "#dc2626"],
+            ["is-blue", __("Con sobrante"), totals.Sobrante, "#2b7de9"],
+            ["is-grey", __("Sin detalle de efectivo"), totals["Sin detalle"], "#94a3b8"],
+        ].filter(([, , count], index) => index < 3 || count);
+        root.querySelector("[data-cash-donut-total]").textContent = quantity(closed);
+        root.querySelector("[data-cash-legend]").innerHTML = parts.map(([tone, label, count]) => `
+            <li class="${tone}"><span>${escape(label)}</span><strong>${quantity(count)}</strong>
+                <small>${closed ? escape(format_number(count * 100 / closed, null, 1)) + "%" : "—"}</small></li>
+        `).join("") + `
+            <li class="is-navy"><span>${escape(__("Cajas abiertas"))}</span><strong>${quantity(openCount)}</strong><small>—</small></li>
+        `;
+        // Ring drawn with a conic gradient: each result takes its share of the closed shifts.
+        let start = 0;
+        const slices = parts.filter(([, , count]) => count).map(([, , count, color]) => {
+            const end = start + count * 100 / closed;
+            const slice = `${color} ${start}% ${end}%`;
+            start = end;
+            return slice;
+        });
+        root.querySelector("[data-cash-donut]").style.background = slices.length
+            ? `conic-gradient(${slices.join(", ")})` : "var(--rr-line)";
+    }
+
+    function cashTable(root) {
+        const body = root.querySelector("[data-cash-rows]");
+        const sizeSelect = root.querySelector("[data-cash-page-size]");
+        const pages = root.querySelector("[data-cash-pages]");
+        let rows = [];
+        let page = 0;
+
+        function draw() {
+            const size = cint(sizeSelect.value);
+            const pageCount = Math.max(1, Math.ceil(rows.length / size));
+            page = Math.min(page, pageCount - 1);
+            const visible = rows.slice(page * size, (page + 1) * size);
+            body.innerHTML = visible.map(row => `
                 <tr>
-                    <th scope="row">
-                        <a href="/app/restaurant-cash-count/${encodeURIComponent(row.cash_count)}">${cashDate(row)}</a>
-                        <small>${escape(row.shift)}</small>
-                    </th>
+                    <th scope="row">${cashDate(row)}</th>
                     <td>${escape(row.branch || "—")}</td>
+                    <td>${escape(row.shift)}<small>${escape(cashShiftStart(row))}</small></td>
                     <td>${escape(row.cashier_name || "—")}</td>
+                    <td>${cashAmount(row.opening, row.currency)}</td>
+                    <td>${cashAmount(row.sales, row.currency)}</td>
+                    <td>${cashAmount(row.income, row.currency)}</td>
+                    <td>${cashAmount(row.expense, row.currency)}</td>
                     <td>${cashAmount(row.expected, row.currency)}</td>
                     <td>${cashAmount(row.counted, row.currency)}</td>
-                    <td>${cashResult(row)}</td>
+                    <td class="${flt(row.difference) < 0 ? "rr-negative-amount" : flt(row.difference) > 0 ? "rr-positive-amount" : ""}">${cashAmount(row.difference, row.currency)}</td>
+                    <td><span class="rr-badge ${cashBadge(row.status)}">${escape(cashStatusLabel(row.status))}</span></td>
+                    <td><a class="rr-row-link" href="/app/restaurant-cash-count/${encodeURIComponent(row.cash_count)}"
+                        title="${escape(__("Abrir arqueo {0}", [row.cash_count]))}">${icon("file")}</a></td>
                 </tr>
             `).join("");
-            renderBars(root.querySelector("[data-cash-chart]"), cashResultPoints(totals));
-        }, updateExport);
+            const from = rows.length ? page * size + 1 : 0;
+            root.querySelector("[data-cash-range]").textContent = __("Mostrando {0} a {1} de {2} registros", [
+                from, page * size + visible.length, rows.length,
+            ]);
+            pages.innerHTML = Array.from({ length: pageCount }, (_, index) => `
+                <button type="button" class="${index === page ? "rr-current" : ""}" data-page="${index}"
+                    ${index === page ? 'aria-current="page"' : ""}>${index + 1}</button>
+            `).join("");
+        }
+
+        sizeSelect.addEventListener("change", () => { page = 0; draw(); });
+        pages.addEventListener("click", event => {
+            const button = event.target.closest("[data-page]");
+            if (!button) return;
+            page = cint(button.dataset.page);
+            draw();
+        });
+        return { show(newRows) { rows = newRows; page = 0; draw(); } };
+    }
+
+    function cashShiftStart(row) {
+        return row.shift_start ? __("Apertura {0}", [frappe.datetime.str_to_user(row.shift_start)]) : "";
+    }
+
+    function cashStatusLabel(status) {
+        return { Cuadrado: __("Cuadra"), Faltante: __("Faltante"), Sobrante: __("Sobrante") }[status] || __("Sin detalle");
+    }
+
+    function cashBadge(status) {
+        return { Cuadrado: "is-green", Faltante: "is-red", Sobrante: "is-blue" }[status] || "is-grey";
     }
 
     function cashDate(row) {
@@ -381,6 +534,7 @@
             [__("Turnos revisados"), quantity(rows.length)],
             [__("Turnos cuadrados"), quantity(totals.Cuadrado)],
             [__("Con diferencia"), quantity(totals.Sobrante + totals.Faltante)],
+            [__("Diferencia total"), cashAmount(rows.reduce((total, row) => total + flt(row.difference), 0), rows[0]?.currency)],
         ];
         if (totals["Sin detalle"]) entries.push([__("Sin detalle de efectivo"), quantity(totals["Sin detalle"])]);
         return entries;
@@ -781,6 +935,10 @@
                 { fieldname: "posting_date", name: __("Cierre y turno") },
                 { fieldname: "branch", name: __("Sucursal"), align: "left" },
                 { fieldname: "cashier_name", name: __("Cajero"), align: "left" },
+                { fieldname: "opening", name: __("Fondo inicial") },
+                { fieldname: "sales", name: __("Ventas") },
+                { fieldname: "income", name: __("Ingresos") },
+                { fieldname: "expense", name: __("Egresos") },
                 { fieldname: "expected", name: __("Efectivo esperado") },
                 { fieldname: "counted", name: __("Efectivo contado") },
                 { fieldname: "status", name: __("Resultado") },
@@ -788,10 +946,12 @@
             data: rows.map((row, index) => ({
                 _index: index, posting_date: `${cashDate(row)}<br><small>${escape(row.shift)}</small>`,
                 branch: escape(row.branch || "—"), cashier_name: escape(row.cashier_name || "—"),
+                opening: cashAmount(row.opening, row.currency), sales: cashAmount(row.sales, row.currency),
+                income: cashAmount(row.income, row.currency), expense: cashAmount(row.expense, row.currency),
                 expected: cashAmount(row.expected, row.currency), counted: cashAmount(row.counted, row.currency),
                 status: cashResult(row),
             })),
-            note: __("Incluye los turnos con arqueo y cierre confirmados."),
+            note: __("Incluye los turnos con arqueo y cierre confirmados. Ventas, ingresos y egresos son solo en efectivo."),
             summary: cashSummary(rows, totals),
             charts: printBars(__("Resultado de los turnos"), cashResultPoints(totals)),
         };

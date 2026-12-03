@@ -1,4 +1,5 @@
 frappe.query_reports["Descuentos, anulaciones y devoluciones"] = {
+    ...frappe.restaurant_report_view,
     filters: [
         { fieldname: "company", label: __("Empresa"), fieldtype: "Link", options: "Company", default: frappe.defaults.get_user_default("Company"), reqd: 1 },
         { fieldname: "from_date", label: __("Desde"), fieldtype: "Date", default: frappe.datetime.month_start(), reqd: 1 },

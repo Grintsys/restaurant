@@ -8,6 +8,9 @@ from restaurant.restaurant.report.sales_period import get_sales_period
 
 INVOICE = "Sales Invoice"
 BATCH_SIZE = 500
+# The invoice keeps the POS modality; older invoices only have it on their Restaurant Order.
+MODALITY_FIELDS = ["restaurant_service_type", "restaurant_order.service_type as order_service_type"]
+MODALITIES = ("Comer en el local", "Para llevar", "Entrega")
 
 
 def restaurant_sales(criteria, fields, branch=None):
@@ -51,6 +54,11 @@ def get_submitted_sales(filters, fields):
         fields, filters.branch,
     )
     return invoices, frappe.get_cached_value("Company", filters.company, "default_currency")
+
+
+def invoice_modality(invoice):
+    """POS modality of a sale: Comer en el local, Para llevar or Entrega (None when unknown)."""
+    return invoice.restaurant_service_type or invoice.order_service_type or None
 
 
 def sales_columns(group_column):

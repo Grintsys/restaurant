@@ -39,3 +39,31 @@ class TestDailySalesReport(TestCase):
         self.assertEqual(empty, [])
         self.assertEqual(get_list.call_args.kwargs["filters"]["docstatus"], 1)
         self.assertEqual(get_list.call_args.kwargs["filters"]["is_return"], 0)
+
+    def test_modality_filter_uses_the_pos_name_with_order_fallback(self):
+        def invoice(day, amount, modality=None, order_modality=None):
+            return frappe._dict(
+                posting_date=day, base_grand_total=amount,
+                restaurant_service_type=modality, order_service_type=order_modality,
+            )
+
+        invoices = [
+            invoice(date(2026, 11, 28), Decimal("50"), "Para llevar"),
+            invoice(date(2026, 11, 28), Decimal("30"), None, "Para llevar"),
+            invoice(date(2026, 11, 28), Decimal("99"), "Comer en el local"),
+        ]
+        filters = {"company": "Restaurant", "from_date": "2026-11-28", "to_date": "2026-11-28", "service_type": "Para llevar"}
+        with (
+            patch.object(report, "_", side_effect=lambda message: message),
+            patch.object(sales, "_", side_effect=lambda message: message),
+            patch.object(frappe, "has_permission", return_value=True),
+            patch.object(frappe, "get_cached_value", return_value="HNL"),
+            patch.object(frappe, "get_list", return_value=invoices) as get_list,
+        ):
+            _, rows, _ = report.execute(filters)
+            with self.assertRaises(frappe.ValidationError):
+                report.execute({**filters, "service_type": "Salón"})
+
+        self.assertEqual([(row["amount"], row["invoice_count"]) for row in rows], [(80, 2)])
+        sales_query = get_list.call_args_list[0].kwargs
+        self.assertIn("restaurant_order.service_type as order_service_type", sales_query["fields"])

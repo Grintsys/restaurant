@@ -31,6 +31,7 @@ MUTED = "6B7280"
 REPORTS = {
     "Ventas por producto",
     "Ventas por producto detallado",
+    "Ventas por mesero y cajero",
     "Ventas por hora",
     "Ventas por día",
     "Ventas por modalidad",

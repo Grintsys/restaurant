@@ -1,6 +1,8 @@
 (() => {
     const reportName = "Ventas por producto";
     const detailedReportName = "Ventas por producto detallado";
+    const staffReportName = "Ventas por mesero y cajero";
+    const ROLE_COLORS = { Mesero: "#1ea7e8", Cajero: "#8b5cf6" };
     const hourlyReportName = "Ventas por hora";
     const dailyReportName = "Ventas por día";
     const modalityReportName = "Ventas por modalidad";
@@ -17,6 +19,7 @@
     ];
     const reportViews = new Map([
         ["ventas-por-producto-detallado", ["productsDetail", initializeDetailedProducts]],
+        ["ventas-por-mesero-y-cajero", ["staff", initializeStaffSales]],
         ["ventas-por-hora", ["hours", initializeHourlySales]],
         ["ventas-por-dia", ["days", initializeDailySales]],
         ["ventas-por-modalidad", ["modalities", initializeModalitySales]],
@@ -61,6 +64,7 @@
         check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
         trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
         "trend-down": '<path d="m3 7 6 6 4-4 8 8"/><path d="M14 17h7v-7"/>',
+        register: '<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M6 11V5h8v6M14 7h4v4M7 16h4"/>',
         basket: '<path d="M3 10h18l-2 10H5Z"/><path d="m8 10 4-6 4 6M9 14v3M15 14v3"/>',
         scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0ZM19 7l-3 7a3 3 0 0 0 6 0Z"/>',
     };
@@ -306,6 +310,119 @@
                 <td>${sparkline(row.trend_points || [], row.trend)}</td>
             </tr>
         `;
+    }
+
+    function initializeStaffSales(root) {
+        let staff = [];
+        const search = root.querySelector("[data-staff-search]");
+        const draw = () => {
+            const metric = root.querySelector('[name="rr-staff-metric"]:checked').value;
+            const text = search.value.trim().toLowerCase();
+            renderStaffBars(root, staff, metric);
+            renderStaffRows(root, staff.filter(row => !text || row.employee_name.toLowerCase().includes(text)));
+        };
+        search.addEventListener("input", draw);
+        root.querySelector(".rr-segmented").addEventListener("change", draw);
+        const updateExport = initializeDownloads(root, {
+            name: staffReportName, filename: "ventas-por-mesero-y-cajero", preparePdf: prepareStaffPdf,
+        });
+        initializeReport(root, staffReportName, [
+            { fieldname: "branch", label: __("Sucursal"), fieldtype: "Link", options: "Branch" },
+            { fieldname: "role", label: __("Rol"), fieldtype: "Select", options: ["", "Mesero", "Cajero"] },
+            { fieldname: "pos_opening_shift", label: __("Turno"), fieldtype: "Link", options: "POS Opening Shift" },
+        ], ({ rows, summary }) => {
+            staff = rows;
+            renderStaffCards(root, rows, summary);
+            draw();
+        }, updateExport);
+    }
+
+    function renderStaffCards(root, rows, summary) {
+        const entry = Object.fromEntries(summary.map(item => [item.key, item]));
+        const currency = rows[0].currency;
+        const roles = entry.staff.detail || {};
+        renderFillCards(root, [
+            ["is-navy", "register", __("Ventas totales"), amount({ amount: entry.amount.value, currency }),
+                stockChange(entry.amount.value, entry.amount.previous)],
+            ["is-purple", "users", __("Empleados activos"), quantity(entry.staff.value),
+                escape(__("{0} meseros · {1} cajeros", [roles.Mesero || 0, roles.Cajero || 0]))],
+            ["is-amber", "trophy", __("Mejor desempeño"), escape(entry.best.value),
+                entry.best.detail ? escape(__("{0} en ventas", [format_currency(entry.best.detail.amount, currency)])) : ""],
+            ["is-coral", "receipt", __("Ticket promedio"), entry.ticket.value == null ? "—" : amount({ amount: entry.ticket.value, currency }),
+                stockChange(entry.ticket.value, entry.ticket.previous)],
+        ]);
+    }
+
+    function renderStaffBars(root, rows, metric) {
+        const maximum = Math.max(...rows.map(row => Number(row[metric])), 1);
+        const currency = rows[0]?.currency;
+        const value = row => metric === "amount" ? amount(row) : quantity(row.order_count);
+        root.querySelector("[data-staff-bars]").innerHTML = rows.map(row => `
+            <li style="--rr-bar:${ROLE_COLORS[row.role]}">
+                <strong>${value(row)}</strong>
+                <span class="rr-column-bar" style="height:${Math.max(Number(row[metric]) * 82 / maximum, 3)}%"></span>
+                <small>${escape(row.employee_name)}<br>(${escape(__(row.role))})</small>
+            </li>
+        `).join("");
+        root.querySelector("[data-staff-legend]").innerHTML = Object.entries(ROLE_COLORS).map(([role, color]) => {
+            const total = rows.filter(row => row.role === role).reduce((sum, row) => sum + row.amount, 0);
+            return `<span style="--rr-dot:${color}">${escape(role === "Mesero" ? __("Meseros") : __("Cajeros"))}
+                (${escape(format_currency(total, currency))})</span>`;
+        }).join("");
+    }
+
+    function initials(name) {
+        return String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join("");
+    }
+
+    function renderStaffRows(root, rows) {
+        root.querySelector("[data-staff-rows]").innerHTML = rows.map(row => `
+            <tr>
+                <td>${row.rank <= 3 ? `<span class="rr-medal is-${row.rank}">${row.rank}</span>` : row.rank}</td>
+                <th scope="row"><span class="rr-item-cell"><span class="rr-avatar" style="--rr-group:${ROLE_COLORS[row.role]}">${escape(initials(row.employee_name))}</span>
+                    ${escape(row.employee_name)}</span></th>
+                <td><span class="rr-badge is-group" style="--rr-group:${ROLE_COLORS[row.role]}">${escape(__(row.role))}</span></td>
+                <td>${amount(row)}</td>
+                <td>${quantity(row.order_count)}</td>
+                <td>${ticketAverage(row)}</td>
+                <td>${amount({ amount: row.tip_amount, currency: row.currency })}</td>
+                <td><span class="rr-performance"><strong>${escape(format_number(row.performance, null, 1))}%</strong>
+                    <span class="rr-track" aria-hidden="true"><span style="left:0;width:${row.performance}%;background:${ROLE_COLORS[row.role]}"></span></span></span></td>
+            </tr>
+        `).join("");
+        const sum = field => rows.reduce((total, row) => total + Number(row[field]), 0);
+        const currency = rows[0]?.currency;
+        root.querySelector("[data-staff-totals]").innerHTML = rows.length ? `
+            <tr>
+                <th scope="row" colspan="3">${escape(__("Totales del período"))}</th>
+                <td>${amount({ amount: sum("amount"), currency })}</td>
+                <td>${quantity(sum("order_count"))}</td>
+                <td>${sum("order_count") ? amount({ amount: sum("amount") / sum("order_count"), currency }) : "—"}</td>
+                <td>${amount({ amount: sum("tip_amount"), currency })}</td>
+                <td></td>
+            </tr>` : "";
+    }
+
+    function prepareStaffPdf(rows) {
+        return {
+            columns: [
+                { fieldname: "employee_name", name: __("Empleado") },
+                { fieldname: "role", name: __("Rol"), align: "left" },
+                { fieldname: "amount", name: __("Ventas") },
+                { fieldname: "order_count", name: __("Órdenes") },
+                { fieldname: "average_ticket", name: __("Ticket promedio") },
+                { fieldname: "tip_amount", name: __("Propinas") },
+                { fieldname: "performance", name: __("% Desempeño") },
+            ],
+            data: rows.map((row, index) => ({
+                _index: index, employee_name: escape(row.employee_name), role: escape(__(row.role)), amount: amount(row),
+                order_count: quantity(row.order_count), average_ticket: ticketAverage(row),
+                tip_amount: amount({ amount: row.tip_amount, currency: row.currency }),
+                performance: `${escape(format_number(row.performance, null, 1))}%`,
+            })),
+            note: __("Ventas con ISV. La venta es del mesero de la orden; sin mesero, del cajero que facturó."),
+            summary: salesSummary(rows.map(row => ({ ...row, invoice_count: row.order_count }))),
+        };
     }
 
     function initializeHourlySales(root) {

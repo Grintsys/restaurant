@@ -152,7 +152,7 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         await reports.waitFor();
         await assertContext(true);
         assert.deepEqual(await reports.locator('a:visible').allTextContents(), [
-            'Ventas por producto', 'Ventas por producto detallado', 'Ventas por hora', 'Ventas por día', 'Ventas por modalidad',
+            'Ventas por producto', 'Ventas por producto detallado', 'Ventas por hora', 'Ventas por día', 'Ventas por modalidad', 'Ventas por mesero y cajero',
             'Ajustes de ventas', 'Cuadre de caja por turno', 'Tiempos de cocina', 'Consumo de insumos',
         ]);
         await reports.getByRole('link', { name: 'Ventas por hora' }).click();

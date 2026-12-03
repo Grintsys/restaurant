@@ -5,6 +5,7 @@
         <a href="/app/restaurant-reports/ventas-por-hora" data-report-link="hours">{{ __("Ventas por hora") }}</a>
         <a href="/app/restaurant-reports/ventas-por-dia" data-report-link="days">{{ __("Ventas por día") }}</a>
         <a href="/app/restaurant-reports/ventas-por-modalidad" data-report-link="modalities">{{ __("Ventas por modalidad") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-mesero-y-cajero" data-report-link="staff">{{ __("Ventas por mesero y cajero") }}</a>
         <a href="/app/restaurant-reports/descuentos-anulaciones-y-devoluciones" data-report-link="adjustments">{{ __("Ajustes de ventas") }}</a>
         <a href="/app/restaurant-reports/cuadre-de-caja-por-turno" data-report-link="cash" data-management-report hidden>{{ __("Cuadre de caja por turno") }}</a>
         <a href="/app/restaurant-reports/tiempos-de-cocina" data-report-link="kitchen" data-management-report hidden>{{ __("Tiempos de cocina") }}</a>
@@ -160,6 +161,77 @@
                     <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
                 </footer>
                 <p class="rr-note">{{ __("Ingresos sin ISV. Costo: inventario real de cada venta o receta del platillo (Product Bundle) al costo de inventario. «Sin costo»: el platillo no tiene receta o un ingrediente no tiene costo registrado. La tendencia compara las unidades con el período anterior de igual duración.") }}</p>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="staff" aria-labelledby="rr-staff-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="users" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-staff-title">{{ __("Ventas por mesero y cajero") }}</h2>
+                    <p>{{ __("Rendimiento de ventas por empleado según su rol (mesero o cajero), con órdenes, ticket promedio y propinas.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="role"></div>
+            <div data-filter="pos_opening_shift"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-staff-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-chart" aria-labelledby="rr-staff-chart-title">
+                <div class="rr-chart-head">
+                    <div>
+                        <h3 id="rr-staff-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Ventas por empleado") }}</h3>
+                        <p class="rr-note">{{ __("Comparativo de ventas entre meseros y cajeros en el período seleccionado.") }}</p>
+                    </div>
+                    <div class="rr-staff-legend" data-staff-legend></div>
+                    <fieldset class="rr-metrics rr-segmented" aria-label="{{ __("Medida del gráfico") }}">
+                        <label><input type="radio" name="rr-staff-metric" value="amount" checked> {{ __("Ventas") }}</label>
+                        <label><input type="radio" name="rr-staff-metric" value="order_count"> {{ __("Órdenes") }}</label>
+                    </fieldset>
+                </div>
+                <ol class="rr-column-bars rr-staff-bars" data-staff-bars></ol>
+            </section>
+            <section class="rr-card rr-table rr-staff-table" aria-labelledby="rr-staff-table-title">
+                <div class="rr-chart-head">
+                    <h3 id="rr-staff-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Rendimiento por empleado") }}</h3>
+                    <div class="rr-table-tools">
+                        <input type="search" class="form-control" data-staff-search placeholder="{{ __("Buscar empleado…") }}"
+                            aria-label="{{ __("Buscar empleado") }}">
+                    </div>
+                </div>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">#</th>
+                                <th scope="col">{{ __("Empleado") }}</th>
+                                <th scope="col">{{ __("Rol") }}</th>
+                                <th scope="col">{{ __("Ventas") }}</th>
+                                <th scope="col">{{ __("Órdenes") }}</th>
+                                <th scope="col">{{ __("Ticket promedio") }}</th>
+                                <th scope="col">{{ __("Propinas") }}</th>
+                                <th scope="col">{{ __("% Desempeño") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody data-staff-rows></tbody>
+                        <tfoot data-staff-totals></tfoot>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Ventas con ISV. Si la orden tiene mesero, la venta es del mesero; si no tiene (caja rápida), es del cajero que facturó. Una persona puede aparecer con los dos roles. El desempeño se compara con el primer lugar.") }}</p>
             </section>
         </div>
     </section>

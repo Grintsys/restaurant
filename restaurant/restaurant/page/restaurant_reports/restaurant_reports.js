@@ -53,6 +53,9 @@
         store: '<path d="M3 9 5 4h14l2 5M4 9v11h16V9M3 9h18"/><path d="M10 20v-5h4v5"/>',
         layers: '<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>',
         sort: '<path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/>',
+        coins: '<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v4c0 1.7 2.7 3 6 3s6-1.3 6-3V6"/><path d="M3 10v4c0 1.7 2.7 3 6 3 1 0 2-.1 2.8-.4"/><ellipse cx="17" cy="15" rx="4" ry="2"/><path d="M13 15v3c0 1.1 1.8 2 4 2s4-.9 4-2v-3"/>',
+        users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.5c2.6.2 4.4 2 5 4.5"/>',
+        table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
     };
     const icon = name => `<svg class="rr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round" focusable="false">${iconPaths[name]}</svg>`;
@@ -248,9 +251,9 @@
     }
 
     function renderSalesBreakdown(root, rows, group) {
-        renderSummary(root, salesSummary(rows));
+        renderSummary(root, salesSummary(rows), ["coins", "receipt", "users"]);
         root.querySelector("tbody").innerHTML = rows.map(row => `
-            <tr>
+            <tr class="${row.invoice_count ? "" : "rr-empty-row"}">
                 <th scope="row">${escape(salesGroupLabel(row, group))}</th>
                 <td>${amount(row)}</td>
                 <td>${quantity(row.invoice_count)}</td>
@@ -263,10 +266,13 @@
         return group === "date" ? frappe.datetime.str_to_user(row.date) : row[group];
     }
 
-    function renderSummary(root, entries) {
-        root.querySelector("[data-sales-summary]").innerHTML = entries.map(([label, value, detail]) =>
-            `<div class="rr-card"><dt>${escape(label)}</dt><dd>${value}${detail ? `<small>${escape(detail)}</small>` : ""}</dd></div>`
-        ).join("");
+    function renderSummary(root, entries, icons = []) {
+        root.querySelector("[data-sales-summary]").innerHTML = entries.map(([label, value, detail], index) => `
+            <div class="rr-card rr-summary-card">
+                ${icons[index] ? `<span class="rr-summary-icon" aria-hidden="true">${icon(icons[index])}</span>` : ""}
+                <div><dt>${escape(label)}</dt><dd>${value}${detail ? `<small>${escape(detail)}</small>` : ""}</dd></div>
+            </div>
+        `).join("");
     }
 
     function initializeInvoiceAdjustments(root) {

@@ -178,9 +178,9 @@
 .restaurant-reports .rr-cash-card {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 18px;
-    border-radius: 14px;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
     color: #fff;
     box-shadow: 0 6px 16px rgba(16, 24, 40, .12);
 }
@@ -193,15 +193,15 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 54px;
-    height: 54px;
-    border-radius: 12px;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
     background: rgba(255, 255, 255, .18);
 }
-.restaurant-reports .rr-cash-card-icon .rr-icon { width: 28px; height: 28px; }
-.restaurant-reports .rr-cash-card dt { font-size: 14px; font-weight: 600; }
-.restaurant-reports .rr-cash-card dd { margin: 2px 0 0; font-size: 26px; font-weight: 750; line-height: 1.15; }
-.restaurant-reports .rr-cash-card small { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; opacity: .85; }
+.restaurant-reports .rr-cash-card-icon .rr-icon { width: 22px; height: 22px; }
+.restaurant-reports .rr-cash-card dt { font-size: 13px; font-weight: 600; }
+.restaurant-reports .rr-cash-card dd { margin: 0; font-size: 20px; font-weight: 750; line-height: 1.2; }
+.restaurant-reports .rr-cash-card small { display: block; margin-top: 1px; font-size: 11px; font-weight: 500; opacity: .85; }
 .restaurant-reports .rr-cash-charts {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);

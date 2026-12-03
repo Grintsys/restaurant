@@ -32,10 +32,53 @@
     const ticketAverage = row => row.average_ticket == null
         ? "—" : amount({ amount: row.average_ticket, currency: row.currency });
 
+    // Line icons drawn on a 24x24 grid; they inherit the text color.
+    const iconPaths = {
+        box: '<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+        clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+        utensils: '<path d="M6 3v8a2 2 0 0 0 4 0V3M8 11v10M17 21V3c-2 1-3 4-3 8h3"/>',
+        wallet: '<path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1"/>',
+        receipt: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2Z"/><path d="M9 8h6M9 12h6"/>',
+        timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',
+        package: '<path d="M3 7h18v13H3zM2 3h20v4H2z"/><path d="M10 11h4"/>',
+        trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
+        bars: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+        file: '<path d="M14 3H6v18h12V7Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+        pdf: '<path d="M14 3H6v18h12V7Z"/><path d="M14 3v4h4"/><path d="M8 17c2-1 5-6 4-8s-2 3 0 5 4 2 4 1-3-1-8 2"/>',
+        excel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 8 8 8M16 8l-8 8"/>',
+        search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+        building: '<path d="M4 21V3h11v18M15 9h5v12M2 21h20"/><path d="M8 7h3M8 11h3M8 15h3"/>',
+        store: '<path d="M3 9 5 4h14l2 5M4 9v11h16V9M3 9h18"/><path d="M10 20v-5h4v5"/>',
+        layers: '<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>',
+        sort: '<path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/>',
+    };
+    const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" focusable="false">${iconPaths[name]}</svg>`;
+    const buttonIcons = [
+        ["[data-full-report]", "file"],
+        ['[data-download="pdf"]', "pdf"],
+        ['[data-download="xlsx"]', "excel"],
+        ["form button[type=submit]", "search"],
+    ];
+    const filterIcons = {
+        company: "building", from_date: "calendar", to_date: "calendar", branch: "store",
+        item_group: "layers", order_by: "sort", warehouse: "package", item_code: "box",
+        operation: "receipt", preparation_display: "timer",
+    };
+    const optionalFilterPlaceholders = {
+        branch: __("Todas"), item_group: __("Todos"), warehouse: __("Todos"), item_code: __("Todos"),
+        preparation_display: __("Todas"),
+    };
+    const itemImages = new Map();
+    const companyBrandings = new Map();
+
     frappe.pages["restaurant-reports"].on_page_load = wrapper => {
         const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Reportes"), single_column: true });
         $(wrapper).addClass("restaurant-reports-page");
         const root = $(frappe.render_template("restaurant_reports")).appendTo(page.body)[0];
+        renderIcons(root);
         const admin = frappe.session.user === "Administrator";
         const canViewReports = admin || frappe.user.has_role(rankingRoles);
         const canViewManagement = admin || frappe.user.has_role(["Restaurant Manager", "System Manager"]);
@@ -54,6 +97,15 @@
     };
 
     frappe.pages["restaurant-reports"].on_page_show = wrapper => wrapper.showRestaurantReport?.();
+
+    function renderIcons(root) {
+        root.querySelectorAll("[data-icon]").forEach(element => {
+            element.innerHTML = icon(element.dataset.icon);
+        });
+        for (const [selector, name] of buttonIcons) {
+            root.querySelectorAll(selector).forEach(button => button.insertAdjacentHTML("afterbegin", icon(name)));
+        }
+    }
 
     function showReport(root, { canViewReports, canViewManagement, canViewStock }) {
         const fallback = canViewReports ? ["products", initializeRanking] : reportViews.get(stockReportSlug);
@@ -124,6 +176,7 @@
         ], ({ rows, filters }) => {
             renderRanking(root, rows, filters.order_by);
             renderLeastSold(root.querySelector("[data-least-sold]"), rows);
+            showItemImages(root);
         }, updateExport);
     }
 
@@ -453,13 +506,18 @@
             { fieldname: "from_date", label: __("Desde"), fieldtype: "Date", reqd: 1, default: frappe.datetime.month_start() },
             { fieldname: "to_date", label: __("Hasta"), fieldtype: "Date", reqd: 1, default: frappe.datetime.get_today() },
             ...additionalFields,
-        ];
+        ].map(df => ({ placeholder: optionalFilterPlaceholders[df.fieldname], ...df }));
         const controls = fields.map(df => {
             const parent = form.querySelector(`[data-filter="${df.fieldname}"]`);
             const control = frappe.ui.form.make_control({ df, parent, render_input: true });
             const id = `rr-${root.dataset.reportView}-${df.fieldname}`;
             control.$input.attr("id", id);
             parent.querySelector("label").htmlFor = id;
+            const filterIcon = filterIcons[df.fieldname];
+            if (filterIcon) {
+                parent.classList.add("rr-has-icon");
+                control.$input.before(`<span class="rr-filter-icon" aria-hidden="true">${icon(filterIcon)}</span>`);
+            }
             return control;
         });
         let appliedFilters;
@@ -526,10 +584,10 @@
 
     async function downloadReport(format, { filters, rows }, { name, filename, preparePdf, orientation = "Portrait" }) {
         const isPdf = format === "pdf";
-        const method = isPdf ? "frappe.utils.print_format.report_to_pdf" : "frappe.desk.query_report.export_query";
+        const method = isPdf ? "frappe.utils.print_format.report_to_pdf" : "restaurant.restaurant.report.excel_export.export_report";
         const params = isPdf
-            ? { html: reportPrintHtml(name, filters, preparePdf(rows, filters)), orientation }
-            : { report_name: name, file_format_type: "Excel", filters: JSON.stringify(filters), visible_idx: "[]" };
+            ? { html: reportPrintHtml(name, filters, preparePdf(rows, filters), await companyBranding(filters.company)), orientation }
+            : { report_name: name, filters: JSON.stringify(filters) };
         const response = await fetch(`/api/method/${method}`, {
             method: "POST",
             headers: { "X-Frappe-CSRF-Token": frappe.csrf_token },
@@ -575,7 +633,51 @@
                 _index: index, item_name: escape(row.item_name), quantity: quantity(row.quantity), amount: amount(row),
             })),
             note: __("Las cantidades ya descuentan las devoluciones."),
+            summary: productTotals(rows),
         };
+    }
+
+    function productTotals(rows) {
+        // Quantities in different UOMs (e.g. pieces and kilograms) are never added together.
+        const soldByUom = new Map();
+        let total = 0;
+        for (const row of rows) {
+            total += Number(row.amount);
+            soldByUom.set(row.stock_uom, (soldByUom.get(row.stock_uom) || 0) + Number(row.quantity));
+        }
+        const soldText = soldByUom.size === 1
+            ? quantity([...soldByUom.values()][0])
+            : [...soldByUom].map(([uom, sold]) => `${quantity(sold)} <small>${escape(__(uom))}</small>`).join("<br>");
+        return [
+            [__("Productos"), quantity(rows.length)],
+            [__("Unidades vendidas"), soldText],
+            [__("Total vendido sin ISV"), amount({ amount: total, currency: rows[0].currency })],
+        ];
+    }
+
+    function itemThumbnail(itemCode) {
+        return `<span class="rr-thumb" data-item-code="${escape(itemCode)}" aria-hidden="true">${icon("utensils")}</span>`;
+    }
+
+    async function showItemImages(root) {
+        const thumbnails = [...root.querySelectorAll(".rr-thumb[data-item-code]")];
+        const missing = [...new Set(thumbnails.map(element => element.dataset.itemCode))]
+            .filter(code => !itemImages.has(code));
+        if (missing.length) {
+            try {
+                const items = await frappe.db.get_list("Item", {
+                    fields: ["name", "image"], filters: [["name", "in", missing]], limit: missing.length,
+                });
+                missing.forEach(code => itemImages.set(code, ""));
+                items.forEach(item => itemImages.set(item.name, item.image || ""));
+            } catch {
+                return; // Without Item read access the generic icon stays in place.
+            }
+        }
+        for (const element of thumbnails) {
+            const image = itemImages.get(element.dataset.itemCode);
+            if (image) element.innerHTML = `<img src="${escape(encodeURI(image))}" alt="" loading="lazy">`;
+        }
     }
 
     function prepareHourlyPdf(rows) {
@@ -601,9 +703,9 @@
         return {
             columns: [
                 { fieldname: "date", name: __("Fecha") },
-                { fieldname: "operation", name: __("Operación") },
-                { fieldname: "invoice", name: __("Documento") },
-                { fieldname: "branch", name: __("Sucursal") },
+                { fieldname: "operation", name: __("Operación"), align: "left" },
+                { fieldname: "invoice", name: __("Documento"), align: "left" },
+                { fieldname: "branch", name: __("Sucursal"), align: "left" },
                 { fieldname: "amount", name: __("Monto") },
             ],
             data: rows.map((row, index) => ({
@@ -614,7 +716,7 @@
             })),
             note: __("Las devoluciones corresponden a notas de crédito confirmadas. Si falta el historial de una anulación, se usa la fecha de última modificación."),
             summary: adjustmentSummary(totals).map(([label, value, detail]) =>
-                `${escape(label)} <strong>${value}</strong> (${escape(detail)})`).join(" · "),
+                [label, `${value}<br><small>${escape(detail)}</small>`]),
             charts: printBars(__("Monto por operación"), adjustmentPoints(totals)),
         };
     }
@@ -632,7 +734,7 @@
                 invoice_count: quantity(row.invoice_count), average_ticket: ticketAverage(row),
             })),
             note,
-            summary: salesSummary(rows).map(([label, value]) => `${escape(label)}: <strong>${value}</strong>`).join(" · "),
+            summary: salesSummary(rows),
         };
     }
 
@@ -641,8 +743,8 @@
         return {
             columns: [
                 { fieldname: "posting_date", name: __("Cierre y turno") },
-                { fieldname: "branch", name: __("Sucursal") },
-                { fieldname: "cashier_name", name: __("Cajero") },
+                { fieldname: "branch", name: __("Sucursal"), align: "left" },
+                { fieldname: "cashier_name", name: __("Cajero"), align: "left" },
                 { fieldname: "expected", name: __("Efectivo esperado") },
                 { fieldname: "counted", name: __("Efectivo contado") },
                 { fieldname: "status", name: __("Resultado") },
@@ -654,7 +756,7 @@
                 status: cashResult(row),
             })),
             note: __("Incluye los turnos con arqueo y cierre confirmados."),
-            summary: cashSummary(rows, totals).map(([label, value]) => `${escape(label)}: <strong>${value}</strong>`).join(" · "),
+            summary: cashSummary(rows, totals),
             charts: printBars(__("Resultado de los turnos"), cashResultPoints(totals)),
         };
     }
@@ -673,7 +775,7 @@
                 average_minutes: minutes(row.average_minutes), maximum_minutes: minutes(row.maximum_minutes),
             })),
             note: __("Mide desde el envío hasta que el KDS marca el lote completado."),
-            summary: kitchenSummary(rows).map(([label, value]) => `${escape(label)}: <strong>${value}</strong>`).join(" · "),
+            summary: kitchenSummary(rows),
             charts: printBars(__("Tiempo promedio por pantalla"), kitchenPoints(rows)),
             screen: rows[0].screen,
         };
@@ -683,7 +785,7 @@
         return {
             columns: [
                 { fieldname: "item", name: __("Insumo y almacén") },
-                { fieldname: "stock_uom", name: __("Unidad") },
+                { fieldname: "stock_uom", name: __("Unidad"), align: "left" },
                 { fieldname: "issued_qty", name: __("Salidas") },
                 { fieldname: "returned_qty", name: __("Devuelto al almacén") },
                 { fieldname: "net_qty", name: __("Consumo neto") },
@@ -695,7 +797,7 @@
                 returned_qty: quantity(row.returned_qty), net_qty: quantity(row.net_qty), amount: amount(row),
             })),
             note: __("El consumo neto descuenta los reingresos por devoluciones. Los valores usan el costo de inventario."),
-            summary: stockSummary(rows).map(([label, value]) => `${escape(label)} <strong>${value}</strong>`).join(" · "),
+            summary: stockSummary(rows),
             charts: printBars(__("Costo neto por insumo"), stockPoints(rows)),
         };
     }
@@ -706,46 +808,144 @@
         const max = Math.max(0, ...values);
         const scale = 100 / (max - min || 1);
         const rows = points.map(point => `
-            <div class="print-bar-label">${escape(point.label)} <strong>${point.text}</strong></div>
-            <div class="print-bar-track">
-                <div class="${point.value < 0 ? "print-bar-negative" : ""}"
-                    style="margin-left:${(Math.min(0, point.value) - min) * scale}%;width:${Math.abs(point.value) * scale}%"></div>
-            </div>
+            <tr>
+                <td class="rp-bar-label">${escape(point.label)}</td>
+                <td class="rp-bar-cell">
+                    <div class="rp-bar-track"><div class="${point.value < 0 ? "rp-bar-negative" : ""}"
+                        style="margin-left:${(Math.min(0, point.value) - min) * scale}%;width:${Math.abs(point.value) * scale}%"></div></div>
+                </td>
+                <td class="rp-bar-value">${point.text}</td>
+            </tr>
         `).join("");
-        return `<section class="print-bars"><h3>${escape(title)}</h3>${rows}</section>`;
+        return `<div class="rp-section"><h3>${escape(title)}</h3><table class="rp-bars">${rows}</table></div>`;
     }
 
-    function reportPrintHtml(name, filters, { columns, data, note, summary, charts = "", screen }) {
+    async function companyBranding(company) {
+        if (!companyBrandings.has(company)) {
+            let branding = {};
+            try {
+                const { message } = await frappe.db.get_value("Company", company, ["company_logo", "default_letter_head"]);
+                branding = {
+                    letterHead: frappe.boot.letter_heads?.[message?.default_letter_head]?.header || "",
+                    logo: message?.company_logo || "",
+                };
+            } catch {
+                // Without access to the company the PDF shows only its name.
+            }
+            companyBrandings.set(company, branding);
+        }
+        return companyBrandings.get(company);
+    }
+
+    function appliedFilters(filters, screen) {
+        const orderLabels = { quantity: __("Unidades vendidas"), amount: __("Total vendido sin ISV") };
+        return [
+            [__("Sucursal"), filters.branch],
+            [__("Grupo de productos"), filters.item_group],
+            [__("Almacén"), filters.warehouse],
+            [__("Producto"), filters.item_code],
+            [__("Estado"), filters.status],
+            [__("Operación"), invoiceOperations.find(operation => operation.value === filters.operation)?.label],
+            [__("Pantalla"), filters.preparation_display && screen],
+            [__("Ordenado por"), orderLabels[filters.order_by]],
+        ].filter(([, value]) => value);
+    }
+
+    function reportPrintHtml(name, filters, { columns, data, note, summary = [], charts = "", screen }, branding = {}) {
         const title = __(name);
         const period = __("{0} a {1}", [frappe.datetime.str_to_user(filters.from_date), frappe.datetime.str_to_user(filters.to_date)]);
-        const filterLine = [filters.company, period, filters.item_group, filters.branch, filters.status,
-            filters.warehouse, filters.item_code,
-            invoiceOperations.find(operation => operation.value === filters.operation)?.label,
-            filters.preparation_display && screen].filter(Boolean).map(escape).join(" · ");
-        const subtitle = summary ? `${filterLine}<p>${summary}</p>` : filterLine;
-        const content = frappe.render_template("print_grid", {
-            title, subtitle, columns, data,
-        });
+        const logo = branding.logo
+            ? `<img class="rp-logo" src="${escape(encodeURI(branding.logo))}" alt="">`
+            : `<div class="rp-company-name">${escape(filters.company)}</div>`;
+        const header = branding.letterHead
+            ? `<div class="rp-letter-head">${branding.letterHead}</div>`
+            : `<td class="rp-brand">${logo}</td>`;
+        const filterCells = appliedFilters(filters, screen).map(([label, value]) =>
+            `<td><span>${escape(label)}</span>${escape(value)}</td>`).join("");
+        // wkhtmltopdf ignores negative margins, so spacer cells separate the summary boxes.
+        const summaryCells = summary.map(([label, value]) =>
+            `<td class="rp-box"><div class="rp-box-label">${escape(label)}</div><div class="rp-box-value">${value}</div></td>`)
+            .join('<td class="rp-gap"></td>');
+        const meta = branding.logo || branding.letterHead ? `${filters.company} · ${period}` : period;
+        const align = (column, index) => column.align || (index ? "right" : "left");
+        const head = columns.map((column, index) => `<th class="rp-${align(column, index)}">${escape(column.name)}</th>`).join("");
+        const body = data.map(row => `<tr><td class="rp-index">${row._index + 1}</td>${columns.map((column, index) =>
+            `<td class="rp-${align(column, index)}">${row[column.fieldname] ?? ""}</td>`).join("")}</tr>`).join("");
+        const generated = __("Generado el {0} por {1} · LEAF ERP", [
+            frappe.datetime.str_to_user(frappe.datetime.now_datetime()), frappe.session.user_fullname,
+        ]);
         return `<!doctype html>
             <html lang="${escape(frappe.boot.lang)}">
             <head><meta charset="utf-8"><title>${escape(title)}</title>
                 <style>
-                    body { color: #23272e; font: 11pt sans-serif; padding: 12px; }
-                    h2 { margin: 0 0 12px; font-size: 18pt; }
-                    hr { border: 0; border-top: 1px solid #ddd; }
-                    table { border-collapse: collapse; width: 100%; }
-                    th, td { padding: 6px 8px; border-bottom: 1px solid #ddd; text-align: left; }
-                    td:nth-child(n+3), th:nth-child(n+3) { text-align: right; }
-                    tr { page-break-inside: avoid; }
-                    .print-bars { margin-top: 18px; page-break-inside: avoid; }
-                    .print-bars h3 { font-size: 12pt; margin: 0 0 6px; }
-                    .print-bar-label strong { float: right; }
-                    .print-bar-track { height: 5px; background: #eef0ee; margin: 3px 0 8px; }
-                    .print-bar-track div { height: 5px; background: #2f8500; }
-                    .print-bar-track .print-bar-negative { background: #a94747; }
+                    .print-format { page-size: Letter; margin-top: 12mm; margin-bottom: 22mm; margin-left: 12mm; margin-right: 12mm; }
+                    body { color: #1f2933; font-family: "Inter", "Helvetica Neue", Arial, sans-serif; font-size: 9.5pt; margin: 0; }
+                    table { width: 100%; border-collapse: collapse; }
+                    h3 { margin: 0 0 6px; color: #1d5207; font-size: 11pt; }
+                    small { color: #6b7280; font-size: 7.5pt; font-weight: 400; }
+                    .rp-letter-head { margin-bottom: 10px; }
+                    .rp-header { border-bottom: 3px solid #2f8500; margin-bottom: 12px; }
+                    .rp-header td { padding: 0 0 10px; vertical-align: middle; }
+                    .rp-brand { width: 45%; }
+                    .rp-logo { max-height: 64px; max-width: 220px; }
+                    .rp-company-name { color: #002456; font-size: 15pt; font-weight: 700; }
+                    .rp-title { padding-right: 3px !important; text-align: right; }
+                    .rp-kicker { color: #2f8500; font-size: 7.5pt; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+                    .rp-title h1 { margin: 2px 0 4px; color: #002456; font-size: 19pt; }
+                    .rp-meta { color: #4b5563; }
+                    .rp-filters { margin-bottom: 12px; background: #f3f8ef; border: 1px solid #d6e8c9; }
+                    .rp-filters td { padding: 6px 10px; font-weight: 600; }
+                    .rp-filters span { display: block; color: #6b7280; font-size: 7.5pt; font-weight: 400; }
+                    .rp-summary { margin-bottom: 10px; }
+                    .rp-gap { width: 8px; }
+                    .rp-box { padding: 8px 12px; border: 1px solid #d6e8c9; border-left: 4px solid #2f8500; border-radius: 4px; vertical-align: top; }
+                    .rp-box-label { color: #6b7280; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .5px; }
+                    .rp-box-value { margin-top: 3px; color: #002456; font-size: 13pt; font-weight: 700; }
+                    .rp-data thead { display: table-header-group; }
+                    .rp-data th { padding: 7px 8px; background: #1d5207; color: #fff; font-size: 8.5pt; }
+                    .rp-data td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+                    .rp-data tbody tr:nth-child(even) td { background: #f7f9f6; }
+                    .rp-data tr { page-break-inside: avoid; }
+                    .rp-index { width: 24px; color: #9ca3af; }
+                    .rp-left { text-align: left; }
+                    .rp-right { text-align: right; white-space: nowrap; }
+                    .rp-section { margin-top: 16px; page-break-inside: avoid; }
+                    .rp-bars td { padding: 3px 0; }
+                    .rp-bar-label { width: 35%; padding-right: 8px !important; }
+                    .rp-bar-value { width: 18%; text-align: right; font-weight: 700; white-space: nowrap; }
+                    .rp-bar-track { height: 8px; background: #eef2ec; border-radius: 4px; }
+                    .rp-bar-track div { height: 8px; background: #2f8500; border-radius: 4px; }
+                    .rp-bar-track .rp-bar-negative { background: #b45309; }
+                    .rp-note { margin-bottom: 12px; padding: 6px 10px; border-left: 3px solid #2f8500; background: #f9fafb; color: #4b5563; font-size: 8.5pt; }
                 </style>
             </head>
-            <body>${content}${charts}<p>${escape(note)}</p></body>
+            <body>
+                <div id="footer-html">
+                    <table class="letter-head-footer" style="width:100%;border-top:1px solid #d1d5db;font-size:7.5pt;color:#6b7280;font-family:Arial,sans-serif">
+                        <tr>
+                            <td style="padding-top:4px">${escape(generated)}</td>
+                            <td style="padding-top:4px;text-align:right">${escape(__("Página"))} <span class="page"></span> ${escape(__("de"))} <span class="topage"></span></td>
+                        </tr>
+                    </table>
+                </div>
+                ${branding.letterHead ? header : ""}
+                <table class="rp-header"><tr>
+                    ${branding.letterHead ? "" : header}
+                    <td class="rp-title">
+                        <div class="rp-kicker">${escape(__("Reporte del Restaurante"))}</div>
+                        <h1>${escape(title)}</h1>
+                        <div class="rp-meta">${escape(meta)}</div>
+                    </td>
+                </tr></table>
+                ${filterCells ? `<table class="rp-filters"><tr>${filterCells}</tr></table>` : ""}
+                ${summaryCells ? `<table class="rp-summary"><tr>${summaryCells}</tr></table>` : ""}
+                ${note ? `<div class="rp-note">${escape(note)}</div>` : ""}
+                <table class="rp-data">
+                    <thead><tr><th class="rp-left">#</th>${head}</tr></thead>
+                    <tbody>${body}</tbody>
+                </table>
+                ${charts}
+            </body>
             </html>`;
     }
 
@@ -769,7 +969,8 @@
         matches.sort((first, second) => first.item_name.localeCompare(second.item_name));
         const [product, ...others] = matches;
         container.innerHTML = `
-            <div class="rr-chart-label">
+            <div class="rr-least-item">
+                ${itemThumbnail(product.item_code)}
                 <span>${escape(product.item_name)}</span>
                 <strong title="${escape(product.stock_uom)}">${quantity(minimum)}</strong>
             </div>
@@ -804,6 +1005,10 @@
         const count = root.querySelector("[data-row-count]");
         count.hidden = rows.length <= previewSize;
         count.textContent = __("Se muestran {0} de {1} resultados.", [previewSize, rows.length]);
+        const [products, units, total] = productTotals(rows);
+        root.querySelector("[data-total-label]").textContent = __("Total · {0} productos", [products[1]]);
+        root.querySelector("[data-total-quantity]").innerHTML = units[1];
+        root.querySelector("[data-total-amount]").innerHTML = total[1];
 
         root.querySelector("[data-chart-metric]").textContent = metric === "amount"
             ? __("Por total vendido sin ISV") : __("Por unidades vendidas");
@@ -811,6 +1016,7 @@
             label: row.item_name,
             value: Number(row[metric]),
             text: metric === "amount" ? amount(row) : quantity(row.quantity),
+            itemCode: row.item_code,
         })));
     }
 
@@ -864,17 +1070,20 @@
         const max = Math.max(0, ...values);
         const scale = 100 / (max - min || 1);
         const zero = -min * scale;
-        container.innerHTML = points.map(({ label, value, text }) => {
+        container.innerHTML = points.map(({ label, value, text, itemCode }) => {
             const offset = (Math.min(0, value) - min) * scale;
             const width = Math.abs(value) * scale;
             return `
-                <li>
-                    <div class="rr-chart-label">
-                        <span>${escape(label)}</span>
-                        <strong>${text}</strong>
-                    </div>
-                    <div class="rr-track" style="--rr-zero:${zero}%" aria-hidden="true">
-                        <span class="${value < 0 ? "rr-negative" : ""}" style="left:${offset}%;width:${width}%"></span>
+                <li class="${itemCode ? "rr-with-thumb" : ""}">
+                    ${itemCode ? itemThumbnail(itemCode) : ""}
+                    <div class="rr-bar">
+                        <div class="rr-chart-label">
+                            <span>${escape(label)}</span>
+                            <strong>${text}</strong>
+                        </div>
+                        <div class="rr-track" style="--rr-zero:${zero}%" aria-hidden="true">
+                            <span class="${value < 0 ? "rr-negative" : ""}" style="left:${offset}%;width:${width}%"></span>
+                        </div>
                     </div>
                 </li>
             `;

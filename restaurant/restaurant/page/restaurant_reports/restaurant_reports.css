@@ -33,7 +33,8 @@
     border-radius: 12px;
     box-shadow: var(--rr-shadow);
 }
-.restaurant-reports svg { width: 16px; height: 16px; flex: none; }
+/* Only the page icons; charts draw their own SVG at full size. */
+.restaurant-reports .rr-icon { width: 16px; height: 16px; flex: none; }
 
 .restaurant-reports .rr-sidebar {
     display: grid;

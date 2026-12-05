@@ -13,7 +13,7 @@ MIT
 - Participante: **Manuel Padilla**, Ingeniería en Sistemas, CEUTEC.
 - Token de identificación de la entrega: **`LEARN-CAP-57D6DFA7`**.
 - Repositorio principal (Upstream académico): `https://github.com/SOLFAHSA/restaurant.git`
-- App en línea (HTTPS): `https://leaf-dev.hsjddhn.com/#login`
+- App en línea (HTTPS): `https://demo.grintsys.com/login`
 - Rama activa de desarrollo: `feature/modulo-restaurante`
 - [Visión, evidencia, Lean Canvas, hipótesis y alcance](docs/vision.md).
 - [Mapa de historias y planificación](docs/mapa-historias.md) · [Plan de entregas](docs/plan.md).
@@ -32,7 +32,7 @@ licencia ni la atribución del proyecto Grintsys.
 
 **Estado:** repositorio de la Custom App estructurado bajo control del autor en
 `SOLFAHSA/restaurant` para evaluación docente y preparado para integración vía
-**Fork / Merge** hacia la organización **Grintsys**, con entorno en línea publicado bajo HTTPS en `https://leaf-dev.hsjddhn.com/#login`.
+**Fork / Merge** hacia la organización **Grintsys**, con entorno en línea publicado bajo HTTPS en `https://demo.grintsys.com/login`.
 
 ---
 

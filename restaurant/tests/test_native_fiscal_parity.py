@@ -7,7 +7,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from restaurant.tests import test_checkout_acceptance
-from restaurant.tax_configuration import get_native_tax_configuration
+from restaurant.tests.fixtures import get_test_item_tax_template, get_test_sales_tax_template
 
 
 class TestNativeFiscalParity(FrappeTestCase):
@@ -17,9 +17,11 @@ class TestNativeFiscalParity(FrappeTestCase):
         self.addCleanup(self.checkout.doCleanups)
         self.checkout.setUp()
         self.sale = self.checkout.sale
-        self.config = get_native_tax_configuration(self.sale.company, create=True)
+        self.taxes_and_charges = get_test_sales_tax_template(
+            self.sale.company, included_in_print_rate=0, include_18=True
+        )
         frappe.db.set_value("POS Profile", self.sale.profile, {
-            "taxes_and_charges": self.config["taxes_and_charges"],
+            "taxes_and_charges": self.taxes_and_charges,
             "tax_category": "Contribuyente",
             "posa_max_discount_allowed": 0,
         })
@@ -27,7 +29,7 @@ class TestNativeFiscalParity(FrappeTestCase):
     def make_item(self, rate):
         return self.sale.make_item(
             "NATIVE-" + uuid4().hex[:8], is_stock_item=0, standard_rate=100,
-            taxes=[{"item_tax_template": self.config["item_tax_templates"][rate]}],
+            taxes=[{"item_tax_template": get_test_item_tax_template(self.sale.company, rate)}],
         )
 
     def invoice(self, order, paid, **kwargs):

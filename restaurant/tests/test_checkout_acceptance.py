@@ -4,7 +4,7 @@ import json
 import re
 from uuid import uuid4
 
-from restaurant.tax_configuration import _account, get_native_tax_configuration
+from restaurant.tests.fixtures import get_test_item_tax_template, get_test_sales_tax_template
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -22,7 +22,10 @@ class TestCheckoutAcceptance(FrappeTestCase):
         self.fiscal.setUp()
         self.fiscal.make_cai(41, 100)
         self.sale = self.fiscal.sale
-        get_native_tax_configuration(self.sale.company, create=True)
+        self.test_tax_template = get_test_sales_tax_template(
+            self.sale.company, included_in_print_rate=0, include_18=True
+        )
+        frappe.db.set_value("POS Profile", self.sale.profile, "taxes_and_charges", self.test_tax_template)
         self.cash = self.sale.mode_of_payment
         self.assertEqual(frappe.db.get_value("Mode of Payment", self.cash, "type"), "Cash")
         self.bank = next(
@@ -54,18 +57,10 @@ class TestCheckoutAcceptance(FrappeTestCase):
         )
 
     def make_item(self, rate):
-        account = _account(self.sale.company, rate or 15)
         letters = uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
-        label = "EXENTO" if rate == 0 else f"ISV {rate}%"
-        template = frappe.get_doc({
-            "doctype": "Item Tax Template",
-            "title": f"QA Checkout {label} {letters}",
-            "company": self.sale.company,
-            "taxes": [{"tax_type": account, "tax_rate": rate}],
-        }).insert(ignore_permissions=True)
         return self.sale.make_item(
             f"TAX-{rate}-{letters[:8]}", is_stock_item=0, standard_rate=100,
-            taxes=[{"item_tax_template": template.name}],
+            taxes=[{"item_tax_template": get_test_item_tax_template(self.sale.company, rate)}],
         )
 
     def invoice(self, order, payments, **kwargs):

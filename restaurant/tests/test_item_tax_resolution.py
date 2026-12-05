@@ -6,7 +6,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from restaurant.catalog.taxes import _get_item_tax_rates
-from restaurant.tax_configuration import get_item_tax_template
+from restaurant.tests.fixtures import get_test_item_tax_template
 from restaurant.tests import test_invoice_stock
 
 
@@ -28,7 +28,7 @@ class TestItemTaxResolution(FrappeTestCase):
             "is_group": is_group,
         })
         if rate is not None:
-            group.append("taxes", {"item_tax_template": get_item_tax_template(self.company, rate, create=True)})
+            group.append("taxes", {"item_tax_template": get_test_item_tax_template(self.company, rate)})
         return group.insert(ignore_permissions=True).name
 
     def make_item(self, group, rate=None):
@@ -43,7 +43,7 @@ class TestItemTaxResolution(FrappeTestCase):
             "standard_rate": 100,
         })
         if rate is not None:
-            item.append("taxes", {"item_tax_template": get_item_tax_template(self.company, rate, create=True)})
+            item.append("taxes", {"item_tax_template": get_test_item_tax_template(self.company, rate)})
         return item.insert(ignore_permissions=True).name
 
     def test_item_template_wins_over_its_group(self):

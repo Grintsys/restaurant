@@ -3,7 +3,7 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from restaurant.tax_configuration import _account
+from restaurant.tests.fixtures import get_test_tax_account, item_tax_rows
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -13,7 +13,6 @@ from restaurant.item_configuration import (
     save_option_group,
     save_recipe,
 )
-from restaurant.tests.fixtures import item_tax_rows
 
 
 class TestItemConfiguration(FrappeTestCase):
@@ -64,7 +63,7 @@ class TestItemConfiguration(FrappeTestCase):
         from restaurant import pos
 
         company = pos._get_order_company()
-        account = _account(company, 15)
+        account = get_test_tax_account(company, 15)
         self.assertTrue(account)
         items = []
         for label, rate in (("ISV15", 18), ("ISV18", 0), ("EXENTO", 15)):

@@ -482,24 +482,6 @@ def ensure_sar_print_and_fields():
         except Exception:
             pass
 
-    if frappe.db.exists("DocType", "POS Profile"):
-        try:
-            profiles = frappe.get_all(
-                "POS Profile",
-                fields=["name", "disable_rounded_total", "print_format"],
-            )
-            has_ticket = frappe.db.exists("Print Format", "Ticket")
-            for prof in profiles:
-                updates = {}
-                if not prof.get("disable_rounded_total"):
-                    updates["disable_rounded_total"] = 1
-                if has_ticket and not prof.get("print_format"):
-                    updates["print_format"] = "Ticket"
-                if updates:
-                    frappe.db.set_value("POS Profile", prof.name, updates, update_modified=False)
-        except Exception:
-            pass
-
 
 def backfill_historical_branches():
     """Backfill Branch on historical Restaurant Orders and Cash Counts after schema migration."""

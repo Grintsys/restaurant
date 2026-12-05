@@ -6,7 +6,11 @@ from frappe.utils import flt
 
 from restaurant.pos import _get_effective_rpos_config, pay_and_invoice_order
 from restaurant.sar_format import format_lempiras_in_words, get_sar_ticket_context
-from restaurant.tests.fixtures import ensure_item_tax, item_tax_rows
+from restaurant.tests.fixtures import (
+    ensure_restaurant_test_baseline,
+    get_test_sales_tax_template,
+    item_tax_rows,
+)
 
 
 class TestSarTicket(FrappeTestCase):
@@ -97,6 +101,7 @@ class TestSarTicket(FrappeTestCase):
         self.assertNotIn("Constancia SAR / SAG / SEFIN", html)
 
     def _ensure_sar_test_prereqs(self):
+        ensure_restaurant_test_baseline()
         active_shift = frappe.db.get_value(
             "POS Opening Shift",
             {"user": "Administrator", "status": "Open", "docstatus": 1},
@@ -113,6 +118,12 @@ class TestSarTicket(FrappeTestCase):
         customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")
         if not (company and pos_profile and customer):
             self.skipTest("Site missing baseline Company / POS Profile / Customer")
+        frappe.db.set_value(
+            "POS Profile",
+            pos_profile,
+            "taxes_and_charges",
+            get_test_sales_tax_template(company, included_in_print_rate=0, include_18=True),
+        )
 
         test_item_code = "_TEST_SAR_PLATILLO"
         if not frappe.db.exists("Item", test_item_code):
@@ -130,7 +141,9 @@ class TestSarTicket(FrappeTestCase):
                 "taxes": item_tax_rows(),
             }).insert(ignore_permissions=True)
         else:
-            ensure_item_tax(test_item_code)
+            existing_item = frappe.get_doc("Item", test_item_code)
+            existing_item.set("taxes", item_tax_rows())
+            existing_item.save(ignore_permissions=True)
 
         if not active_shift:
             shift = frappe.get_doc({
@@ -147,8 +160,10 @@ class TestSarTicket(FrappeTestCase):
 
     def _ensure_non_stock_item(self, item_code, item_name, rate):
         if frappe.db.exists("Item", item_code):
-            ensure_item_tax(item_code)
-            return frappe.get_doc("Item", item_code)
+            existing_item = frappe.get_doc("Item", item_code)
+            existing_item.set("taxes", item_tax_rows())
+            existing_item.save(ignore_permissions=True)
+            return existing_item
         item_group = frappe.db.get_value("Item Group", {"is_group": 0}, "name") or "All Item Groups"
         uom = frappe.db.get_value("UOM", {}, "name") or "Unidad"
         return frappe.get_doc({

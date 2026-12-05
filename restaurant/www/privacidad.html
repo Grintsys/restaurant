@@ -1,0 +1,247 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Política de privacidad{% endblock %}
+
+{% block page_content %}
+
+<style>
+    .privacy-policy {
+        --pp-accent: #2f8500;
+        --pp-navy: #002456;
+        --pp-soft: #effbe9;
+        --pp-soft-line: #cfe6bf;
+        --pp-text: #1f2937;
+        --pp-muted: #64748b;
+        --pp-line: #e5e7eb;
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 32px 16px 56px;
+        color: var(--pp-text);
+        line-height: 1.6;
+    }
+
+    .privacy-policy .pp-header {
+        border-left: 5px solid var(--pp-accent);
+        padding: 4px 0 4px 18px;
+        margin-bottom: 24px;
+    }
+
+    .privacy-policy .pp-header h1 {
+        color: var(--pp-navy);
+        font-size: 32px;
+        font-weight: 700;
+        margin: 0 0 4px;
+    }
+
+    .privacy-policy .pp-updated {
+        color: var(--pp-muted);
+        font-size: 14px;
+        margin: 0;
+    }
+
+    .privacy-policy .pp-intro {
+        font-size: 17px;
+        margin-bottom: 28px;
+    }
+
+    .privacy-policy .pp-card {
+        background: #ffffff;
+        border: 1px solid var(--pp-line);
+        border-radius: 12px;
+        padding: 20px 24px;
+        margin-bottom: 18px;
+    }
+
+    .privacy-policy .pp-card h2 {
+        color: var(--pp-navy);
+        font-size: 20px;
+        font-weight: 600;
+        margin: 0 0 10px;
+    }
+
+    .privacy-policy .pp-card p:last-child,
+    .privacy-policy .pp-card ul:last-child {
+        margin-bottom: 0;
+    }
+
+    .privacy-policy .pp-summary {
+        background: var(--pp-soft);
+        border-color: var(--pp-soft-line);
+    }
+
+    .privacy-policy .pp-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 15px;
+    }
+
+    .privacy-policy .pp-table th {
+        background: var(--pp-navy);
+        color: #ffffff;
+        text-align: left;
+        font-weight: 600;
+        padding: 10px 12px;
+    }
+
+    .privacy-policy .pp-table td {
+        background: #ffffff;
+        border-bottom: 1px solid var(--pp-soft-line);
+        padding: 10px 12px;
+        vertical-align: top;
+    }
+
+    .privacy-policy .pp-table td:first-child {
+        font-weight: 600;
+        color: var(--pp-navy);
+    }
+
+    .privacy-policy .pp-note {
+        color: var(--pp-muted);
+        font-size: 14px;
+        margin-top: 12px;
+    }
+
+    @media (max-width: 640px) {
+        .privacy-policy .pp-header h1 {
+            font-size: 26px;
+        }
+
+        .privacy-policy .pp-card {
+            padding: 16px;
+        }
+
+        /* Each table row becomes a stacked block on phones */
+        .privacy-policy .pp-table thead {
+            display: none;
+        }
+
+        .privacy-policy .pp-table,
+        .privacy-policy .pp-table tbody,
+        .privacy-policy .pp-table tr,
+        .privacy-policy .pp-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .privacy-policy .pp-table tr {
+            background: #ffffff;
+            border: 1px solid var(--pp-soft-line);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .privacy-policy .pp-table td {
+            border-bottom: none;
+            padding: 6px 12px;
+        }
+
+        .privacy-policy .pp-table td:first-child {
+            background: var(--pp-navy);
+            color: #ffffff;
+        }
+
+        .privacy-policy .pp-table td[data-label]:not(:first-child)::before {
+            content: attr(data-label) ": ";
+            font-weight: 600;
+            color: var(--pp-navy);
+        }
+    }
+</style>
+
+<div class="privacy-policy">
+    <div class="pp-header">
+        <h1>Política de privacidad</h1>
+        <p class="pp-updated">Última actualización: 4 de diciembre de 2026</p>
+    </div>
+
+    <p class="pp-intro">
+        Este sistema de restaurante guarda solo los datos necesarios para atender pedidos, cobrar
+        y emitir facturas. En esta página explicamos qué datos se guardan, para qué se usan, quién
+        puede verlos y cómo pedir que se corrijan o se eliminen.
+    </p>
+
+    <div class="pp-card pp-summary">
+        <h2>Resumen</h2>
+        <table class="pp-table">
+            <thead>
+                <tr>
+                    <th>Dato</th>
+                    <th>Para qué se usa</th>
+                    <th>Quién lo ve</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Nombre del cliente</td>
+                    <td data-label="Para qué">Identificar el pedido y emitir la factura</td>
+                    <td data-label="Quién lo ve">Meseros y caja</td>
+                </tr>
+                <tr>
+                    <td>RTN</td>
+                    <td data-label="Para qué">Emitir la factura cuando el cliente la solicita con RTN</td>
+                    <td data-label="Quién lo ve">Caja y administración</td>
+                </tr>
+                <tr>
+                    <td>Correo o teléfono</td>
+                    <td data-label="Para qué">Enviar la factura por correo o WhatsApp, solo si el cliente lo pide</td>
+                    <td data-label="Quién lo ve">Caja</td>
+                </tr>
+                <tr>
+                    <td>Pedido y notas</td>
+                    <td data-label="Para qué">Preparar y entregar lo que se pidió</td>
+                    <td data-label="Quién lo ve">Meseros, cocina y caja</td>
+                </tr>
+                <tr>
+                    <td>Usuario del personal</td>
+                    <td data-label="Para qué">Registrar quién hizo cada operación sensible</td>
+                    <td data-label="Quién lo ve">Administración</td>
+                </tr>
+            </tbody>
+        </table>
+        <p class="pp-note">
+            No pedimos fecha de nacimiento, número de identidad ni datos de tarjetas de pago.
+        </p>
+    </div>
+
+    <div class="pp-card">
+        <h2>Para qué usamos los datos</h2>
+        <ul>
+            <li>Preparar y entregar los pedidos.</li>
+            <li>Emitir la factura que exige la ley y enviarla al cliente cuando la solicita.</li>
+            <li>Llevar el control de caja e inventario del restaurante.</li>
+            <li>Registrar en la bitácora de auditoría quién hizo cada operación sensible, como
+                descuentos, anulaciones o cambios de pedido.</li>
+        </ul>
+        <p>No vendemos ni compartimos estos datos con terceros con fines comerciales.</p>
+    </div>
+
+    <div class="pp-card">
+        <h2>Quién puede verlos</h2>
+        <p>
+            Cada persona del restaurante ve solo lo que necesita para su trabajo. El acceso requiere
+            usuario y contraseña, y los permisos se controlan en el servidor según el rol de cada
+            usuario. La bitácora de auditoría no se puede modificar ni borrar desde el sistema.
+        </p>
+    </div>
+
+    <div class="pp-card">
+        <h2>Cuánto tiempo los guardamos</h2>
+        <p>
+            Las facturas y los registros contables se conservan durante el plazo que exige la
+            normativa fiscal de Honduras. Los demás datos se guardan mientras sean necesarios para
+            la operación del restaurante.
+        </p>
+    </div>
+
+    <div class="pp-card">
+        <h2>Cómo corregir o eliminar sus datos</h2>
+        <p>
+            Puede pedir al personal o a la administración del restaurante que corrija sus datos o
+            que los elimine. Atenderemos la solicitud, salvo los datos de facturas ya emitidas, que
+            la ley obliga a conservar.
+        </p>
+    </div>
+</div>
+
+{% endblock %}

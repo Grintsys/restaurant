@@ -7,11 +7,30 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_to_date, now_datetime
 
-from restaurant import kds
+from restaurant import kds, pos
 from restaurant.pos import (
-    _serialize_order, pay_and_invoice_order, save_pos_order, send_order_to_kitchen,
+    _get_order_company, _serialize_order, pay_and_invoice_order, save_pos_order, send_order_to_kitchen,
     split_order, transfer_order_table,
 )
+from restaurant.tests.fixtures import ensure_restaurant_test_baseline, existing_invoice_name, item_tax_rows
+
+
+def checkout_payment(order):
+    shift = pos._get_active_opening_shift()
+    profile_name = order.pos_profile or (shift["pos_profile"] if shift else None)
+    if not profile_name:
+        profile_name = pos._get_default_pos_profile(order.company).name
+    profile = frappe.get_doc("POS Profile", profile_name)
+    return [{"mode_of_payment": profile.payments[0].mode_of_payment, "amount": order.grand_total}]
+
+
+def mock_invoice_lifecycle(invoice):
+    def initialize_payment_rows():
+        invoice.payments = [frappe._dict(row) for row in invoice.payments]
+
+    for method in ("set_missing_values", "insert", "submit"):
+        invoice[method] = Mock()
+    invoice.calculate_taxes_and_totals = Mock(side_effect=initialize_payment_rows)
 
 
 class TestPreparationDisplay(FrappeTestCase):
@@ -21,6 +40,7 @@ class TestPreparationDisplay(FrappeTestCase):
     )
 
     def setUp(self):
+        ensure_restaurant_test_baseline()
         self.original_user = frappe.session.user
         frappe.set_user("Administrator")
         self.savepoint = "restaurant_kds_test"
@@ -40,7 +60,7 @@ class TestPreparationDisplay(FrappeTestCase):
         self.items = [frappe.get_doc({
             "doctype": "Item", "item_code": "_Test-KDS-" + str(index) + self.suffix,
             "item_name": "Platillo de prueba " + str(index), "item_group": group,
-            "stock_uom": stock_uom, "is_stock_item": 0, "is_sales_item": 1,
+            "stock_uom": stock_uom, "is_stock_item": 0, "is_sales_item": 1, "taxes": item_tax_rows(),
         }).insert().name for index, group in enumerate(self.groups)]
         self.stages = [kds.save_stage({
             "stage_name": label + " " + self.suffix, "color": color, "alert_minutes": minutes,
@@ -75,6 +95,7 @@ class TestPreparationDisplay(FrappeTestCase):
     def make_order(self, sent=True, groups=(0, 0), **values):
         payload = {
             "doctype": "Restaurant Order", "order_name": "Prueba KDS " + self.suffix,
+            "company": _get_order_company(),
             "service_type": "Comer en el local", "status": "En curso", "guests": 2,
             "kds_status": "En preparación" if sent else "Sin enviar",
             "sent_to_kitchen_at": now_datetime() if sent else None,
@@ -219,7 +240,7 @@ class TestPreparationDisplay(FrappeTestCase):
         self.assertEqual(self.order_state(order, display)["stage_index"], 1)
 
     def test_pos_profile_filter_is_applied_on_server(self):
-        profile = frappe.db.get_value("POS Profile", {"disabled": 0}, "name")
+        profile = frappe.db.get_value("POS Profile", {"disabled": 0, "company": _get_order_company()}, "name")
         self.assertTrue(profile, "Development must provide a native POS Profile")
         display = self.make_display(pos_profiles=[profile])
         included = self.make_order(pos_profile=profile)
@@ -249,6 +270,33 @@ class TestPreparationDisplay(FrappeTestCase):
         kds.reset_ticket(self.display, order.name, expected_stage=self.stages[1])
         self.assertEqual(self.order_state(order)["stage_index"], 0)
         self.assertFalse(self.ticket(order).completed_at)
+
+    def clear_payload(self, *orders):
+        return frappe.as_json([
+            {"order_name": order.name, "ticket_id": self.order_state(order)["ticket_name"]} for order in orders
+        ])
+
+    def test_clear_tickets_retires_only_completed_tickets_by_default(self):
+        done, cooking = self.make_order(), self.make_order()
+        self.complete(done)
+        result = kds.clear_tickets(self.display, self.clear_payload(done, cooking))
+        self.assertEqual(result["cleared"], 1)
+        self.assertIsNone(self.order_state(done))
+        self.assertEqual(self.order_state(cooking)["stage_index"], 0)
+
+    def test_only_a_manager_can_clear_tickets_still_in_preparation_and_orders_stay_intact(self):
+        order = self.make_order()
+        original = frappe.get_doc("Restaurant Order", order.name).as_dict()
+        payload = self.clear_payload(order)
+        with patch("frappe.get_roles", return_value=["Restaurant User"]):
+            with self.assertRaises(frappe.PermissionError):
+                kds.clear_tickets(self.display, payload, completed_only=0)
+        self.assertIsNotNone(self.order_state(order))
+        self.assertEqual(kds.clear_tickets(self.display, payload, completed_only=0)["cleared"], 1)
+        self.assertIsNone(self.order_state(order))
+        after = frappe.get_doc("Restaurant Order", order.name).as_dict()
+        for field in ("grand_total", "subtotal", "tax_amount", "sales_invoice", "status", "docstatus"):
+            self.assertEqual(after[field], original[field], field)
 
     def test_configuration_validation_rejects_missing_stages_bad_color_and_negative_timer(self):
         with self.assertRaises(frappe.ValidationError):
@@ -384,7 +432,9 @@ class TestPreparationDisplay(FrappeTestCase):
         self.assertEqual(frappe.db.count("Restaurant Preparation Ticket"), before)
 
     def test_invoicing_preserves_virtual_and_materialized_kitchen_progress(self):
-        invoice_name = frappe.db.get_value("Sales Invoice", {}, "name")
+        invoice_name = existing_invoice_name()
+        # The link fixture is setup, not a side effect of the kitchen operation under test.
+        self.transaction_counts = {doctype: frappe.db.count(doctype) for doctype in self.transaction_doctypes}
         self.assertTrue(invoice_name, "Development must provide an existing invoice link for the mock")
         for marked in (False, True):
             with self.subTest(materialized=marked):
@@ -401,8 +451,7 @@ class TestPreparationDisplay(FrappeTestCase):
                     "paid_amount": order.grand_total, "change_amount": 0,
                     "payments": [frappe._dict(amount=order.grand_total)],
                 })
-                for method in ("set_missing_values", "calculate_taxes_and_totals", "insert", "submit"):
-                    fake_invoice[method] = Mock()
+                mock_invoice_lifecycle(fake_invoice)
                 real_get_doc = frappe.get_doc
 
                 def get_doc(*args, **kwargs):
@@ -415,16 +464,16 @@ class TestPreparationDisplay(FrappeTestCase):
                     "authorized_range": "", "company_tax_id": "", "prefix": "",
                 }
                 with patch("restaurant.pos.frappe.get_doc", side_effect=get_doc), \
-                        patch("restaurant.pos._resolve_tax_account", return_value=None), \
-                        patch("restaurant.pos._resolve_payment_account", return_value=None), \
-                        patch("restaurant.pos._resolve_sar_fiscal_info", return_value=fiscal_info):
-                    response = pay_and_invoice_order(order.name)
+                        patch("restaurant.checkout.invoice._resolve_payment_account", return_value=None), \
+                        patch("restaurant.checkout.accounts._resolve_sar_fiscal_info", return_value=fiscal_info):
+                    response = pay_and_invoice_order(order.name, payments=checkout_payment(order))
                 self.assertEqual(response["order"]["status"], "Facturada")
                 self.assertEqual(response["order"]["kds_status"], "En preparación")
                 after = self.order_state(order)
                 self.assertEqual(after["stage_index"], before["stage_index"])
                 self.assertEqual(after["completed_item_names"], before["completed_item_names"])
-                fake_invoice.calculate_taxes_and_totals.assert_called_once()
+                fake_invoice.calculate_taxes_and_totals.assert_called()
+                self.assertEqual(fake_invoice.payments[0].amount, fake_invoice.grand_total)
                 fake_invoice.insert.assert_called_once()
                 fake_invoice.submit.assert_called_once()
 

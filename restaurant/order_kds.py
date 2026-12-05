@@ -61,6 +61,7 @@ def _normalize_subset(ticket, active_names, marked_names):
 def _normalize_source(doc):
     """Normalize remaining batches without deleting moved-row history."""
     from restaurant import kds
+    from restaurant.kitchen_timing import abandon_pending_measurement
 
     records = frappe.db.get_values(
         kds.TICKET, {"restaurant_order": doc.name}, ["name"], as_dict=True, for_update=True,
@@ -72,6 +73,7 @@ def _normalize_source(doc):
         marked = set(kds._parse_list(ticket.completed_items_json)).intersection(active)
         if not active:
             # Empty segments remain audit records and never become visible again.
+            abandon_pending_measurement(ticket.name)
             continue
         before = (ticket.stage_index, ticket.active_item_names_json, ticket.completed_items_json)
         _normalize_subset(ticket, active, marked)
@@ -86,6 +88,7 @@ def remap_order_kds(snapshot, target_doc, row_mapping):
     saves their rows, and commits the complete operation as one transaction.
     """
     from restaurant import kds
+    from restaurant.kitchen_timing import copy_pending_measurement
 
     target_doc.check_permission("read")
     target_doc.check_permission("write")
@@ -125,6 +128,8 @@ def remap_order_kds(snapshot, target_doc, row_mapping):
             # Rows from an older finished batch must not re-enter its newer batch.
             ticket.stage_index = len(state["stages"]) - 1
             ticket.cleared_at = ticket.cleared_at or now_datetime()
+        else:
+            copy_pending_measurement(state["ticket_name"], ticket, target_doc)
         _normalize_subset(ticket, active, marked)
         kds._persist_ticket(ticket)
         created.append(ticket.name)

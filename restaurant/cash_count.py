@@ -4,13 +4,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, now_datetime
 
-from restaurant.pos import (
-    _get_active_opening_shift,
-    _require_pos_user,
-    close_pos_shift,
-    create_cash_movement,
-    get_shift_cash_movements,
-)
+from restaurant.cash.shift import close_pos_shift, create_cash_movement, get_shift_cash_movements
+from restaurant.pos_context import _get_active_opening_shift, _require_pos_user
 
 
 DEFAULT_HNL_DENOMINATIONS = (
@@ -23,6 +18,13 @@ DEFAULT_HNL_DENOMINATIONS = (
     ("Billete", 5.0, "Billetes L 5"),
     ("Billete", 2.0, "Billetes L 2"),
     ("Billete", 1.0, "Billetes L 1"),
+)
+
+HNL_COIN_DENOMINATIONS = (
+    ("Moneda", 0.50, "Moneda L 0.50"),
+    ("Moneda", 0.20, "Moneda L 0.20"),
+    ("Moneda", 0.10, "Moneda L 0.10"),
+    ("Moneda", 0.05, "Moneda L 0.05"),
 )
 
 PRINT_FORMAT_TICKET = "Arqueo de Caja - Ticket 80mm"
@@ -142,65 +144,33 @@ def _get_profile_payment_methods(pos_profile):
     return [row.mode_of_payment for row in rows if row.mode_of_payment]
 
 
-def _compute_fallback_shift_reconciliation(opening_doc, cash_movements):
-    """Fallback reconciliation when POS Closing Shift DocType is unavailable."""
-    invoices = frappe.get_all(
-        "Sales Invoice",
-        filters={"posa_pos_opening_shift": opening_doc.name, "docstatus": 1},
-        fields=["name", "grand_total", "change_amount"],
-    )
-    invoice_names = [inv.name for inv in invoices]
-    paid_by_mop = {}
-    if invoice_names:
-        payment_rows = frappe.get_all(
-            "Sales Invoice Payment",
-            filters={"parent": ["in", invoice_names], "parenttype": "Sales Invoice"},
-            fields=["parent", "mode_of_payment", "amount"],
+def _assert_shift_access(opening_doc):
+    """Ensure only the shift cashier owner or a supervisor in the same branch can read or submit audits."""
+    from restaurant.pos_context import _get_active_user_branch
+    from restaurant.pos_auth import is_supervisor, user_can_invoice
+
+    if not user_can_invoice():
+        frappe.throw(
+            _("Solo cajeros o supervisores pueden consultar o registrar arqueos de caja."),
+            frappe.PermissionError,
         )
-        change_by_inv = {inv.name: flt(inv.change_amount, 2) for inv in invoices}
-        for prow in payment_rows:
-            amt = flt(prow.amount, 2)
-            if "efectivo" in prow.mode_of_payment.lower() or "cash" in prow.mode_of_payment.lower():
-                amt -= flt(change_by_inv.get(prow.parent, 0.0), 2)
-                change_by_inv[prow.parent] = 0.0
-            paid_by_mop[prow.mode_of_payment] = flt(
-                paid_by_mop.get(prow.mode_of_payment, 0.0) + amt, 2
+    if opening_doc.user != frappe.session.user and not is_supervisor():
+        frappe.throw(
+            _("No puedes consultar ni registrar arqueos de un turno perteneciente a otro cajero."),
+            frappe.PermissionError,
+        )
+    if opening_doc.user != frappe.session.user and "System Manager" not in frappe.get_roles():
+        user_branch = _get_active_user_branch()
+        prof_branch = (
+            frappe.db.get_value("POS Profile", opening_doc.pos_profile, "branch")
+            if opening_doc.pos_profile and frappe.db.has_column("POS Profile", "branch")
+            else None
+        )
+        if user_branch and prof_branch and user_branch != prof_branch:
+            frappe.throw(
+                _("No puedes acceder a turnos de caja pertenecientes a otra sucursal."),
+                frappe.PermissionError,
             )
-
-    rows = []
-    seen = set()
-    for detail in (opening_doc.balance_details or []):
-        mop = detail.mode_of_payment
-        seen.add(mop)
-        opening_amt = flt(detail.amount, 2)
-        sales_amt = flt(paid_by_mop.get(mop, 0.0), 2)
-        rows.append({
-            "mode_of_payment": mop,
-            "opening_amount": opening_amt,
-            "expected_amount": flt(opening_amt + sales_amt, 2),
-        })
-
-    for mop, sales_amt in paid_by_mop.items():
-        if mop not in seen:
-            rows.append({
-                "mode_of_payment": mop,
-                "opening_amount": 0.0,
-                "expected_amount": flt(sales_amt, 2),
-            })
-
-    cash_mop = _resolve_cash_mode_of_payment(opening_doc.pos_profile, [r["mode_of_payment"] for r in rows])
-    for row in rows:
-        if row["mode_of_payment"] == cash_mop:
-            row["expected_amount"] = flt(
-                row["expected_amount"] + flt(cash_movements.get("net_cash_movement"), 2), 2
-            )
-            break
-
-    return {
-        "invoice_count": len(invoices),
-        "total_sales": flt(sum(flt(inv.grand_total, 2) for inv in invoices), 2),
-        "rows": rows,
-    }
 
 
 def build_cash_count_snapshot(pos_opening_shift=None):
@@ -213,6 +183,7 @@ def build_cash_count_snapshot(pos_opening_shift=None):
         frappe.throw(_("No se encontró un turno de Punto de Venta activo para realizar el arqueo."))
 
     opening_doc = frappe.get_doc("POS Opening Shift", pos_opening_shift)
+    _assert_shift_access(opening_doc)
     cash_movements = get_shift_cash_movements(opening_doc.name)
     total_income = flt(cash_movements.get("total_ingreso"), 2)
     total_expense = flt(cash_movements.get("total_retiro"), 2)
@@ -226,27 +197,24 @@ def build_cash_count_snapshot(pos_opening_shift=None):
     )
     hide_expected_amount = cint(getattr(prof_doc, "hide_expected_amount", 0))
 
-    if frappe.db.exists("DocType", "POS Closing Shift"):
-        from posawesome.posawesome.doctype.pos_closing_shift.pos_closing_shift import (
-            make_closing_shift_from_opening,
-        )
+    if not frappe.db.exists("DocType", "POS Closing Shift"):
+        frappe.throw(_("Instala POS Awesome para realizar el arqueo."))
 
-        closing_doc = make_closing_shift_from_opening(frappe.as_json(opening_doc.as_dict()))
-        invoice_count = len(closing_doc.pos_transactions or [])
-        total_sales = flt(closing_doc.grand_total, 2)
-        reconciliation_rows = [
-            {
-                "mode_of_payment": row.mode_of_payment,
-                "opening_amount": flt(row.opening_amount, 2),
-                "expected_amount": flt(row.expected_amount, 2),
-            }
-            for row in (closing_doc.payment_reconciliation or [])
-        ]
-    else:
-        fallback = _compute_fallback_shift_reconciliation(opening_doc, cash_movements)
-        invoice_count = fallback["invoice_count"]
-        total_sales = fallback["total_sales"]
-        reconciliation_rows = fallback["rows"]
+    from posawesome.posawesome.doctype.pos_closing_shift.pos_closing_shift import (
+        make_closing_shift_from_opening,
+    )
+
+    closing_doc = make_closing_shift_from_opening(frappe.as_json(opening_doc.as_dict()))
+    invoice_count = len(closing_doc.pos_transactions or [])
+    total_sales = flt(closing_doc.grand_total, 2)
+    reconciliation_rows = [
+        {
+            "mode_of_payment": row.mode_of_payment,
+            "opening_amount": flt(row.opening_amount, 2),
+            "expected_amount": flt(row.expected_amount, 2),
+        }
+        for row in (closing_doc.payment_reconciliation or [])
+    ]
 
     profile_methods = _get_profile_payment_methods(opening_doc.pos_profile)
     system_methods = _get_system_enabled_payment_methods()
@@ -261,13 +229,6 @@ def build_cash_count_snapshot(pos_opening_shift=None):
         mop = row.get("mode_of_payment")
         if mop and mop not in combined_mops:
             combined_mops.append(mop)
-    for sys_m in system_methods:
-        mop = sys_m.get("name")
-        if mop and mop not in combined_mops:
-            combined_mops.append(mop)
-    if not combined_mops:
-        combined_mops = ["Efectivo"]
-
     cash_mop = _resolve_cash_mode_of_payment(opening_doc.pos_profile, combined_mops)
     kind_order = {"cash": 0, "card": 1, "transfer": 2, "other": 3}
     ordered_mops = sorted(
@@ -356,6 +317,8 @@ def recalculate_cash_count_doc(doc, use_denomination_cash_total=False):
     doc.company = snapshot["company"]
     doc.pos_profile = snapshot["pos_profile"]
     doc.currency = snapshot["currency"]
+    if doc.meta.has_field("branch") and doc.pos_profile and frappe.db.has_column("POS Profile", "branch"):
+        doc.branch = frappe.db.get_value("POS Profile", doc.pos_profile, "branch") or ""
     doc.cashier = snapshot["cashier"]
     doc.cashier_name = snapshot["cashier_name"]
     if not doc.posting_date:
@@ -497,8 +460,22 @@ def recalculate_cash_count_doc(doc, use_denomination_cash_total=False):
 @frappe.whitelist()
 def get_cash_count_preview(pos_opening_shift=None):
     """Return live shift expectations, Honduras denominations, and movements for the POS UI."""
+    from restaurant.pos_auth import is_supervisor
+
     _require_pos_user()
-    return build_cash_count_snapshot(pos_opening_shift)
+    snap = build_cash_count_snapshot(pos_opening_shift)
+    if cint(snap.get("hide_expected_amount")) and not is_supervisor():
+        masked_methods = []
+        for row in (snap.get("payment_methods") or []):
+            masked_row = dict(row)
+            masked_row["expected_amount"] = None
+            masked_row["sales_amount"] = None
+            masked_row["opening_amount"] = None
+            masked_methods.append(masked_row)
+        snap["payment_methods"] = masked_methods
+        snap["total_expected"] = None
+        snap["total_sales"] = None
+    return snap
 
 
 @frappe.whitelist(methods=["POST"])
@@ -542,14 +519,22 @@ def save_and_submit_cash_count(payload):
     doc.notes = cstr(data.get("notes") or "").strip()
     doc.flags.use_denomination_cash_total = True
 
+    allowed_units = {
+        round(flt(d["unit_value"]), 2)
+        for d in _get_default_denominations("HNL")
+    } | {round(flt(x[1]), 2) for x in DEFAULT_HNL_DENOMINATIONS + HNL_COIN_DENOMINATIONS}
+
     raw_denoms = data.get("denominations") or []
     if isinstance(raw_denoms, list) and raw_denoms:
         for d in raw_denoms:
             if not isinstance(d, dict):
                 continue
+            uv = round(flt(d.get("unit_value"), 2), 2)
+            if uv <= 0 or uv not in allowed_units:
+                frappe.throw(_("Denominación de efectivo no válida: L {0}.").format(uv), frappe.ValidationError)
             doc.append("denominations", {
-                "denomination_type": cstr(d.get("denomination_type") or "Billete"),
-                "unit_value": max(0.0, flt(d.get("unit_value"), 2)),
+                "denomination_type": cstr(d.get("denomination_type") or ("Moneda" if uv < 1.0 else "Billete")),
+                "unit_value": uv,
                 "denomination_label": cstr(d.get("denomination_label") or ""),
                 "quantity": max(0, cint(d.get("quantity"))),
             })

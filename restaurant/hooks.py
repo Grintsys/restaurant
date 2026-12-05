@@ -6,10 +6,11 @@ app_email = "juanm.padilla13@hotmail.com"
 app_license = "MIT"
 
 # Register scoped colors independently from the icon sprite cache.
-app_include_css = ["/assets/restaurant/css/restaurant_theme.css?v=20261113.1"]
+app_include_css = ["/assets/restaurant/css/restaurant_theme.css?v=20261202.1"]
 app_include_js = [
     "/assets/restaurant/js/restaurant_icons.js",
-    "/assets/restaurant/js/restaurant_theme.js?v=20261113.1",
+    "/assets/restaurant/js/restaurant_theme.js?v=20261203.3",
+    "/assets/restaurant/js/restaurant_report_view.js?v=20261202.2",
 ]
 
 # Includes in <head>
@@ -59,11 +60,13 @@ app_include_js = [
 # Jinja
 # ----------
 
-# add methods and filters to jinja environment
-# jinja = {
-# 	"methods": "restaurant.utils.jinja_methods",
-# 	"filters": "restaurant.utils.jinja_filters"
-# }
+# Expose Honduras SAR ticket helpers to Jinja print formats and templates
+jinja = {
+    "methods": [
+        "restaurant.sar_format.get_sar_ticket_context",
+        "restaurant.sar_format.format_lempiras_in_words",
+    ]
+}
 
 # Installation
 # ------------
@@ -228,7 +231,6 @@ fixtures = [
         "dt": "Custom Field",
         "filters": [
             ["name", "in", [
-                "Location-restaurant_area", "Location-restaurant_branch",
                 "Item-restaurant_tab", "Item-restaurant_recipe_enabled",
                 "Item-restaurant_options_enabled", "Item-restaurant_color",
                 "Item-restaurant_configuration",
@@ -238,6 +240,13 @@ fixtures = [
                 "Product Bundle Item-restaurant_input_factor",
                 "Employee-restaurant_pos_section",
                 "Employee-restaurant_pos_pin",
+                "POS Profile-branch",
+                "Sales Invoice-restaurant_section",
+                "Sales Invoice-restaurant_order",
+                "Sales Invoice-restaurant_order_number",
+                "Sales Invoice-restaurant_table_label",
+                "Sales Invoice-restaurant_service_type",
+                "Sales Invoice-restaurant_waiter_name",
             ]],
         ],
     },
@@ -264,5 +273,16 @@ doc_events = {
     "Product Bundle": {
         "validate": "restaurant.item_configuration.validate_managed_bundle",
         "on_trash": "restaurant.item_configuration.prevent_managed_recipe_deletion",
+    },
+    "Restaurant Order": {
+        "after_insert": "restaurant.kds.publish_kds_realtime_update",
+        "on_update": "restaurant.kds.publish_kds_realtime_update",
+        "on_trash": "restaurant.kds.publish_kds_realtime_update",
+    },
+    "Sales Invoice": {
+        "on_cancel": "restaurant.invoice_events.reopen_order_after_invoice_cancel",
+        "validate": [
+            "restaurant.pos.validate_restaurant_invoice_stock",
+        ],
     },
 }

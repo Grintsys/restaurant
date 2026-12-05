@@ -3,6 +3,8 @@
 from copy import deepcopy
 from uuid import uuid4
 
+from restaurant.tests.fixtures import get_test_tax_account, item_tax_rows
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -57,6 +59,33 @@ class TestItemConfiguration(FrappeTestCase):
             frappe.clear_cache()
             frappe.set_user(self.original_user)
 
+    def test_order_uses_configured_native_tax_rate_even_when_template_title_differs(self):
+        from restaurant import pos
+
+        company = pos._get_order_company()
+        account = get_test_tax_account(company, 15)
+        self.assertTrue(account)
+        items = []
+        for label, rate in (("ISV15", 18), ("ISV18", 0), ("EXENTO", 15)):
+            template = frappe.get_doc({
+                "doctype": "Item Tax Template",
+                "title": f"QA {label} {self.suffix}",
+                "company": company,
+                "taxes": [{"tax_type": account, "tax_rate": rate}],
+            }).insert()
+            item = self.make_item(label, taxes=[{"item_tax_template": template.name}])
+            items.append({"item_code": item.name, "qty": 1, "base_rate": 100})
+
+        order = frappe.get_doc({
+            "doctype": "Restaurant Order",
+            "company": company,
+            "order_name": f"QA Native Tax Rates {self.suffix}",
+            "items": items,
+        })
+        pos.validate_order(order)
+
+        self.assertEqual([row.tax_rate for row in order.items], [18.0, 0.0, 15.0])
+
     def make_uom(self, label, whole=False):
         return frappe.get_doc({
             "doctype": "UOM",
@@ -74,6 +103,7 @@ class TestItemConfiguration(FrappeTestCase):
             "is_stock_item": 0, "is_sales_item": 1, "is_purchase_item": 0,
             "include_item_in_manufacturing": 0,
             "restaurant_recipe_enabled": 0, "restaurant_options_enabled": 0,
+            "taxes": item_tax_rows(),
         }
         payload.update(values)
         return frappe.get_doc(payload).insert()

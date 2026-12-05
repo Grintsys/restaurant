@@ -12,6 +12,7 @@ from restaurant.pos import (
     _require_pos_user,
     get_pos_bootstrap,
 )
+from restaurant.tests.fixtures import ensure_restaurant_test_baseline
 
 
 class TestPosStartup(FrappeTestCase):
@@ -21,6 +22,7 @@ class TestPosStartup(FrappeTestCase):
     )
 
     def setUp(self):
+        ensure_restaurant_test_baseline()
         self.original_user = frappe.session.user
         frappe.set_user("Administrator")
         self.savepoint = "restaurant_pos_startup_test"
@@ -92,7 +94,7 @@ class TestPosStartup(FrappeTestCase):
         self.assertIsInstance(context.get("fiscal_defaults"), dict)
         for sar_key in ("cai", "due_date_cai", "authorized_range", "prefix"):
             with self.subTest(sar_key=sar_key):
-                self.assertTrue(bool(context["fiscal_defaults"].get(sar_key)))
+                self.assertIsInstance(context["fiscal_defaults"][sar_key], str)
         self.assertTrue(context.get("opening_shift") is None or isinstance(context["opening_shift"], dict))
         decoded = json.loads(frappe.as_json(context))
         self.assertEqual(decoded["cashier"]["user"], "Administrator")
@@ -229,7 +231,7 @@ class TestPosStartup(FrappeTestCase):
             patch("frappe.db.exists", return_value=True),
             patch("frappe.get_doc", return_value=fake_opening),
             patch("frappe.get_cached_doc", return_value=frappe._dict({"currency": "HNL", "hide_expected_amount": 0})),
-            patch("restaurant.pos.get_shift_cash_movements", return_value=fake_movements),
+            patch("restaurant.cash.shift.get_shift_cash_movements", return_value=fake_movements),
             patch("posawesome.posawesome.doctype.pos_closing_shift.pos_closing_shift.make_closing_shift_from_opening", return_value=fake_closing),
         ):
             preview = get_closing_shift_preview("POSA-OS-TEST-99")

@@ -1,0 +1,26 @@
+{
+ "doctype": "Page",
+ "module": "Restaurant",
+ "name": "restaurant-reports",
+ "page_name": "restaurant-reports",
+ "title": "Reportes",
+ "standard": "Yes",
+ "roles": [
+  {
+   "role": "Restaurant Manager"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Stock User"
+  }
+ ],
+ "system_page": 0
+}

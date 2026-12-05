@@ -1,0 +1,813 @@
+<div class="restaurant-reports">
+    <nav class="rr-sidebar" aria-label="{{ __("Reportes de Restaurante") }}" hidden>
+        <a href="/app/restaurant-reports" data-report-link="products"><span data-icon="box" aria-hidden="true"></span>{{ __("Ventas por producto") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-producto-detallado" data-report-link="productsDetail"><span data-icon="basket" aria-hidden="true"></span>{{ __("Ventas por producto detallado") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-hora" data-report-link="hours"><span data-icon="clock" aria-hidden="true"></span>{{ __("Ventas por hora") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-dia" data-report-link="days"><span data-icon="calendar" aria-hidden="true"></span>{{ __("Ventas por día") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-modalidad" data-report-link="modalities"><span data-icon="utensils" aria-hidden="true"></span>{{ __("Ventas por modalidad") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-metodo-de-pago" data-report-link="payments"><span data-icon="card" aria-hidden="true"></span>{{ __("Ventas por método de pago") }}</a>
+        <a href="/app/restaurant-reports/ventas-por-mesero-y-cajero" data-report-link="staff"><span data-icon="users" aria-hidden="true"></span>{{ __("Ventas por mesero y cajero") }}</a>
+        <a href="/app/restaurant-reports/descuentos-anulaciones-y-devoluciones" data-report-link="adjustments"><span data-icon="receipt" aria-hidden="true"></span>{{ __("Ajustes de ventas") }}</a>
+        <a href="/app/restaurant-reports/cuadre-de-caja-por-turno" data-report-link="cash" data-management-report hidden><span data-icon="wallet" aria-hidden="true"></span>{{ __("Cuadre de caja por turno") }}</a>
+        <a href="/app/restaurant-reports/tiempos-de-cocina" data-report-link="kitchen" data-management-report hidden><span data-icon="timer" aria-hidden="true"></span>{{ __("Tiempos de cocina") }}</a>
+        <a href="/app/restaurant-reports/consumo-de-insumos" data-report-link="stock" data-stock-report hidden><span data-icon="layers" aria-hidden="true"></span>{{ __("Consumo de insumos") }}</a>
+    </nav>
+
+    <p class="rr-status rr-card" data-no-report-access hidden>{{ __("Tu rol no tiene acceso a los reportes de Restaurante.") }}</p>
+    <section class="rr-content" data-report-view="products" aria-labelledby="rr-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="box" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-title">{{ __("Ventas por producto") }}</h2>
+                    <p>{{ __("Ventas por producto, descontando devoluciones.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="item_group"></div>
+            <div data-filter="order_by"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <section class="rr-card rr-table" aria-labelledby="rr-table-title">
+                <h3 id="rr-table-title"><span data-icon="box" aria-hidden="true"></span>{{ __("Productos") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Producto") }}</th>
+                                <th scope="col">{{ __("Cuántos se vendieron") }}</th>
+                                <th scope="col">{{ __("Total vendido sin ISV") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row" data-total-label></th>
+                                <td data-total-quantity></td>
+                                <td data-total-amount></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="rr-table-footer">
+                    <p class="rr-note"><span data-icon="info" aria-hidden="true"></span>{{ __("Las cantidades ya descuentan las devoluciones.") }}</p>
+                    <p class="rr-note" data-row-count hidden></p>
+                </div>
+            </section>
+            <div class="rr-insights">
+                <section class="rr-card rr-chart" aria-labelledby="rr-chart-title">
+                    <h3 id="rr-chart-title"><span data-icon="trophy" aria-hidden="true"></span>{{ __("¿Qué se vendió más?") }}</h3>
+                    <p class="rr-note" data-chart-metric></p>
+                    <ol data-chart></ol>
+                </section>
+                <section class="rr-card rr-least" aria-labelledby="rr-least-title">
+                    <h3 id="rr-least-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Lo que menos se vendió") }}</h3>
+                    <p class="rr-note">{{ __("Por unidades vendidas, después de devoluciones") }}</p>
+                    <div data-least-sold></div>
+                </section>
+            </div>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="productsDetail" aria-labelledby="rr-detail-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="basket" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-detail-title">{{ __("Ventas por producto detallado") }}</h2>
+                    <p>{{ __("Analiza el rendimiento de tus productos, ingresos, costos y margen de utilidad.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="item_group"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-detail-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-detail-charts">
+                <section class="rr-card rr-chart" aria-labelledby="rr-detail-top-title">
+                    <h3 id="rr-detail-top-title"><span data-icon="trophy" aria-hidden="true"></span>{{ __("Top 5 productos más vendidos") }}</h3>
+                    <p class="rr-note">{{ __("Por unidades vendidas.") }}</p>
+                    <ol class="rr-color-bars" data-detail-top></ol>
+                </section>
+                <section class="rr-card rr-chart rr-table" aria-labelledby="rr-detail-low-title">
+                    <h3 id="rr-detail-low-title"><span data-icon="trend-down" aria-hidden="true"></span>{{ __("Productos con menor desempeño") }}</h3>
+                    <p class="rr-note">{{ __("Menor cantidad de unidades vendidas.") }}</p>
+                    <table>
+                        <thead><tr><th scope="col">{{ __("Producto") }}</th><th scope="col">{{ __("Unidades") }}</th><th scope="col">{{ __("Ingresos") }}</th></tr></thead>
+                        <tbody data-detail-low></tbody>
+                    </table>
+                </section>
+            </div>
+            <section class="rr-card rr-table rr-detail-table" aria-labelledby="rr-detail-table-title">
+                <div class="rr-chart-head">
+                    <div>
+                        <h3 id="rr-detail-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle de productos") }}</h3>
+                        <p class="rr-note">{{ __("Resultados por producto con costos, ingresos y margen de utilidad.") }}</p>
+                    </div>
+                    <div class="rr-table-tools">
+                        <input type="search" class="form-control" data-detail-search placeholder="{{ __("Buscar producto…") }}"
+                            aria-label="{{ __("Buscar producto") }}">
+                    </div>
+                </div>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Producto") }}</th>
+                                <th scope="col">{{ __("Categoría") }}</th>
+                                <th scope="col"><button type="button" data-sort="quantity">{{ __("Unidades") }} <span aria-hidden="true">↕</span></button></th>
+                                <th scope="col"><button type="button" data-sort="amount">{{ __("Ingresos") }} <span aria-hidden="true">↕</span></button></th>
+                                <th scope="col"><button type="button" data-sort="cost">{{ __("Costo") }} <span aria-hidden="true">↕</span></button></th>
+                                <th scope="col"><button type="button" data-sort="margin">{{ __("Margen") }} <span aria-hidden="true">↕</span></button></th>
+                                <th scope="col">{{ __("Tendencia") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody data-paged-rows></tbody>
+                    </table>
+                </div>
+                <footer class="rr-pager">
+                    <p class="rr-note" data-page-range></p>
+                    <label>{{ __("Filas por página") }}
+                        <select data-page-size>
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
+                </footer>
+                <p class="rr-note">{{ __("Ingresos sin ISV. Costo: inventario real de cada venta o receta del platillo (Product Bundle) al costo de inventario. «Sin costo»: el platillo no tiene receta o un ingrediente no tiene costo registrado. La tendencia compara las unidades con el período anterior de igual duración.") }}</p>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="payments" aria-labelledby="rr-payments-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="card" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-payments-title">{{ __("Ventas por método de pago") }}</h2>
+                    <p>{{ __("Análisis de las ventas según el método de pago utilizado.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="pos_opening_shift"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-payments-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-payments-charts">
+                <section class="rr-card rr-chart" aria-labelledby="rr-payments-share-title">
+                    <h3 id="rr-payments-share-title"><span data-icon="layers" aria-hidden="true"></span>{{ __("Distribución por método de pago") }}</h3>
+                    <div class="rr-cash-result">
+                        <div class="rr-cash-donut">
+                            <div data-payments-donut></div>
+                            <p class="rr-cash-donut-center"><strong data-payments-total></strong>{{ __("Total de ventas") }}</p>
+                        </div>
+                        <ul class="rr-cash-legend rr-stock-legend" data-payments-legend></ul>
+                    </div>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-payments-trend-title">
+                    <h3 id="rr-payments-trend-title"><span data-icon="trend" aria-hidden="true"></span>{{ __("Tendencia de ventas por método de pago (diario)") }}</h3>
+                    <div class="rr-sales-line" data-payments-trend role="img"
+                        aria-label="{{ __("Gráfico de líneas. Consulta las cifras exactas en el detalle.") }}"></div>
+                </section>
+                <section class="rr-card rr-mixed-card" aria-labelledby="rr-payments-mixed-title">
+                    <h3 id="rr-payments-mixed-title"><span data-icon="layers" aria-hidden="true"></span>{{ __("Pagos combinados") }}</h3>
+                    <p class="rr-note">{{ __("Facturas con dos o más métodos de pago.") }}</p>
+                    <p class="rr-mixed-count"><strong data-mixed-count></strong><span>{{ __("facturas") }}</span></p>
+                    <dl class="rr-mixed-amount"><dt>{{ __("Monto total") }}</dt><dd data-mixed-amount></dd></dl>
+                    <p class="rr-mixed-share" data-mixed-share></p>
+                </section>
+            </div>
+            <section class="rr-card rr-table rr-payments-table" aria-labelledby="rr-payments-table-title">
+                <div class="rr-chart-head">
+                    <h3 id="rr-payments-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle de ventas por método de pago") }}</h3>
+                    <div class="rr-table-tools">
+                        <input type="search" class="form-control" data-payments-search placeholder="{{ __("Buscar por factura, mesa o cliente…") }}"
+                            aria-label="{{ __("Buscar por factura, mesa o cliente") }}">
+                    </div>
+                </div>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead data-payments-head></thead>
+                        <tbody data-paged-rows></tbody>
+                    </table>
+                </div>
+                <footer class="rr-pager">
+                    <p class="rr-note" data-page-range></p>
+                    <label>{{ __("Filas por página") }}
+                        <select data-page-size>
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
+                </footer>
+                <p class="rr-note">{{ __("Una columna por cada método de pago configurado. El vuelto se descuenta del efectivo; Mixto = factura pagada con dos o más métodos.") }}</p>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="staff" aria-labelledby="rr-staff-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="users" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-staff-title">{{ __("Ventas por mesero y cajero") }}</h2>
+                    <p>{{ __("Rendimiento de ventas por empleado según su rol (mesero o cajero), con órdenes, ticket promedio y propinas.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="role"></div>
+            <div data-filter="pos_opening_shift"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-staff-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-chart" aria-labelledby="rr-staff-chart-title">
+                <div class="rr-chart-head">
+                    <div>
+                        <h3 id="rr-staff-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Ventas por mesero / cajero") }}</h3>
+                        <p class="rr-note">{{ __("Comparativo de ventas entre meseros y cajeros en el período seleccionado.") }}</p>
+                    </div>
+                    <div class="rr-staff-legend" data-staff-legend></div>
+                    <fieldset class="rr-metrics rr-segmented" aria-label="{{ __("Medida del gráfico") }}">
+                        <label><input type="radio" name="rr-staff-metric" value="amount" checked> {{ __("Ventas") }}</label>
+                        <label><input type="radio" name="rr-staff-metric" value="order_count"> {{ __("Órdenes") }}</label>
+                    </fieldset>
+                </div>
+                <div class="rr-axis-chart">
+                    <div class="rr-axis-ticks" data-staff-ticks aria-hidden="true"></div>
+                    <div class="rr-axis-plot">
+                        <div class="rr-axis-grid" data-staff-grid aria-hidden="true"></div>
+                        <ol class="rr-axis-bars" data-staff-bars></ol>
+                    </div>
+                    <ol class="rr-axis-names" data-staff-names aria-hidden="true"></ol>
+                </div>
+            </section>
+            <section class="rr-card rr-table rr-staff-table" aria-labelledby="rr-staff-table-title">
+                <div class="rr-chart-head">
+                    <h3 id="rr-staff-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Rendimiento por mesero / cajero") }}</h3>
+                    <div class="rr-table-tools">
+                        <input type="search" class="form-control" data-staff-search placeholder="{{ __("Buscar empleado…") }}"
+                            aria-label="{{ __("Buscar empleado") }}">
+                    </div>
+                </div>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">#</th>
+                                <th scope="col">{{ __("Empleado") }}</th>
+                                <th scope="col">{{ __("Rol") }}</th>
+                                <th scope="col">{{ __("Ventas") }}</th>
+                                <th scope="col">{{ __("Órdenes") }}</th>
+                                <th scope="col">{{ __("Ticket promedio") }}</th>
+                                <th scope="col">{{ __("Propinas") }}</th>
+                                <th scope="col">{{ __("% Desempeño") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody data-staff-rows></tbody>
+                        <tfoot data-staff-totals></tfoot>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Ventas con ISV. Si la orden tiene mesero, la venta es del mesero; si no tiene (caja rápida), es del cajero que facturó. Una persona puede aparecer con los dos roles. El desempeño se compara con el primer lugar.") }}</p>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="hours" aria-labelledby="rr-hours-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="clock" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-hours-title">{{ __("Ventas por hora") }}</h2>
+                    <p>{{ __("Ventas y rendimiento por hora del día.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table" aria-labelledby="rr-hours-table-title">
+                <h3 id="rr-hours-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle por hora") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Hora") }}</th>
+                                <th scope="col">{{ __("Total cobrado con ISV") }}</th>
+                                <th scope="col">{{ __("Cuentas cobradas") }}</th>
+                                <th scope="col">{{ __("Promedio por cuenta") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Las cuentas se agrupan según la hora de facturación.") }}</p>
+            </section>
+            <div class="rr-insights">
+                <section class="rr-card rr-chart" aria-labelledby="rr-hours-chart-title">
+                    <h3 id="rr-hours-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Ventas a lo largo del día") }}</h3>
+                    <fieldset class="rr-metrics" aria-label="{{ __("Medida del gráfico") }}">
+                        <label><input type="radio" name="rr-hour-metric" value="amount" checked> {{ __("Total cobrado con ISV") }}</label>
+                        <label><input type="radio" name="rr-hour-metric" value="invoice_count"> {{ __("Cuentas cobradas") }}</label>
+                    </fieldset>
+                    <p class="rr-sales-peak" data-sales-peak aria-live="polite"></p>
+                    <div class="rr-sales-line" data-sales-line role="img"
+                        aria-label="{{ __("Gráfico de línea. Consulta las cifras exactas en la tabla Detalle por hora.") }}"></div>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-ticket-chart-title">
+                    <h3 id="rr-ticket-chart-title"><span data-icon="trophy" aria-hidden="true"></span>{{ __("Horas con cuentas más altas") }}</h3>
+                    <p class="rr-note">{{ __("Hasta 5 horas con mayor promedio por cuenta.") }}</p>
+                    <ol data-ticket-chart></ol>
+                </section>
+            </div>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="days" aria-labelledby="rr-days-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="calendar" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-days-title">{{ __("Ventas por día") }}</h2>
+                    <p>{{ __("Análisis de ventas diarias del período seleccionado.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="service_type"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-days-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-days-column">
+                <section class="rr-card rr-table rr-daily-table" aria-labelledby="rr-days-table-title">
+                    <h3 id="rr-days-table-title"><span data-icon="calendar" aria-hidden="true"></span>{{ __("Detalle de ventas diarias") }}</h3>
+                    <p class="rr-note">{{ __("Ventas, cuentas y su variación respecto al día anterior.") }}</p>
+                    <div class="rr-table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ __("Fecha") }}</th>
+                                    <th scope="col">{{ __("Total cobrado con ISV") }}</th>
+                                    <th scope="col">{{ __("Cuentas") }}</th>
+                                    <th scope="col">{{ __("Promedio por cuenta") }}</th>
+                                    <th scope="col">{{ __("Variación diaria") }}</th>
+                                </tr>
+                            </thead>
+                            <tbody data-daily-rows></tbody>
+                        </table>
+                    </div>
+                    <p class="rr-note rr-info-note"><span data-icon="info" aria-hidden="true"></span>{{ __("La variación compara las ventas con las del día calendario anterior.") }}</p>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-weekday-title">
+                    <h3 id="rr-weekday-title"><span data-icon="calendar" aria-hidden="true"></span>{{ __("Rendimiento por día de la semana") }}</h3>
+                    <p class="rr-note">{{ __("Ventas de cada día de la semana respecto al mejor día del período.") }}</p>
+                    <ol class="rr-weekdays" data-weekdays></ol>
+                </section>
+            </div>
+            <div class="rr-days-column">
+                <section class="rr-card rr-chart" aria-labelledby="rr-days-chart-title">
+                    <div class="rr-chart-head">
+                        <div>
+                            <h3 id="rr-days-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Evolución de ventas") }}</h3>
+                            <p class="rr-note">{{ __("Comportamiento de ventas, cuentas y promedio por día.") }}</p>
+                        </div>
+                        <div class="rr-chart-type" data-chart-type role="group" aria-label="{{ __("Tipo de gráfico") }}">
+                            <button type="button" data-type="line" aria-pressed="true" title="{{ __("Línea") }}"><span data-icon="trend" aria-hidden="true"></span></button>
+                            <button type="button" data-type="bar" aria-pressed="false" title="{{ __("Barras") }}"><span data-icon="bars" aria-hidden="true"></span></button>
+                        </div>
+                    </div>
+                    <fieldset class="rr-metrics rr-segmented" aria-label="{{ __("Medida del gráfico") }}">
+                        <label><input type="radio" name="rr-day-metric" value="amount" checked> {{ __("Ventas") }}</label>
+                        <label><input type="radio" name="rr-day-metric" value="invoice_count"> {{ __("Cuentas") }}</label>
+                        <label><input type="radio" name="rr-day-metric" value="average_ticket"> {{ __("Promedio") }}</label>
+                    </fieldset>
+                    <div class="rr-sales-line" data-sales-line role="img"
+                        aria-label="{{ __("Gráfico de ventas por día. Consulta las cifras exactas en el detalle de ventas diarias.") }}"></div>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-top-days-title">
+                    <h3 id="rr-top-days-title"><span data-icon="trophy" aria-hidden="true"></span>{{ __("Días destacados") }}</h3>
+                    <p class="rr-note">{{ __("Los 5 días con mayores ventas del período.") }}</p>
+                    <ol class="rr-top-days" data-top-days></ol>
+                </section>
+                <dl class="rr-card rr-days-facts" data-days-facts></dl>
+            </div>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="modalities" aria-labelledby="rr-modalities-title" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="utensils" aria-hidden="true"></span>
+                <h2 id="rr-modalities-title">{{ __("Ventas por modalidad") }}</h2>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table" aria-labelledby="rr-modalities-table-title">
+                <h3 id="rr-modalities-table-title">{{ __("Detalle por modalidad") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Modalidad") }}</th>
+                                <th scope="col">{{ __("Total cobrado con ISV") }}</th>
+                                <th scope="col">{{ __("Cuentas cobradas") }}</th>
+                                <th scope="col">{{ __("Promedio por cuenta") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Incluye facturas de venta confirmadas del restaurante.") }}</p>
+            </section>
+            <div class="rr-insights">
+                <section class="rr-card rr-chart" aria-labelledby="rr-modalities-amount-title">
+                    <h3 id="rr-modalities-amount-title">{{ __("Total cobrado con ISV por modalidad") }}</h3>
+                    <ol data-modality-amount></ol>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-modalities-count-title">
+                    <h3 id="rr-modalities-count-title">{{ __("Cuentas cobradas por modalidad") }}</h3>
+                    <ol data-modality-count></ol>
+                </section>
+            </div>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="cash" aria-labelledby="rr-cash-title"
+        data-empty-message="{{ __("No hay turnos con arqueo de cierre para estos filtros.") }}" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="wallet" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-cash-title">{{ __("Cuadre de caja por turno") }}</h2>
+                    <p>{{ __("Control de apertura, movimientos y cierre de caja por sucursal, cajero y turno.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="cashier"></div>
+            <div data-filter="status"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-cash-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-cash-charts">
+                <section class="rr-card rr-chart" aria-labelledby="rr-cash-chart-title">
+                    <h3 id="rr-cash-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Comparativo: efectivo esperado vs. efectivo contado") }}</h3>
+                    <p class="rr-note" data-cash-chart-period></p>
+                    <div class="rr-cash-comparison" data-cash-comparison role="img"
+                        aria-label="{{ __("Gráfico de barras. Consulta las cifras exactas en el detalle de cierres.") }}"></div>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-cash-result-title">
+                    <h3 id="rr-cash-result-title"><span data-icon="receipt" aria-hidden="true"></span>{{ __("Resultado del arqueo") }}</h3>
+                    <div class="rr-cash-result">
+                        <div class="rr-cash-donut">
+                            <div data-cash-donut></div>
+                            <p class="rr-cash-donut-center"><strong data-cash-donut-total></strong>{{ __("Cierres") }}</p>
+                        </div>
+                        <ul class="rr-cash-legend" data-cash-legend></ul>
+                    </div>
+                </section>
+            </div>
+            <section class="rr-card rr-table rr-cash-table" aria-labelledby="rr-cash-table-title">
+                <h3 id="rr-cash-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle de cierres de caja") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Fecha") }}</th>
+                                <th scope="col">{{ __("Sucursal") }}</th>
+                                <th scope="col">{{ __("Turno") }}</th>
+                                <th scope="col">{{ __("Cajero") }}</th>
+                                <th scope="col">{{ __("Fondo inicial") }}</th>
+                                <th scope="col">{{ __("Ventas") }}</th>
+                                <th scope="col">{{ __("Ingresos") }}</th>
+                                <th scope="col">{{ __("Egresos") }}</th>
+                                <th scope="col">{{ __("Efectivo esperado") }}</th>
+                                <th scope="col">{{ __("Efectivo contado") }}</th>
+                                <th scope="col">{{ __("Diferencia") }}</th>
+                                <th scope="col">{{ __("Estado") }}</th>
+                                <th scope="col"><span class="sr-only">{{ __("Arqueo") }}</span></th>
+                            </tr>
+                        </thead>
+                        <tbody data-paged-rows></tbody>
+                    </table>
+                </div>
+                <footer class="rr-pager">
+                    <p class="rr-note" data-page-range></p>
+                    <label>{{ __("Filas por página") }}
+                        <select data-page-size>
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
+                </footer>
+                <p class="rr-note">{{ __("Ventas, ingresos y egresos son solo en efectivo. Efectivo esperado = fondo inicial + ventas + ingresos − egresos.") }}</p>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="adjustments" aria-labelledby="rr-adjustments-title"
+        data-empty-message="{{ __("No hay descuentos, anulaciones ni devoluciones para estos filtros.") }}" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="receipt" aria-hidden="true"></span>
+                <h2 id="rr-adjustments-title">{{ __("Descuentos, anulaciones y devoluciones") }}</h2>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="operation"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table rr-daily-table rr-adjustments-table" aria-labelledby="rr-adjustments-table-title">
+                <h3 id="rr-adjustments-table-title">{{ __("Detalle por documento") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Fecha") }}</th>
+                                <th scope="col">{{ __("Operación") }}</th>
+                                <th scope="col">{{ __("Documento") }}</th>
+                                <th scope="col">{{ __("Sucursal") }}</th>
+                                <th scope="col">{{ __("Monto") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Los descuentos incluyen los aplicados a productos y a la factura. Las devoluciones corresponden a notas de crédito confirmadas. Si falta el historial de una anulación, se usa la fecha de última modificación.") }}</p>
+            </section>
+            <section class="rr-card rr-chart" aria-labelledby="rr-adjustments-chart-title">
+                <h3 id="rr-adjustments-chart-title">{{ __("Monto por operación") }}</h3>
+                <ol data-adjustments-chart></ol>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="kitchen" aria-labelledby="rr-kitchen-title"
+        data-empty-message="{{ __("No hay tickets con tiempo de preparación registrado para estos filtros.") }}" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="timer" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-kitchen-title">{{ __("Tiempos de cocina") }}</h2>
+                    <p>{{ __("Cuánto tarda la cocina en preparar cada pedido.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="preparation_display"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results" hidden>
+            <dl class="rr-sales-summary" data-sales-summary aria-label="{{ __("Resumen del período") }}"></dl>
+            <section class="rr-card rr-table rr-kitchen-table" aria-labelledby="rr-kitchen-table-title">
+                <h3 id="rr-kitchen-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle por pantalla") }}</h3>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Pantalla y sucursal") }}</th>
+                                <th scope="col">{{ __("Tickets completados") }}</th>
+                                <th scope="col">{{ __("Tiempo promedio") }}</th>
+                                <th scope="col">{{ __("Tiempo más largo") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="rr-note">{{ __("Mide desde el envío hasta que el KDS marca el lote completado. El período corresponde a la fecha de finalización.") }}</p>
+            </section>
+            <section class="rr-card rr-chart" aria-labelledby="rr-kitchen-chart-title">
+                <h3 id="rr-kitchen-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Tiempo promedio por pantalla") }}</h3>
+                <ol data-kitchen-chart></ol>
+            </section>
+            <section class="rr-card rr-table rr-kitchen-orders" aria-labelledby="rr-kitchen-orders-title">
+                <h3 id="rr-kitchen-orders-title"><span data-icon="receipt" aria-hidden="true"></span>{{ __("Detalle por pedido") }}</h3>
+                <p class="rr-note">{{ __("Del pedido más lento al más rápido. Si un pedido se envió a cocina en varias tandas, cada tanda aparece en su propia fila.") }}</p>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __("Pedido") }}</th>
+                                <th scope="col">{{ __("Productos del pedido") }}</th>
+                                <th scope="col">{{ __("Enviado a cocina") }}</th>
+                                <th scope="col">{{ __("Terminado") }}</th>
+                                <th scope="col">{{ __("Minutos") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody data-kitchen-orders></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </section>
+    <section class="rr-content" data-report-view="stock" aria-labelledby="rr-stock-title" data-always-render="1" hidden>
+        <header class="rr-heading">
+            <div class="rr-title">
+                <span class="rr-heading-icon" data-icon="layers" aria-hidden="true"></span>
+                <div>
+                    <h2 id="rr-stock-title">{{ __("Consumo de insumos") }}</h2>
+                    <p>{{ __("Existencias, consumo y control de insumos del restaurante.") }}</p>
+                </div>
+            </div>
+            <div class="rr-actions">
+                <button class="btn btn-default" type="button" data-full-report disabled>{{ __("Ver reporte completo") }}</button>
+                <button class="btn btn-default" type="button" data-download="pdf" disabled hidden>{{ __("Descargar PDF") }}</button>
+                <button class="btn btn-default" type="button" data-download="xlsx" disabled hidden>{{ __("Descargar Excel") }}</button>
+            </div>
+        </header>
+        <form class="rr-filters rr-card">
+            <div data-filter="company"></div>
+            <div data-filter="from_date"></div>
+            <div data-filter="to_date"></div>
+            <div data-filter="branch"></div>
+            <div data-filter="warehouse"></div>
+            <div data-filter="item_group"></div>
+            <button class="btn btn-primary" type="submit">{{ __("Consultar") }}</button>
+        </form>
+        <p class="rr-status rr-card" role="status" aria-live="polite" hidden></p>
+        <div class="rr-results rr-stock-results" hidden>
+            <dl class="rr-fill-cards" data-fill-cards aria-label="{{ __("Resumen del período") }}"></dl>
+            <div class="rr-stock-charts">
+                <section class="rr-card rr-chart" aria-labelledby="rr-stock-chart-title">
+                    <h3 id="rr-stock-chart-title"><span data-icon="bars" aria-hidden="true"></span>{{ __("Consumo de insumos por categoría") }}</h3>
+                    <p class="rr-note">{{ __("Costo de los insumos consumidos en el período, por categoría.") }}</p>
+                    <ol class="rr-column-bars" data-stock-groups></ol>
+                </section>
+                <section class="rr-card rr-chart" aria-labelledby="rr-stock-share-title">
+                    <h3 id="rr-stock-share-title"><span data-icon="layers" aria-hidden="true"></span>{{ __("Consumo por categoría") }}</h3>
+                    <p class="rr-note" data-stock-share-note></p>
+                    <div class="rr-cash-result">
+                        <div class="rr-cash-donut">
+                            <div data-stock-donut></div>
+                            <p class="rr-cash-donut-center"><strong data-stock-donut-total></strong>{{ __("Total consumido") }}</p>
+                        </div>
+                        <ul class="rr-cash-legend rr-stock-legend" data-stock-legend></ul>
+                    </div>
+                </section>
+            </div>
+            <section class="rr-card rr-table rr-stock-table" aria-labelledby="rr-stock-table-title">
+                <div class="rr-chart-head">
+                    <div>
+                        <h3 id="rr-stock-table-title"><span data-icon="table" aria-hidden="true"></span>{{ __("Detalle de insumos") }}</h3>
+                        <p class="rr-note">{{ __("Existencias, consumo y estado por insumo (artículos que llevan inventario).") }}</p>
+                    </div>
+                    <div class="rr-table-tools">
+                        <label class="rr-switch"><input type="checkbox" data-low-stock> <span>{{ __("Solo bajo stock") }}</span></label>
+                        <input type="search" class="form-control" data-stock-search placeholder="{{ __("Buscar insumo…") }}"
+                            aria-label="{{ __("Buscar insumo") }}">
+                    </div>
+                </div>
+                <div class="rr-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">#</th>
+                                <th scope="col">{{ __("Insumo") }}</th>
+                                <th scope="col">{{ __("Categoría") }}</th>
+                                <th scope="col">{{ __("Unidad") }}</th>
+                                <th scope="col">{{ __("Existencia actual") }}</th>
+                                <th scope="col">{{ __("Nivel mínimo") }}</th>
+                                <th scope="col">{{ __("Consumo (período)") }}</th>
+                                <th scope="col">{{ __("Valor (costo)") }}</th>
+                                <th scope="col">{{ __("Estado") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody data-paged-rows></tbody>
+                    </table>
+                </div>
+                <footer class="rr-pager">
+                    <p class="rr-note" data-page-range></p>
+                    <label>{{ __("Filas por página") }}
+                        <select data-page-size>
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                        </select>
+                    </label>
+                    <nav class="rr-pages" data-pages aria-label="{{ __("Páginas") }}"></nav>
+                </footer>
+                <p class="rr-note">{{ __("Existencia y valor actuales por almacén (la sucursal solo filtra el consumo). El nivel mínimo es el de Reabastecimiento automático de cada artículo. El consumo sale de las ventas confirmadas del restaurante, al costo de inventario.") }}</p>
+            </section>
+        </div>
+    </section>
+</div>

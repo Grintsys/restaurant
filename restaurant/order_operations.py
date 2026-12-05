@@ -9,13 +9,15 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, get_datetime
 
-from restaurant.pos import _get_areas_with_live_tables, _require_pos_user, _serialize_order, validate_order
+from restaurant.orders.serialization import _get_areas_with_live_tables, _serialize_order
+from restaurant.orders.validation import validate_order
+from restaurant.pos_context import _check_order_company, _get_order_company, _require_pos_user
 
 ORDER = "Restaurant Order"
 TABLE = "Restaurant Table"
 COMPATIBILITY_FIELDS = ("company", "currency", "pos_profile", "selling_price_list", "pos_opening_shift")
 HEADER_FIELDS = (
-    "reference_note", "service_type", "restaurant_area", "restaurant_table", "guests",
+    "reference_note", "service_type", "restaurant_area", "restaurant_table", "branch", "guests",
     "waiter", "customer", "tax_id", "pos_profile", "pos_opening_shift", "company",
     "currency", "selling_price_list", "scheduled_time", "customer_note", "tip_percentage",
     "tip_amount", "kds_status", "sent_to_kitchen_at",
@@ -61,7 +63,26 @@ def check_order_version(doc, expected_modified):
         frappe.throw(_("La cuenta cambió desde que la abriste. Actualiza la información y vuelve a intentarlo."), frappe.TimestampMismatchError)
 
 
+def _order_branch(doc):
+    if getattr(doc, "branch", None):
+        return doc.branch
+    if getattr(doc, "restaurant_table", None):
+        branch = frappe.db.get_value("Restaurant Table", doc.restaurant_table, "branch")
+        if branch:
+            return branch
+    if getattr(doc, "restaurant_area", None):
+        branch = frappe.db.get_value("Restaurant Area", doc.restaurant_area, "branch")
+        if branch:
+            return branch
+    if getattr(doc, "pos_profile", None) and frappe.db.has_column("POS Profile", "branch"):
+        branch = frappe.db.get_value("POS Profile", doc.pos_profile, "branch")
+        if branch:
+            return branch
+    return ""
+
+
 def _check_open_order(doc, require_items=True):
+    _check_order_company(doc)
     doc.check_permission("read")
     doc.check_permission("write")
     if doc.status != "En curso" or int(doc.docstatus) != 0 or doc.sales_invoice:
@@ -238,14 +259,18 @@ def _has_active_destination_table(account, cache=None):
 def get_context(order_name):
     _require_pos_user()
     source = _load_source(order_name)
+    source_branch = _order_branch(source)
     area_cache = {}
     account_rows = frappe.get_list(
-        ORDER, filters={"status": "En curso", "docstatus": 0, "name": ["!=", source.name]},
+        ORDER, filters={"company": source.company, "status": "En curso", "docstatus": 0, "name": ["!=", source.name]},
         fields=["name"], order_by="modified desc", limit_page_length=0,
     )
     accounts = []
     for row in account_rows:
         account = frappe.get_doc(ORDER, row.name)
+        account_branch = _order_branch(account)
+        if source_branch and account_branch and account_branch != source_branch:
+            continue
         if (
             account.sales_invoice
             or not _can_access(account, "write")
@@ -259,11 +284,14 @@ def get_context(order_name):
         fields=["name"], order_by="restaurant_area asc, display_order asc, table_number asc", limit_page_length=0,
     ):
         table = frappe.get_doc(TABLE, row.name)
+        table_branch = table.branch or frappe.db.get_value("Restaurant Area", table.restaurant_area, "branch") or ""
+        if source_branch and table_branch and table_branch != source_branch:
+            continue
         if not _can_access(table, "read") or not _is_active_destination_table(table, cache=area_cache):
             continue
         occupants = frappe.get_all(
             ORDER,
-            filters={"restaurant_table": table.name, "status": "En curso", "docstatus": 0, "name": ["!=", source.name]},
+            filters={"company": source.company, "restaurant_table": table.name, "status": "En curso", "docstatus": 0, "name": ["!=", source.name]},
             pluck="name",
         )
         visible_occupants = [account for account in accounts if account["restaurant_table"] == table.name]
@@ -273,7 +301,7 @@ def get_context(order_name):
         area_name = frappe.db.get_value("Restaurant Area", table.restaurant_area, "area_name") or table.restaurant_area
         tables.append({
             "name": table.name, "table_number": table.table_number, "area_name": area_name,
-            "restaurant_area": table.restaurant_area, "status": table.status,
+            "restaurant_area": table.restaurant_area, "status": "Ocupada" if occupants else "Disponible",
             "orders": visible_occupants, "available": not bool(occupants),
         })
     return {
@@ -367,7 +395,7 @@ def transfer_account(order_name, target_table=None, target_order=None, expected_
             frappe.throw(_("Selecciona una mesa, una cuenta de destino o indica el nombre de la nueva cuenta."))
         if table:
             occupied = frappe.db.get_values(
-                ORDER, {"restaurant_table": table.name, "status": "En curso", "docstatus": 0, "name": ["!=", source_name]},
+                ORDER, {"company": _get_order_company(), "restaurant_table": table.name, "status": "En curso", "docstatus": 0, "name": ["!=", source_name]},
                 ["name"], as_dict=True, for_update=True,
             )
             names = {row.name for row in occupied}
@@ -385,6 +413,14 @@ def transfer_account(order_name, target_table=None, target_order=None, expected_
         source = locked[source_name]
         _check_open_order(source)
         check_order_version(source, expected_modified)
+        source_branch = _order_branch(source)
+        if table:
+            table_branch = table.branch or frappe.db.get_value("Restaurant Area", table.restaurant_area, "branch") or ""
+            if source_branch and table_branch and source_branch != table_branch:
+                frappe.throw(
+                    _("No puedes transferir o mover una cuenta hacia una mesa de otra sucursal ({0}).").format(table_branch),
+                    frappe.ValidationError,
+                )
         selection = _read_selection(source, split_items, allow_all=True)
         selected, remaining = _split_drafts(source, selection, new_order_name)
         full = not remaining.items
@@ -393,6 +429,12 @@ def transfer_account(order_name, target_table=None, target_order=None, expected_
             _check_open_order(target, require_items=False)
             if not _has_active_destination_table(target):
                 frappe.throw(_("La cuenta de destino pertenece a una mesa o área que no está disponible en el POS."))
+            target_branch = _order_branch(target)
+            if source_branch and target_branch and source_branch != target_branch:
+                frappe.throw(
+                    _("No puedes fusionar cuentas de distintas sucursales ({0} y {1}).").format(source_branch, target_branch),
+                    frappe.ValidationError,
+                )
             _check_compatible(source, target)
             check_order_version(target, target_modified)
         if not target and full and table and table.name == source.restaurant_table:

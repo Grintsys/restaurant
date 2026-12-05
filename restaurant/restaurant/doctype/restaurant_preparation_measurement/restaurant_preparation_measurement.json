@@ -1,0 +1,35 @@
+{
+ "doctype": "DocType",
+ "name": "Restaurant Preparation Measurement",
+ "module": "Restaurant",
+ "custom": 0,
+ "autoname": "hash",
+ "allow_import": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "ticket_key",
+  "restaurant_order",
+  "preparation_display",
+  "company",
+  "branch",
+  "started_at",
+  "completed_at",
+  "abandoned"
+ ],
+ "fields": [
+  {"fieldname": "ticket_key", "fieldtype": "Data", "label": "Identificador del ticket", "reqd": 1, "read_only": 1, "search_index": 1},
+  {"fieldname": "restaurant_order", "fieldtype": "Link", "label": "Orden", "options": "Restaurant Order", "reqd": 1, "read_only": 1},
+  {"fieldname": "preparation_display", "fieldtype": "Link", "label": "Pantalla de preparación", "options": "Restaurant Preparation Display", "reqd": 1, "read_only": 1},
+  {"fieldname": "company", "fieldtype": "Link", "label": "Empresa", "options": "Company", "reqd": 1, "read_only": 1},
+  {"fieldname": "branch", "fieldtype": "Link", "label": "Sucursal", "options": "Branch", "read_only": 1},
+  {"fieldname": "started_at", "fieldtype": "Datetime", "label": "Enviado a cocina", "reqd": 1, "read_only": 1},
+  {"fieldname": "completed_at", "fieldtype": "Datetime", "label": "Completado el", "read_only": 1, "search_index": 1},
+  {"fieldname": "abandoned", "fieldtype": "Check", "label": "Retirado antes de completar", "default": "0", "read_only": 1}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "report": 1, "print": 1, "export": 1},
+  {"role": "Restaurant Manager", "read": 1, "report": 1, "print": 1, "export": 1}
+ ],
+ "sort_field": "started_at",
+ "sort_order": "DESC"
+}

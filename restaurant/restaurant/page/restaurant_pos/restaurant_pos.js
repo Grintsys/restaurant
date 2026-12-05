@@ -44,10 +44,17 @@ class LeafRestaurantPOS {
         this.splitAccountName = "";
 
         this.bootstrap = null;
+        this.bootstrapRequestId = 0;
         this.categorySearch = "";
         this.currentOrder = this.createBlankOrder();
         this.paymentScreenState = null;
         this.customerDisplayWindow = null;
+        this.realtimeDebounceTimer = null;
+        this._realtimeBound = false;
+        this._onRealtimePosUpdate = null;
+        this.bootstrapRefreshing = false;
+        this.kdsSendBusy = false;
+        this.payBusy = false;
         this.darkMode = false;
         try {
             this.darkMode = window.localStorage?.getItem("rpos_dark_mode") === "1";
@@ -115,8 +122,35 @@ class LeafRestaurantPOS {
         return Boolean(line.kds_status && line.kds_status !== "Pendiente");
     }
 
+    getCheckoutPreviewTotal(state) {
+        const total = Number(this.currentOrder.grand_total || 0);
+        const discount = Math.min(100, Math.max(0, Number(state.globalDiscountPct || 0)));
+        return this.roundMoney(total * (1 - discount / 100));
+    }
+
+    async submitCheckout(args) {
+        const method = "restaurant.pos.pay_and_invoice_order";
+        try {
+            return await frappe.call({
+                method,
+                args,
+                freeze: true,
+                freeze_message: "Emitiendo la factura y registrando el pago...",
+            });
+        } catch (error) {
+            const errorType = error?.responseJSON?.exc_type || error?.exc_type;
+            if (errorType !== "DiscountApprovalRequired") throw error;
+            const result = await this.requestSupervisorAuthModal("Descuento sobre el límite", method, args, {
+                requirePin: this.requiresSupervisorAuth(),
+                reasonLabel: "Motivo del descuento",
+            });
+            return result ? { message: result } : null;
+        }
+    }
+
     requestSupervisorAuthModal(actionLabel, method, extraArgs = {}, options = {}) {
         const requireReason = options.requireReason !== false;
+        const requirePin = options.requirePin !== false;
         const orderLabel = options.orderLabel || this.currentOrder?.order_name || extraArgs.order_name || "Orden actual";
         const itemLabel = options.itemLabel || "";
         const requester = frappe.session.user || "";
@@ -142,7 +176,7 @@ class LeafRestaurantPOS {
                         <input type="password" data-sup-pin autocomplete="new-password" placeholder="Ingresa el PIN o código del supervisor">
                     </div>
                     <div class="rpos-field">
-                        <label>Motivo de cancelación ${requireReason ? "*" : "(opcional)"}</label>
+                        <label>${this.escape(options.reasonLabel || "Motivo de cancelación")} ${requireReason ? "*" : "(opcional)"}</label>
                         <input type="text" data-sup-reason maxlength="180" placeholder="Ej. Error de digitación, solicitud del cliente...">
                     </div>
                 `,
@@ -170,18 +204,19 @@ class LeafRestaurantPOS {
 
             const pinInput = backdrop.querySelector("[data-sup-pin]");
             const reasonInput = backdrop.querySelector("[data-sup-reason]");
+            if (!requirePin) pinInput.closest(".rpos-field").hidden = true;
             setTimeout(() => pinInput?.focus(), 60);
 
             backdrop.querySelector("[data-sup-confirm]").addEventListener("click", async () => {
                 const supervisorPin = pinInput.value;
                 const reason = reasonInput.value.trim();
-                if (!supervisorPin) {
+                if (requirePin && !supervisorPin) {
                     frappe.msgprint("Ingresa el PIN o código de seguridad del supervisor.");
                     pinInput.focus();
                     return;
                 }
                 if (requireReason && !reason) {
-                    frappe.msgprint("Debes ingresar el motivo obligatorio de la cancelación.");
+                    frappe.msgprint("Debes ingresar el motivo de la operación.");
                     reasonInput.focus();
                     return;
                 }
@@ -277,6 +312,7 @@ class LeafRestaurantPOS {
     }
 
     createBlankOrder(overrides = {}) {
+        const profile = this.getActivePosProfileObj();
         const defaultCustomer = this.bootstrap?.customers?.[0] || {
             name: "CONSUMIDOR FINAL",
             customer_name: "CONSUMIDOR FINAL",
@@ -301,9 +337,10 @@ class LeafRestaurantPOS {
             customer: defaultCustomer.name,
             customer_name: defaultCustomer.customer_name || defaultCustomer.name,
             tax_id: defaultCustomer.tax_id || "",
-            pos_profile: this.bootstrap?.opening_shift?.pos_profile || this.bootstrap?.pos_profiles?.[0]?.name || "",
+            company: this.bootstrap?.company?.name || "",
+            pos_profile: profile.name || "",
             pos_opening_shift: this.bootstrap?.opening_shift?.name || "",
-            selling_price_list: this.bootstrap?.pos_profiles?.[0]?.selling_price_list || "Venta estándar",
+            selling_price_list: profile.selling_price_list || "Venta estándar",
             kds_status: "Sin enviar",
             scheduled_time: "",
             customer_note: "",
@@ -343,6 +380,7 @@ class LeafRestaurantPOS {
                 if (existing) this.loadOrderIntoCaja(existing);
             }
             this.render();
+            this.bindRealtime();
             this.setupIdleWallpaperManager();
             if (this.canInvoice() && !this.bootstrap.opening_shift) this.openShiftDialog();
             else if (options.open_new_account) this.openNewAccountModal();
@@ -378,7 +416,8 @@ class LeafRestaurantPOS {
         });
     }
 
-    async loadBootstrap() {
+    async loadBootstrap(refreshCurrentOrder = true) {
+        const requestId = ++this.bootstrapRequestId;
         const request = frappe.call({
             method: "restaurant.pos.get_pos_bootstrap",
             args: { area_name: this.selectedAreaName || null },
@@ -399,14 +438,24 @@ class LeafRestaurantPOS {
         } finally {
             clearTimeout(timer);
         }
+        if (requestId !== this.bootstrapRequestId) return;
         if (!response?.message || ["items", "areas", "orders", "pos_profiles"].some(
             key => !Array.isArray(response.message[key])
         )) {
             throw new Error("Restaurant POS bootstrap data is incomplete");
         }
+        const previous = this.bootstrap;
         this.bootstrap = response.message;
-        if (!this.selectedAreaName && this.bootstrap.areas?.length) {
-            this.selectedAreaName = this.bootstrap.areas[0].name;
+        const companyChanged = previous?.company?.name !== this.bootstrap.company?.name;
+        if (companyChanged || !this.bootstrap.areas.some(area => area.name === this.selectedAreaName)) {
+            this.selectedAreaName = this.bootstrap.areas[0]?.name || "";
+        }
+        if (!previous || companyChanged || previous.opening_shift?.name !== this.bootstrap.opening_shift?.name) {
+            this.closeSplitView(false);
+            this.operationContext = null;
+            this.paymentScreenState = null;
+            this.orderPage = 1;
+            this.resetCajaForNextOrder(false);
         }
         if (!this.currentOrder.customer && this.bootstrap.customers?.length) {
             const c = this.bootstrap.customers[0];
@@ -414,7 +463,7 @@ class LeafRestaurantPOS {
             this.currentOrder.customer_name = c.customer_name || c.name;
             this.currentOrder.tax_id = c.tax_id || "";
         }
-        if (this.currentOrder.name) {
+        if (refreshCurrentOrder && this.currentOrder.name) {
             const refreshed = (this.bootstrap.orders || []).find(o => o.name === this.currentOrder.name);
             if (refreshed && refreshed.status === "En curso") {
                 this.currentOrder = JSON.parse(JSON.stringify(refreshed));
@@ -422,12 +471,31 @@ class LeafRestaurantPOS {
         }
     }
 
+    roundMoney(value, precision = 2) {
+        const num = Number(value);
+        if (!Number.isFinite(num) || num === 0) return 0;
+        const factor = 10 ** precision;
+        const sign = num < 0 ? -1 : 1;
+        const scaled = Number((Math.abs(num) * factor).toFixed(8));
+        const method =
+            this.bootstrap?.rounding_method ||
+            window.frappe?.boot?.sysdefaults?.rounding_method ||
+            "Banker's Rounding (legacy)";
+        if (method === "Banker's Rounding") {
+            const floorVal = Math.floor(scaled);
+            const dec = scaled - floorVal;
+            const roundedInt = Math.abs(dec - 0.5) < 1e-8
+                ? (floorVal % 2 === 0 ? floorVal : floorVal + 1)
+                : Math.round(scaled);
+            return (sign * roundedInt) / factor;
+        }
+        return (sign * Math.round(scaled)) / factor;
+    }
+
     recalculateLocalTotals() {
         let subtotal = 0;
         let taxed15 = 0;
-        let isv15 = 0;
         let taxed18 = 0;
-        let isv18 = 0;
         let exempt = 0;
 
         (this.currentOrder.items || []).forEach(row => {
@@ -440,8 +508,8 @@ class LeafRestaurantPOS {
             const baseRate = Math.max(0, Number(row.base_rate ?? row.rate ?? 0));
             const optRate = Math.max(0, Number(row.options_rate || 0));
             const disc = Math.min(100, Math.max(0, Number(row.discount_percentage || 0)));
-            const unitRate = Number(((baseRate + optRate) * (1 - disc / 100)).toFixed(2));
-            const amount = Number((qty * unitRate).toFixed(2));
+            const unitRate = this.roundMoney((baseRate + optRate) * (1 - disc / 100));
+            const amount = this.roundMoney(qty * unitRate);
             row.qty = qty;
             row.base_rate = baseRate;
             row.options_rate = optRate;
@@ -453,31 +521,36 @@ class LeafRestaurantPOS {
             subtotal += amount;
             if (Math.abs(taxRate - 15) < 0.01) {
                 taxed15 += amount;
-                isv15 += Number((amount * 0.15).toFixed(2));
             } else if (Math.abs(taxRate - 18) < 0.01) {
                 taxed18 += amount;
-                isv18 += Number((amount * 0.18).toFixed(2));
             } else {
                 exempt += amount;
             }
         });
 
-        this.currentOrder.subtotal = Number(subtotal.toFixed(2));
-        this.currentOrder.taxed_amount_15 = Number(taxed15.toFixed(2));
-        this.currentOrder.isv_15 = Number(isv15.toFixed(2));
-        this.currentOrder.taxed_amount_18 = Number(taxed18.toFixed(2));
-        this.currentOrder.isv_18 = Number(isv18.toFixed(2));
-        this.currentOrder.exempt_amount = Number(exempt.toFixed(2));
-        this.currentOrder.tax_amount = Number((isv15 + isv18).toFixed(2));
+        // Match ERPNext Sales Invoice taxes_and_totals: round once per accumulated tax rate.
+        const roundedSubtotal = this.roundMoney(subtotal);
+        const roundedTaxed15 = this.roundMoney(taxed15);
+        const roundedTaxed18 = this.roundMoney(taxed18);
+        const isv15 = this.roundMoney(roundedTaxed15 * 0.15);
+        const isv18 = this.roundMoney(roundedTaxed18 * 0.18);
+
+        this.currentOrder.subtotal = roundedSubtotal;
+        this.currentOrder.taxed_amount_15 = roundedTaxed15;
+        this.currentOrder.isv_15 = isv15;
+        this.currentOrder.taxed_amount_18 = roundedTaxed18;
+        this.currentOrder.isv_18 = isv18;
+        this.currentOrder.exempt_amount = this.roundMoney(exempt);
+        this.currentOrder.tax_amount = this.roundMoney(isv15 + isv18);
 
         const tipPct = Math.max(0, Number(this.currentOrder.tip_percentage || 0));
         if (tipPct > 0) {
-            this.currentOrder.tip_amount = Number((this.currentOrder.subtotal * (tipPct / 100)).toFixed(2));
+            this.currentOrder.tip_amount = this.roundMoney(this.currentOrder.subtotal * (tipPct / 100));
         } else {
-            this.currentOrder.tip_amount = Math.max(0, Number(this.currentOrder.tip_amount || 0));
+            this.currentOrder.tip_amount = Math.max(0, this.roundMoney(this.currentOrder.tip_amount || 0));
         }
-        this.currentOrder.grand_total = Number(
-            (this.currentOrder.subtotal + this.currentOrder.tax_amount + this.currentOrder.tip_amount).toFixed(2)
+        this.currentOrder.grand_total = this.roundMoney(
+            this.currentOrder.subtotal + this.currentOrder.tax_amount + this.currentOrder.tip_amount
         );
     }
 
@@ -1514,8 +1587,9 @@ class LeafRestaurantPOS {
                             <div class="rpos-totals-row is-grand"><span>Total</span><span>${this.formatMoney(selectedOrd.grand_total)}</span></div>
                             ${selectedOrd.sales_invoice ? `<div class="rpos-totals-row" style="margin-top:6px;color:#16a34a;"><span>Factura SAR</span><span>${this.escape(selectedOrd.sales_invoice)}</span></div>` : ""}
                         </div>
-                        <div style="padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f8fafc;border-top:1px solid #e2e8f0;">
+                        <div style="padding:10px;display:grid;grid-template-columns:${selectedOrd.sales_invoice ? "1fr 1fr 1fr" : "1fr 1fr"};gap:8px;background:#f8fafc;border-top:1px solid #e2e8f0;">
                             <button type="button" class="rpos-btn-secondary" data-action="${selectedOrd.is_draft_row ? "open-precuenta" : "preview-precuenta"}" data-order="${this.escape(selectedOrd.name)}">Ver Precuenta</button>
+                            ${selectedOrd.sales_invoice ? `<button type="button" class="rpos-btn-green" data-action="reprint-sar-invoice" data-invoice="${this.escape(selectedOrd.sales_invoice)}" data-order="${this.escape(selectedOrd.name)}">🖨 Factura SAR</button>` : ""}
                             <button type="button" class="rpos-btn-primary" data-action="load-selected-order" data-order="${this.escape(selectedOrd.name)}">Cargar orden</button>
                         </div>
                     ` : `
@@ -1728,7 +1802,7 @@ class LeafRestaurantPOS {
         if (action === "open-payment-modal") return this.openPaymentModal();
         if (action === "clear-current-order") return this.clearCurrentOrderContents();
         if (action === "open-command-modal") return this.openCommandModal();
-        if (action === "send-kds" || action === "send-kitchen") return this.sendToKdsOnly();
+        if (action === "send-kds") return this.sendToKdsOnly();
         if (action === "open-kds") {
             frappe.set_route("restaurant-kds");
             return;
@@ -1767,6 +1841,21 @@ class LeafRestaurantPOS {
         if (action === "preview-precuenta") {
             const ordName = el.dataset.order;
             if (ordName) this.openPrecuentaModal(ordName);
+            return;
+        }
+        if (action === "reprint-sar-invoice") {
+            const invName = el.dataset.invoice;
+            const ordName = el.dataset.order;
+            const ord = (this.bootstrap?.orders || []).find(o => o.name === ordName) || { order_name: ordName };
+            if (invName) {
+                this.showInvoiceReceiptModal(
+                    {
+                        name: invName,
+                        print_format: this.getActivePosProfileObj().print_format || "Ticket",
+                    },
+                    ord
+                );
+            }
             return;
         }
         if (action === "cancel-order-row") {
@@ -1858,7 +1947,7 @@ class LeafRestaurantPOS {
         }
         this.numpadBuffer = "";
         this.render();
-        await this.persistCurrentOrderSilently();
+        if (!(await this.persistCurrentOrderSilently())) return;
     }
 
     async requestCancelSentItem(lineIdx, cancelQty = null) {
@@ -2019,8 +2108,78 @@ class LeafRestaurantPOS {
         return String(maxSeq + 1);
     }
 
+    bindRealtime() {
+        if (this._realtimeBound || !window.frappe?.realtime?.on) return;
+        this._onRealtimePosUpdate = (data) => {
+            if (frappe.get_route()[0] !== "restaurant-pos") {
+                this.unbindRealtime();
+                return;
+            }
+            const activeBranch = this.bootstrap?.active_branch || "";
+            if (activeBranch && data?.branch && data.branch !== activeBranch) {
+                return;
+            }
+            if (this.realtimeDebounceTimer) {
+                window.clearTimeout(this.realtimeDebounceTimer);
+            }
+            this.realtimeDebounceTimer = window.setTimeout(() => {
+                this.realtimeDebounceTimer = null;
+                this.handleRealtimeSync(data);
+            }, 350);
+        };
+        frappe.realtime.on("restaurant_kds_update", this._onRealtimePosUpdate);
+        this._realtimeBound = true;
+    }
+
+    unbindRealtime() {
+        if (this.realtimeDebounceTimer) {
+            window.clearTimeout(this.realtimeDebounceTimer);
+            this.realtimeDebounceTimer = null;
+        }
+        if (this._realtimeBound && this._onRealtimePosUpdate && window.frappe?.realtime?.off) {
+            frappe.realtime.off("restaurant_kds_update", this._onRealtimePosUpdate);
+        }
+        this._realtimeBound = false;
+    }
+
+    async handleRealtimeSync(data) {
+        if (frappe.get_route()[0] !== "restaurant-pos") return;
+        if (this.loading || this.operationBusy || this.bootstrapRefreshing) return;
+        if (document.querySelector(".rpos-modal-backdrop")) return;
+        const viewingOverview = this.activeTab === "Mesas" || this.activeTab === "Órdenes";
+        const orderName = this.currentOrder?.name;
+        const matchesCurrentOrder = Boolean(orderName && (!data?.order_name || data.order_name === orderName));
+        if (!viewingOverview && !matchesCurrentOrder) return;
+        this.bootstrapRefreshing = true;
+        try {
+            await this.loadBootstrap(false);
+            if (frappe.get_route()[0] !== "restaurant-pos") return;
+            if (matchesCurrentOrder && this.currentOrder?.name === orderName) {
+                const updated = (this.bootstrap?.orders || []).find(o => o.name === orderName);
+                if (updated) {
+                    const hasLocalPending = (this.currentOrder.items || []).some(
+                        it => !it.name && (it.kds_status || "Pendiente") === "Pendiente"
+                    );
+                    if (updated.status === "Facturada" || updated.status === "Cancelada") {
+                        this.resetCajaForNextOrder();
+                    } else if (!hasLocalPending && this.activeTab === "Caja") {
+                        this.currentOrder = updated;
+                    }
+                }
+            }
+            if (viewingOverview || (matchesCurrentOrder && this.activeTab === "Caja")) {
+                this.render();
+            }
+        } catch (e) {
+            // Transient sync error is safely retried on next event or user action.
+        } finally {
+            this.bootstrapRefreshing = false;
+        }
+    }
+
     async persistCurrentOrderSilently() {
-        if (!this.currentOrder.order_name && !this.currentOrder.items.length) return;
+        if (!this.currentOrder.order_name && !this.currentOrder.items.length) return true;
+        const openingShift = this.bootstrap?.opening_shift?.name;
         if (!this.currentOrder.order_name) {
             this.currentOrder.order_name = this.currentOrder.table_label
                 ? `Mesa ${this.currentOrder.table_label}`
@@ -2032,13 +2191,23 @@ class LeafRestaurantPOS {
                 args: { order: this.currentOrder },
             });
             if (res.message?.order) {
+                if (this.bootstrap?.opening_shift?.name !== openingShift
+                    || (res.message.order.company && res.message.order.company !== this.bootstrap?.company?.name)) {
+                    return false;
+                }
                 this.currentOrder = res.message.order;
                 this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
                 this.upsertOrderInBootstrap(this.currentOrder);
                 this.render();
+                return true;
             }
+            return false;
         } catch (e) {
-            // Validation feedback is handled by Frappe
+            frappe.show_alert({
+                message: "No se pudo guardar la cuenta en el servidor. Recarga o revisa tu conexión.",
+                indicator: "orange",
+            });
+            return false;
         }
     }
 
@@ -2180,7 +2349,7 @@ class LeafRestaurantPOS {
                 frappe.msgprint("Selecciona una empresa y un perfil de Punto de Venta válido.");
                 return;
             }
-            const res = await frappe.call({
+            await frappe.call({
                 method: "restaurant.pos.open_pos_shift",
                 args: {
                     company,
@@ -2190,10 +2359,9 @@ class LeafRestaurantPOS {
                 freeze: true,
                 freeze_message: "Creando turno de apertura de POS...",
             });
-            this.bootstrap.opening_shift = res.message;
             backdrop.remove();
             frappe.show_alert({ message: "Turno de Punto de Venta abierto correctamente", indicator: "green" });
-            this.render();
+            await this.onShow();
         });
     }
 
@@ -2499,7 +2667,7 @@ class LeafRestaurantPOS {
             line.note = txt.value.trim();
             backdrop.remove();
             this.render();
-            await this.persistCurrentOrderSilently();
+            if (!(await this.persistCurrentOrderSilently())) return;
         });
     }
 
@@ -2547,12 +2715,12 @@ class LeafRestaurantPOS {
                 this.render();
 
                 if (chosenPreset?.require_customer || chosenLabel === "Entrega") {
-                    await this.persistCurrentOrderSilently();
+                    if (!(await this.persistCurrentOrderSilently())) return;
                     this.openCustomerModal({ openScheduleAfter: Boolean(chosenPreset?.enable_scheduling) });
                 } else if (chosenPreset?.enable_scheduling || chosenLabel === "Para llevar") {
                     this.openOrderNameModal({ openScheduleAfter: true });
                 } else {
-                    await this.persistCurrentOrderSilently();
+                    if (!(await this.persistCurrentOrderSilently())) return;
                 }
             });
         });
@@ -2672,7 +2840,7 @@ class LeafRestaurantPOS {
             this.currentOrder.order_name = val;
             backdrop.remove();
             this.render();
-            await this.persistCurrentOrderSilently();
+            if (!(await this.persistCurrentOrderSilently())) return;
             if (opts.openScheduleAfter) {
                 this.openScheduleModal();
             }
@@ -2841,7 +3009,7 @@ class LeafRestaurantPOS {
                 this.currentOrder.scheduled_time = null;
                 backdrop.remove();
                 this.render();
-                await this.persistCurrentOrderSilently();
+                if (!(await this.persistCurrentOrderSilently())) return;
             });
         }
 
@@ -2852,7 +3020,7 @@ class LeafRestaurantPOS {
             }
             backdrop.remove();
             this.render();
-            await this.persistCurrentOrderSilently();
+            if (!(await this.persistCurrentOrderSilently())) return;
         });
     }
 
@@ -2871,12 +3039,11 @@ class LeafRestaurantPOS {
             <div class="rpos-modal" style="max-width:780px;">
                 <div class="rpos-modal-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid #e2e8f0;">
                     <div style="display:flex;align-items:center;gap:12px;">
-                        <button type="button" class="rpos-btn-primary" data-cust-create-btn style="background:#2F8500;border-color:#236600;padding:7px 16px;">Crear</button>
-                        <h3 style="margin:0;font-size:17px;">Elige un cliente</h3>
+                        <button type="button" class="rpos-btn-primary" data-cust-create-btn style="background:#002456;border-color:#002456;padding:8px 16px;">Crear</button>
+                        <h3 style="margin:0;font-size:18px;">Elige un cliente</h3>
                     </div>
                     <div style="display:flex;align-items:center;gap:10px;flex:1;max-width:300px;">
-                        <input type="search" data-cust-search-inp placeholder="🔍 Buscar clientes..." style="width:100%;padding:7px 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:13.5px;">
-                        <button type="button" class="rpos-icon-btn" data-modal-close>×</button>
+                        <input type="search" data-cust-search-inp placeholder="🔍 Buscar clientes..." style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:13.5px;">
                     </div>
                 </div>
                 <div class="rpos-modal-body" style="padding:0;min-height:360px;max-height:460px;overflow-y:auto;" data-cust-body></div>
@@ -2888,13 +3055,21 @@ class LeafRestaurantPOS {
         backdrop.querySelectorAll("[data-modal-close]").forEach(btn => btn.addEventListener("click", () => backdrop.remove()));
         document.body.appendChild(backdrop);
 
+        const selectCustomer = async (customer) => {
+            this.currentOrder.customer = customer.name;
+            this.currentOrder.customer_name = customer.customer_name;
+            this.currentOrder.tax_id = customer.tax_id || "";
+            this.render();
+            if (!(await this.persistCurrentOrderSilently())) return;
+            if (opts.openScheduleAfter) this.openScheduleModal();
+        };
+
         const renderBody = () => {
             const body = backdrop.querySelector("[data-cust-body]");
             if (editingCustomer) {
-                const isNew = !editingCustomer.name;
                 body.innerHTML = `
                     <div style="padding:18px;">
-                        <h4 style="margin:0 0 14px;font-size:15px;">${isNew ? "Crear nuevo cliente" : `Editar cliente · ${this.escape(editingCustomer.customer_name)}`}</h4>
+                        <h4 style="margin:0 0 14px;font-size:15px;">Editar cliente · ${this.escape(editingCustomer.customer_name)}</h4>
                         <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:12px;">
                             <div class="rpos-field">
                                 <label>Nombre o Razón Social *</label>
@@ -2938,7 +3113,7 @@ class LeafRestaurantPOS {
                     const res = await frappe.call({
                         method: "restaurant.pos.save_customer_with_rtn",
                         args: {
-                            customer_id: editingCustomer.name || null,
+                            customer_id: editingCustomer.name,
                             customer_name: cName,
                             tax_id: body.querySelector("[data-edit-cust-rtn]").value.trim(),
                             address: body.querySelector("[data-edit-cust-address]").value.trim(),
@@ -2949,16 +3124,8 @@ class LeafRestaurantPOS {
                     const saved = res.message;
                     const idx = customers.findIndex(c => c.name === saved.name);
                     if (idx >= 0) customers[idx] = saved;
-                    else customers.unshift(saved);
-                    this.currentOrder.customer = saved.name;
-                    this.currentOrder.customer_name = saved.customer_name;
-                    this.currentOrder.tax_id = saved.tax_id || "";
                     backdrop.remove();
-                    this.render();
-                    await this.persistCurrentOrderSilently();
-                    if (opts.openScheduleAfter) {
-                        this.openScheduleModal();
-                    }
+                    await selectCustomer(saved);
                 });
                 return;
             }
@@ -2972,14 +3139,9 @@ class LeafRestaurantPOS {
             body.innerHTML = filtered.length ? filtered.map(c => {
                 const isSelected = this.currentOrder.customer === c.name;
                 return `
-                    <div class="rpos-cust-row" data-cust-pick="${this.escape(c.name)}" style="display:grid;grid-template-columns:1.3fr 1fr 1.3fr auto;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #f1f5f9;cursor:pointer;background:${isSelected ? "#f0f9ff" : "#ffffff"};">
-                        <div style="font-weight:700;font-size:13.5px;color:#0f172a;">${this.escape(c.customer_name)}</div>
-                        <div style="font-size:12.5px;color:#475569;">${this.escape(c.address || (c.tax_id ? `RTN: ${c.tax_id}` : ""))}</div>
-                        <div style="font-size:12.5px;color:#475569;">
-                            ${c.email_id ? `<span>✉ ${this.escape(c.email_id)}</span>` : ""}
-                            ${c.mobile_no ? `<span style="margin-left:6px;">📞 ${this.escape(c.mobile_no)}</span>` : ""}
-                        </div>
-                        <button type="button" data-cust-edit="${this.escape(c.name)}" title="Editar cliente" style="padding:6px 10px;background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;font-weight:700;cursor:pointer;">≡</button>
+                    <div class="rpos-cust-row" data-cust-pick="${this.escape(c.name)}" style="display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid #f1f5f9;cursor:pointer;background:${isSelected ? "#e8f0f9" : "#ffffff"};">
+                        <div style="font-weight:700;font-size:14px;color:#0f172a;">${this.escape(c.customer_name)}</div>
+                        <button type="button" data-cust-edit="${this.escape(c.name)}" title="Editar cliente" style="width:44px;height:44px;background:#ffffff;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;font-weight:700;cursor:pointer;">≡</button>
                     </div>
                 `;
             }).join("") : `
@@ -2993,15 +3155,8 @@ class LeafRestaurantPOS {
                     if (e.target.closest("[data-cust-edit]")) return;
                     const chosen = customers.find(c => c.name === row.dataset.custPick);
                     if (!chosen) return;
-                    this.currentOrder.customer = chosen.name;
-                    this.currentOrder.customer_name = chosen.customer_name;
-                    this.currentOrder.tax_id = chosen.tax_id || "";
                     backdrop.remove();
-                    this.render();
-                    await this.persistCurrentOrderSilently();
-                    if (opts.openScheduleAfter) {
-                        this.openScheduleModal();
-                    }
+                    await selectCustomer(chosen);
                 });
             });
 
@@ -3019,9 +3174,19 @@ class LeafRestaurantPOS {
 
         renderBody();
 
-        backdrop.querySelector("[data-cust-create-btn]").addEventListener("click", () => {
-            editingCustomer = { customer_name: searchQuery.trim(), tax_id: "", address: "", email_id: "", mobile_no: "" };
-            renderBody();
+        const createBtn = backdrop.querySelector("[data-cust-create-btn]");
+        if (!frappe.model.can_create("Customer")) createBtn.remove();
+        else createBtn.addEventListener("click", () => {
+            // Reuse the native Customer quick entry; it applies the Customer permissions of each role.
+            backdrop.remove();
+            frappe.ui.form.make_quick_entry("Customer", async doc => {
+                const created = {
+                    name: doc.name, customer_name: doc.customer_name, tax_id: doc.tax_id || "",
+                    email_id: doc.email_id || "", mobile_no: doc.mobile_no || "",
+                };
+                if (!customers.some(c => c.name === created.name)) customers.unshift(created);
+                await selectCustomer(created);
+            }, null, { customer_name: searchQuery.trim() });
         });
 
         backdrop.querySelector("[data-cust-search-inp]").addEventListener("input", e => {
@@ -3099,7 +3264,7 @@ class LeafRestaurantPOS {
             this.currentOrder.guests = count;
             backdrop.remove();
             this.render();
-            await this.persistCurrentOrderSilently();
+            if (!(await this.persistCurrentOrderSilently())) return;
         });
     }
 
@@ -3152,7 +3317,7 @@ class LeafRestaurantPOS {
             this.currentOrder.tip_amount = Math.max(0, Number(customInput.value || 0));
             backdrop.remove();
             this.render();
-            await this.persistCurrentOrderSilently();
+            if (!(await this.persistCurrentOrderSilently())) return;
         });
     }
 
@@ -3249,21 +3414,33 @@ class LeafRestaurantPOS {
                 frappe.msgprint("Agrega platillos a la cuenta antes de generar la Pre-cuenta.");
                 return;
             }
-            await this.persistCurrentOrderSilently();
+            const saved = await this.persistCurrentOrderSilently();
+            if (!saved) return;
             orderId = this.currentOrder.name;
         }
         if (!orderId) return;
 
+        const isCurrentOrd = orderId === this.currentOrder?.name;
+        const targetOrd = isCurrentOrd
+            ? this.currentOrder
+            : (this.bootstrap?.orders || []).find(o => o.name === orderId);
         const res = await frappe.call({
             method: "restaurant.pos.get_precuenta_data",
+            type: "POST",
+            freeze: true,
             args: {
                 order_name: orderId,
-                tip_percentage: this.currentOrder.tip_percentage,
-                tip_amount: this.currentOrder.tip_amount,
+                tip_percentage: targetOrd?.tip_percentage,
+                tip_amount: targetOrd?.tip_amount,
             },
         });
         const data = res.message;
         const ord = data.order;
+        this.upsertOrderInBootstrap(ord);
+        if (this.currentOrder === targetOrd && this.currentOrder?.name === ord.name) {
+            this.currentOrder = JSON.parse(JSON.stringify(ord));
+            this.render();
+        }
 
         const backdrop = this.createModal(
             `Pre-cuenta · ${this.escape(ord.order_name)}`,
@@ -3318,10 +3495,18 @@ class LeafRestaurantPOS {
             "520px"
         );
 
-        backdrop.querySelector("[data-precuenta-tip]").addEventListener("click", () => {
+        const resumeOrder = async (action) => {
             backdrop.remove();
-            this.openTipModal();
-        });
+            if (this.currentOrder?.name !== ord.name) {
+                await this.loadOrderIntoCaja(ord);
+                if (this.currentOrder?.name !== ord.name) return;
+            }
+            return action();
+        };
+
+        backdrop.querySelector("[data-precuenta-tip]").addEventListener("click", () =>
+            resumeOrder(() => this.openTipModal())
+        );
 
         backdrop.querySelector("[data-precuenta-print]").addEventListener("click", () => {
             const html = backdrop.querySelector("#rpos-printable-precuenta").outerHTML;
@@ -3334,10 +3519,9 @@ class LeafRestaurantPOS {
             }
         });
 
-        backdrop.querySelector("[data-precuenta-pay]").addEventListener("click", () => {
-            backdrop.remove();
-            this.openPaymentModal();
-        });
+        backdrop.querySelector("[data-precuenta-pay]")?.addEventListener("click", () =>
+            resumeOrder(() => this.openPaymentModal())
+        );
     }
 
     /* 10. Pantalla Completa de Pago (estilo Odoo) y Emisión de Factura Fiscal SAR */
@@ -3350,21 +3534,34 @@ class LeafRestaurantPOS {
             frappe.msgprint("Agrega al menos un platillo o bebida antes de proceder al pago.");
             return;
         }
-        await this.persistCurrentOrderSilently();
+        if (!(await this.persistCurrentOrderSilently())) return;
         this.recalculateLocalTotals();
-        const mops = this.bootstrap?.modes_of_payment || [{ name: "Efectivo" }, { name: "Tarjetas de credito" }, { name: "Transferencia bancaria" }];
-        const defaultMop = mops.find(m => m.name.toLowerCase().includes("efectivo"))?.name || mops[0]?.name || "Efectivo";
-
         this.paymentScreenState = {
             step: "pay",
-            selectedMop: defaultMop,
             tenderedBuffer: "",
             payments: [],
+            selectedIndex: -1,
+            replaceOnType: false,
             invoiceToggle: true,
             invoice: null,
             finishedOrder: null,
         };
         this.render();
+    }
+
+    paymentLinesTotal(st) {
+        return this.roundMoney((st?.payments || []).reduce((sum, p) => sum + Number(p.amount || 0), 0));
+    }
+
+    setSelectedPaymentAmount(st, amount) {
+        // Without a selected line the typed amount waits for the next payment method.
+        const line = (st.payments || [])[st.selectedIndex];
+        if (line) line.amount = this.roundMoney(Math.max(0, amount));
+    }
+
+    isCashMode(mop) {
+        const row = (this.bootstrap?.modes_of_payment || []).find(m => m.name === mop);
+        return row?.type ? row.type === "Cash" : String(mop || "").toLowerCase().includes("efectivo");
     }
 
     renderPaymentScreenView() {
@@ -3376,19 +3573,23 @@ class LeafRestaurantPOS {
             const paidTotal = Number(st.invoice?.grand_total ?? st.finishedOrder?.grand_total ?? 0);
             const [intPart, decPart] = paidTotal.toFixed(2).split(".");
             return `
-                <div style="display:flex;flex-direction:column;justify-content:space-between;height:calc(100vh - 64px);background:#f8fafc;padding:36px 28px 20px;">
-                    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                        <div style="width:76px;height:76px;border-radius:50%;background:#16a34a;color:#ffffff;display:flex;align-items:center;justify-content:center;margin-bottom:18px;box-shadow:0 8px 20px rgba(22,163,74,0.25);">
-                            <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <div class="rpos-pay-success-screen" data-invoice-key="${this.escape(st.invoice?.name || String(paidTotal))}">
+                    <div class="rpos-pay-success-body">
+                        <div class="rpos-pay-success-badge" aria-hidden="true">
+                            <svg class="rpos-pay-success-svg" viewBox="0 0 120 120">
+                                <circle class="rpos-pay-success-fill" cx="60" cy="60" r="52" />
+                                <circle class="rpos-pay-success-ring" cx="60" cy="60" r="52" />
+                                <polyline class="rpos-pay-success-check" points="35 61 52 78 86 44" />
+                            </svg>
                         </div>
-                        <h2 style="font-size:36px;font-weight:800;color:#1e293b;margin:0 0 12px;">Importe pagado</h2>
-                        <div style="font-size:112px;font-weight:800;line-height:1;color:#1e293b;letter-spacing:-2px;">
-                            <span style="font-size:68px;color:#64748b;margin-right:8px;">L</span><span>${this.escape(intPart)}</span><span style="color:#64748b;">,${this.escape(decPart)}</span>
+                        <h2 class="rpos-pay-success-title">Importe pagado</h2>
+                        <div class="rpos-pay-success-amount">
+                            <span class="rpos-pay-success-currency">L</span><span>${this.escape(intPart)}</span><span class="rpos-pay-success-decimals">,${this.escape(decPart)}</span>
                         </div>
-                        ${st.invoice?.name ? `<div style="margin-top:14px;font-size:13.5px;color:#475569;font-weight:600;">Factura Fiscal SAR: <strong>${this.escape(st.invoice.name)}</strong> · Cliente: ${this.escape(st.invoice.customer_name || "Consumidor Final")}</div>` : ""}
+                        ${st.invoice?.name ? `<div class="rpos-pay-success-meta">Factura Fiscal SAR: <strong>${this.escape(st.invoice.name)}</strong> · Cliente: ${this.escape(st.invoice.customer_name || "Consumidor Final")}</div>` : ""}
                         ${cfg.enable_self_invoicing && st.invoice?.name ? `
-                            <div style="margin-top:10px;">
-                                <button type="button" data-action="pay-screen-self-invoice" style="padding:8px 16px;border-radius:6px;border:1px solid #002456;background:#eff6ff;color:#002456;font-size:12.5px;font-weight:700;cursor:pointer;">
+                            <div class="rpos-pay-success-self-invoice">
+                                <button type="button" data-action="pay-screen-self-invoice" class="rpos-pay-success-self-invoice-btn">
                                     🧾 Datos de Autofacturación (QR / URL)
                                 </button>
                             </div>
@@ -3421,111 +3622,158 @@ class LeafRestaurantPOS {
 
         const cfg = this.getRposConfig();
         this.recalculateLocalTotals();
-        const grand = Number(this.currentOrder.grand_total || 0);
-        const tenderedNum = st.tenderedBuffer ? Number(st.tenderedBuffer) : grand;
-        const change = Math.max(0, Number((tenderedNum - grand).toFixed(2)));
+        const grand = this.getCheckoutPreviewTotal(st);
+        const paidLines = st.payments || [];
+        const summary = this.paymentScreenSummary(st);
         const [intPart, decPart] = grand.toFixed(2).split(".");
+        const moneyParts = (amount) => {
+            const [whole, cents] = Number(amount || 0).toFixed(2).split(".");
+            return `<span class="rpos-pay-cur">L</span>${this.escape(Number(whole).toLocaleString("es-HN"))}<span class="rpos-pay-cents">,${this.escape(cents)}</span>`;
+        };
 
         const rawMops = this.bootstrap?.modes_of_payment || [];
-        const mopIcon = (name) => {
-            const lower = (name || "").toLowerCase();
-            if (lower.includes("efectivo") || lower.includes("cash")) return "💵";
-            if (lower.includes("tarjeta") || lower.includes("card")) return "💳";
-            if (lower.includes("transferencia") || lower.includes("banco")) return "🏦";
-            return "🪪";
-        };
         const mopCards = rawMops.length
-            ? rawMops.map(m => ({ label: m.name, mop: m.name, icon: mopIcon(m.name) }))
-            : [{ label: "Efectivo", mop: "Efectivo", icon: "💵" }];
-        if (!mopCards.some(c => c.mop === st.selectedMop) && mopCards.length) {
-            st.selectedMop = mopCards[0].mop;
-            st.selectedLabel = mopCards[0].label;
-        }
+            ? rawMops.map(m => ({ label: m.name, mop: m.name }))
+            : [{ label: "Efectivo", mop: "Efectivo" }];
 
         return `
-            <div style="display:grid;grid-template-columns:360px 1fr;height:calc(100vh - 64px);background:#f8fafc;">
-                <div style="display:flex;flex-direction:column;justify-content:space-between;padding:14px;border-right:1px solid #e2e8f0;background:#ffffff;overflow-y:auto;">
-                    <div style="display:flex;flex-direction:column;gap:8px;">
-                        ${mopCards.map(mc => {
-            const isSel = st.selectedMop === mc.mop || (!st.selectedMop && mc === mopCards[0]);
-            return `
-                                <button type="button" data-action="pay-screen-mop" data-mop="${this.escape(mc.mop)}" data-mop-label="${this.escape(mc.label)}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;border:1.5px solid ${isSel ? "#002456" : "#cbd5e1"};background:${isSel ? "#eff6ff" : "#f8fafc"};font-size:14px;font-weight:700;color:#1e293b;cursor:pointer;text-align:left;">
-                                    <span style="font-size:18px;">${mc.icon}</span>
-                                    <span>${this.escape(mc.label)}</span>
-                                </button>
-                            `;
-        }).join("")}
-                        ${st.tenderedBuffer ? `
-                            <div style="margin-top:6px;padding:10px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:7px;display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;color:#166534;">
-                                <span>Recibido (${this.escape(st.selectedLabel || st.selectedMop || "Efectivo")}):</span>
-                                <span>${this.formatMoney(tenderedNum)}</span>
-                            </div>
-                        ` : ""}
-                        ${change > 0 ? `
-                            <div style="padding:8px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:7px;display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#1d4ed8;">
-                                <span>Cambio a entregar:</span>
-                                <span>${this.formatMoney(change)}</span>
-                            </div>
-                        ` : ""}
-                        ${st.globalDiscountPct > 0 ? `<div style="padding:6px 10px;background:#effbe9;border:1px solid #a4ce87;border-radius:6px;font-size:12px;font-weight:700;color:#2f8500;">Descuento global: ${st.globalDiscountPct}%</div>` : ""}
+            <div class="rpos-pay-screen">
+                <div class="rpos-pay-left">
+                    <div class="rpos-pay-methods">
+                        ${mopCards.map(mc => `
+                            <button type="button" class="rpos-pay-method" data-action="pay-screen-mop" data-mop="${this.escape(mc.mop)}" data-mop-label="${this.escape(mc.label)}">
+                                <span class="rpos-pay-method-icon">${this.paymentMethodIcon(mc.mop)}</span>
+                                <span>${this.escape(mc.label)}</span>
+                            </button>
+                        `).join("")}
                         ${st.couponCode ? `<div style="padding:6px 10px;background:#effbe9;border:1px solid #a4ce87;border-radius:6px;font-size:12px;font-weight:700;color:#2f8500;">Cupón: ${this.escape(st.couponCode)}</div>` : ""}
-                        ${st.giftCardCode ? `<div style="padding:6px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:12px;font-weight:700;color:#002456;">Tarjeta Regalo: ${this.escape(st.giftCardCode)} (${this.formatMoney(st.giftCardAmount)})</div>` : ""}
+                        ${st.giftCardCode ? `<div style="padding:6px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:12px;font-weight:700;color:#002456;">Certificado: ${this.escape(st.giftCardMaskedCode)} (${this.formatMoney(st.giftCardAmount)})</div>` : ""}
                     </div>
 
-                    <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                            <button type="button" data-action="open-customer-modal" style="justify-content:center;padding:10px 8px;font-size:12.5px;font-weight:700;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;border-radius:7px;cursor:pointer;">
-                                👤 ${this.escape((this.currentOrder.customer_name || "Cliente").slice(0, 16))}
+                    <div class="rpos-pay-actions">
+                        <div class="rpos-pay-actions-row">
+                            <button type="button" class="rpos-pay-action-btn" data-action="open-customer-modal" title="${this.escape(this.currentOrder.customer_name || "Cliente")}">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg>
+                                <span>${this.escape(this.currentOrder.customer_name || "Cliente")}</span>
                             </button>
-                            <button type="button" data-action="pay-screen-fiscal-modal" style="justify-content:center;padding:10px 8px;font-size:12.5px;font-weight:700;background:${st.invoiceToggle ? "#f0f9ff" : "#f8fafc"};border:1px solid ${st.invoiceToggle ? "#38bdf8" : "#cbd5e1"};color:#1e293b;border-radius:7px;cursor:pointer;">
-                                🧾 Recibo/Factura
+                            <button type="button" class="rpos-pay-action-btn ${st.invoiceToggle ? "is-on" : ""}" data-action="pay-screen-fiscal-modal">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Zm4 5h6M9 12h6M9 16h4"/></svg>
+                                <span>Recibo/Factura</span>
                             </button>
                         </div>
-                        ${cfg.tips_enabled !== 0 ? `
-                            <button type="button" data-action="open-tip-modal" style="justify-content:center;padding:10px;font-size:13px;font-weight:700;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;border-radius:7px;cursor:pointer;">
-                                ♥ Propina ${Number(this.currentOrder.tip_amount) > 0 ? `(${this.formatMoney(this.currentOrder.tip_amount)})` : ""}
-                            </button>
-                        ` : ""}
-                        ${(cfg.allow_global_discount !== 0 || cfg.enable_promotions_coupons || cfg.enable_gift_cards || cfg.enable_loyalty_program) ? `
-                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-                                ${cfg.allow_global_discount !== 0 ? `<button type="button" data-action="pay-screen-global-discount" style="padding:8px 6px;font-size:12px;font-weight:700;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;cursor:pointer;">🏷 Desc. Global</button>` : ""}
-                                ${cfg.enable_promotions_coupons ? `<button type="button" data-action="pay-screen-coupon" style="padding:8px 6px;font-size:12px;font-weight:700;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;cursor:pointer;">🎟 Cupón</button>` : ""}
-                                ${cfg.enable_gift_cards ? `<button type="button" data-action="pay-screen-gift-card" style="padding:8px 6px;font-size:12px;font-weight:700;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;cursor:pointer;">🎁 Tarjeta Regalo</button>` : ""}
-                                ${cfg.enable_loyalty_program ? `<button type="button" data-action="pay-screen-loyalty" style="padding:8px 6px;font-size:12px;font-weight:700;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;cursor:pointer;">⭐ Puntos Lealtad</button>` : ""}
-                            </div>
-                        ` : ""}
-
-                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
-                            ${["1", "2", "3"].map(k => `<button type="button" class="rpos-key" data-action="pay-screen-key" data-key="${k}" style="height:48px;">${k}</button>`).join("")}
-                            <button type="button" class="rpos-key" data-action="pay-screen-add" data-add="10" style="height:48px;background:#bbf7d0;color:#14532d;font-weight:800;">+10</button>
-                            ${["4", "5", "6"].map(k => `<button type="button" class="rpos-key" data-action="pay-screen-key" data-key="${k}" style="height:48px;">${k}</button>`).join("")}
-                            <button type="button" class="rpos-key" data-action="pay-screen-add" data-add="20" style="height:48px;background:#bbf7d0;color:#14532d;font-weight:800;">+20</button>
-                            ${["7", "8", "9"].map(k => `<button type="button" class="rpos-key" data-action="pay-screen-key" data-key="${k}" style="height:48px;">${k}</button>`).join("")}
-                            <button type="button" class="rpos-key" data-action="pay-screen-add" data-add="50" style="height:48px;background:#bbf7d0;color:#14532d;font-weight:800;">+50</button>
-                            <button type="button" class="rpos-key is-sign" data-action="pay-screen-key" data-key="+/-" style="height:48px;">+/-</button>
-                            <button type="button" class="rpos-key" data-action="pay-screen-key" data-key="0" style="height:48px;">0</button>
-                            <button type="button" class="rpos-key is-dot" data-action="pay-screen-key" data-key="." style="height:48px;">,</button>
-                            <button type="button" class="rpos-key is-back" data-action="pay-screen-key" data-key="BACK" style="height:48px;">⌫</button>
+                        <div class="rpos-pay-extras">
+                            ${cfg.tips_enabled !== 0 ? `
+                                <button type="button" class="rpos-pay-extra-btn" data-action="open-tip-modal">
+                                    ${this.paymentExtraIcon("tip")}<span>Propina ${Number(this.currentOrder.tip_amount) > 0 ? `(${this.formatMoney(this.currentOrder.tip_amount)})` : ""}</span>
+                                </button>
+                            ` : ""}
+                            ${cfg.allow_global_discount !== 0 ? `
+                                <button type="button" class="rpos-pay-extra-btn" data-action="pay-screen-global-discount">
+                                    ${this.paymentExtraIcon("discount")}<span>Descuento global${st.globalDiscountPct > 0 ? ` (${st.globalDiscountPct}%)` : ""}</span>
+                                </button>
+                            ` : ""}
+                            ${cfg.enable_promotions_coupons ? `<button type="button" class="rpos-pay-extra-btn" data-action="pay-screen-coupon">${this.paymentExtraIcon("coupon")}<span>Cupón</span></button>` : ""}
+                            ${cfg.enable_gift_cards ? `<button type="button" class="rpos-pay-extra-btn" data-action="pay-screen-gift-card">${this.paymentExtraIcon("gift")}<span>Certificado de regalo</span></button>` : ""}
+                            ${cfg.enable_loyalty_program ? `<button type="button" class="rpos-pay-extra-btn" data-action="pay-screen-loyalty">${this.paymentExtraIcon("loyalty")}<span>Puntos de lealtad</span></button>` : ""}
                         </div>
 
-                        <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;margin-top:4px;">
-                            <button type="button" data-action="pay-screen-back" style="height:52px;justify-content:center;font-weight:700;font-size:14px;background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:7px;cursor:pointer;">
-                                Regresar
-                            </button>
-                            <button type="button" class="rpos-btn-primary" data-action="pay-screen-validate" style="height:52px;justify-content:center;font-weight:700;font-size:14.5px;background:#2F8500;border-color:#236600;">
-                                ${this.escape(st.selectedLabel || "Efectivo")}
-                            </button>
+                        <div class="rpos-pay-keypad">
+                            ${["1", "2", "3"].map(k => `<button type="button" class="rpos-key" data-action="pay-screen-key" data-pay-key="${k}">${k}</button>`).join("")}
+                            <button type="button" class="rpos-key is-add" data-action="pay-screen-add" data-add="10">+10</button>
+                            ${["4", "5", "6"].map(k => `<button type="button" class="rpos-key" data-action="pay-screen-key" data-pay-key="${k}">${k}</button>`).join("")}
+                            <button type="button" class="rpos-key is-add" data-action="pay-screen-add" data-add="20">+20</button>
+                            ${["7", "8", "9"].map(k => `<button type="button" class="rpos-key" data-action="pay-screen-key" data-pay-key="${k}">${k}</button>`).join("")}
+                            <button type="button" class="rpos-key is-add" data-action="pay-screen-add" data-add="50">+50</button>
+                            <button type="button" class="rpos-key is-sign" data-action="pay-screen-key" data-pay-key="+/-" disabled title="Un pago no puede ser negativo">+/-</button>
+                            <button type="button" class="rpos-key" data-action="pay-screen-key" data-pay-key="0">0</button>
+                            <button type="button" class="rpos-key is-dot" data-action="pay-screen-key" data-pay-key=".">,</button>
+                            <button type="button" class="rpos-key is-back" data-action="pay-screen-key" data-pay-key="BACK">⌫</button>
+                        </div>
+                        <div class="rpos-pay-footer-btns">
+                            <button type="button" class="rpos-pay-back-btn" data-action="pay-screen-back">Regresar</button>
+                            <button type="button" class="rpos-pay-validate-btn" data-action="pay-screen-validate" ${summary.canValidate ? "" : "disabled"}>Validar</button>
                         </div>
                     </div>
                 </div>
 
-                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;">
-                    <div style="font-size:96px;font-weight:800;line-height:1;color:#1e293b;letter-spacing:-2px;">
-                        <span style="font-size:58px;color:#64748b;margin-right:6px;">L</span><span>${this.escape(intPart)}</span><span style="color:#64748b;">,${this.escape(decPart)}</span>
+                <div class="rpos-pay-right ${paidLines.length ? "" : "is-empty"}">
+                    <div class="rpos-pay-total">
+                        <span class="rpos-pay-total-cur">L</span><span>${this.escape(Number(intPart).toLocaleString("es-HN"))}</span><span class="rpos-pay-total-cents">,${this.escape(decPart)}</span>
                     </div>
+                    ${paidLines.length ? "" : `<div class="rpos-pay-hint">Elige un método de pago. Puedes escribir el monto antes o después de elegirlo.</div>`}
+                    ${paidLines.length ? `
+                    <div class="rpos-pay-lines">
+                        ${paidLines.map((p, idx) => `
+                            <div class="rpos-pay-line ${idx === st.selectedIndex ? "is-selected" : ""}" data-action="pay-screen-select-line" data-index="${idx}">
+                                <span class="rpos-pay-line-label">${this.escape(p.label || p.mode_of_payment)}</span>
+                                <span class="rpos-pay-line-amount">${moneyParts(p.amount)}</span>
+                                <button type="button" class="rpos-pay-line-remove" data-action="pay-screen-remove-line" data-index="${idx}" title="Quitar este pago" aria-label="Quitar este pago">×</button>
+                            </div>
+                        `).join("")}
+                    </div>
+                    ` : ""}
+                    ${summary.cashShortForChange ? `
+                        <div class="rpos-pay-warning">Solo el efectivo puede dar cambio. Reduce el monto de tarjeta o transferencia.</div>
+                    ` : ""}
+                    ${paidLines.length ? `
+                        <div class="rpos-pay-balance ${summary.change > 0 ? "is-change" : summary.remaining > 0 ? "is-due" : "is-even"}">
+                            <span>${summary.change > 0 ? "Cambio" : summary.remaining > 0 ? "Restante" : "Total cubierto"}</span>
+                            <span class="rpos-pay-balance-amount">${moneyParts(summary.change > 0 ? summary.change : summary.remaining)}</span>
+                        </div>
+                    ` : ""}
                 </div>
             </div>
         `;
+    }
+
+    paymentScreenSummary(st) {
+        // Display only: the server recomputes the invoice and rejects change not covered by cash.
+        const due = Math.max(0, this.roundMoney(this.getCheckoutPreviewTotal(st) - (st.giftCardAmount || 0)));
+        const paid = this.paymentLinesTotal(st);
+        const cash = this.roundMoney((st.payments || [])
+            .filter(p => this.isCashMode(p.mode_of_payment))
+            .reduce((sum, p) => sum + Number(p.amount || 0), 0));
+        const remaining = Math.max(0, this.roundMoney(due - paid));
+        const change = Math.max(0, this.roundMoney(paid - due));
+        const cashShortForChange = change > cash;
+        const hasLines = (st.payments || []).some(p => Number(p.amount || 0) > 0);
+        return {
+            due, paid, remaining, change, cashShortForChange,
+            canValidate: remaining <= 0 && !cashShortForChange && (hasLines || due === 0),
+        };
+    }
+
+    paymentExtraIcon(kind) {
+        const paths = {
+            tip: '<path d="M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.6 12 20 12 20Z"/>',
+            discount: '<path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="7.5" r="1.5"/><path d="m9.5 16.5 5-5"/>',
+            coupon: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Z"/><path d="M10 7v10" stroke-dasharray="2 2"/>',
+            gift: '<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18M12 9v12M12 9S10 4 7.5 5.5 9 9 12 9Zm0 0s2-5 4.5-3.5S15 9 12 9Z"/>',
+            loyalty: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
+        };
+        return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[kind] || ""}</svg>`;
+    }
+
+    paymentMethodIcon(mop) {
+        const row = (this.bootstrap?.modes_of_payment || []).find(m => m.name === mop) || {};
+        const name = String(mop || "").toLowerCase();
+        const svg = (body) => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+        if (row.type === "Cash" || name.includes("efectivo") || name.includes("cash")) {
+            return svg('<rect x="3" y="8" width="26" height="16" rx="2"/><circle cx="16" cy="16" r="4"/><path d="M7 12v0M25 20v0"/>');
+        }
+        if (name.includes("tarjeta") || name.includes("card") || name.includes("crédito") || name.includes("credito") || name.includes("débito")) {
+            return svg('<rect x="3" y="7" width="26" height="18" rx="2.5"/><path d="M3 12h26M7 20h6"/>');
+        }
+        if (name.includes("transfer")) {
+            return svg('<path d="M5 11h20l-5-5M27 21H7l5 5"/>');
+        }
+        if (name.includes("cheque")) {
+            return svg('<rect x="3" y="8" width="26" height="16" rx="2"/><path d="M7 14h10M7 19h6M20 19l5-5"/>');
+        }
+        if (name.includes("giro") || name.includes("banc") || row.type === "Bank") {
+            return svg('<path d="M4 12 16 5l12 7H4Z"/><path d="M7 13v9M12.5 13v9M19.5 13v9M25 13v9M4 25h24"/>');
+        }
+        return svg('<path d="M5 9h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5V9Z"/><path d="M5 9l16-4v4M21 17h3"/>');
     }
 
     async handlePaymentScreenAction(action, el) {
@@ -3538,31 +3786,63 @@ class LeafRestaurantPOS {
             return;
         }
         if (action === "pay-screen-mop") {
-            st.selectedMop = el.dataset.mop;
-            st.selectedLabel = el.dataset.mopLabel;
+            // A typed amount with no line selected becomes this payment; otherwise it takes the balance.
+            const typed = st.selectedIndex < 0 && st.tenderedBuffer ? this.roundMoney(Number(st.tenderedBuffer)) : null;
+            const amount = typed ?? this.paymentScreenSummary(st).remaining;
+            st.payments = [...(st.payments || []), {
+                mode_of_payment: el.dataset.mop,
+                label: el.dataset.mopLabel || el.dataset.mop,
+                amount,
+            }];
+            st.selectedIndex = st.payments.length - 1;
+            st.tenderedBuffer = "";
+            st.replaceOnType = true;
+            this.render();
+            return;
+        }
+        if (action === "pay-screen-select-line") {
+            if (el.closest("[data-action='pay-screen-remove-line']")) return;
+            st.selectedIndex = Number(el.dataset.index);
+            st.tenderedBuffer = "";
+            st.replaceOnType = true;
             this.render();
             return;
         }
         if (action === "pay-screen-key") {
-            const k = el.dataset.key;
+            // data-pay-key, not data-key: data-key buttons also drive the order line keypad.
+            const k = el.dataset.payKey;
+            if (k === "+/-") return;
+            // The first key after choosing a line replaces its amount, as on a cash register.
+            let buffer = st.replaceOnType ? "" : (st.tenderedBuffer || "");
+            st.replaceOnType = false;
             if (k === "BACK") {
-                st.tenderedBuffer = st.tenderedBuffer.slice(0, -1);
-            } else if (k === "+/-") {
-                return;
+                buffer = buffer.slice(0, -1);
             } else if (k === ".") {
-                if (!st.tenderedBuffer.includes(".")) {
-                    st.tenderedBuffer = (st.tenderedBuffer || "0") + ".";
-                }
-            } else {
-                st.tenderedBuffer += k;
+                if (!buffer.includes(".")) buffer = (buffer || "0") + ".";
+            } else if (!/\.\d{2}$/.test(buffer)) {
+                buffer += k;
             }
+            st.tenderedBuffer = buffer;
+            this.setSelectedPaymentAmount(st, Number(buffer || 0));
             this.render();
             return;
         }
         if (action === "pay-screen-add") {
             const addVal = Number(el.dataset.add || 0);
-            const curVal = st.tenderedBuffer ? Number(st.tenderedBuffer) : Number(this.currentOrder.grand_total || 0);
-            st.tenderedBuffer = (curVal + addVal).toFixed(2);
+            const line = (st.payments || [])[st.selectedIndex];
+            const current = line ? Number(line.amount || 0) : Number(st.tenderedBuffer || 0);
+            st.tenderedBuffer = this.roundMoney(current + addVal).toFixed(2);
+            st.replaceOnType = false;
+            this.setSelectedPaymentAmount(st, Number(st.tenderedBuffer));
+            this.render();
+            return;
+        }
+        if (action === "pay-screen-remove-line") {
+            const index = Number(el.dataset.index);
+            st.payments = (st.payments || []).filter((_payment, idx) => idx !== index);
+            st.selectedIndex = st.payments.length - 1;
+            st.tenderedBuffer = "";
+            st.replaceOnType = true;
             this.render();
             return;
         }
@@ -3592,7 +3872,7 @@ class LeafRestaurantPOS {
         }
         if (action === "pay-screen-gift-card") {
             frappe.prompt([
-                { fieldname: "code", fieldtype: "Data", label: "Código de Tarjeta de Regalo", reqd: 1 },
+                { fieldname: "code", fieldtype: "Data", label: "Código de Certificado de Regalo", reqd: 1 },
                 { fieldname: "amount", fieldtype: "Currency", label: "Monto a redimir (L)", default: this.currentOrder.grand_total, reqd: 1 },
             ], async vals => {
                 const res = await frappe.call({
@@ -3600,12 +3880,18 @@ class LeafRestaurantPOS {
                     args: { card_code: vals.code },
                 });
                 const gc = res.message || {};
-                const redeem = Math.min(Number(vals.amount || 0), Number(gc.balance || 0), Number(this.currentOrder.grand_total || 0));
-                st.giftCardCode = gc.card_code;
+                const redeem = Math.min(Number(vals.amount || 0), Number(gc.balance || 0), this.getCheckoutPreviewTotal(st));
+                if (redeem <= 0) {
+                    frappe.msgprint("Ingresa un monto mayor que cero para aplicar el certificado.");
+                    return;
+                }
+                st.giftCardCode = vals.code;
+                st.giftCardMaskedCode = gc.masked_code;
+                st.tenderedBuffer = "";
                 st.giftCardAmount = redeem;
-                frappe.show_alert({ message: `Tarjeta ${gc.card_code} validada (${this.formatMoney(redeem)})`, indicator: "green" });
+                frappe.show_alert({ message: `Certificado ${gc.masked_code} validado (${this.formatMoney(redeem)})`, indicator: "green" });
                 this.render();
-            }, "Redimir Tarjeta de Regalo", "Validar");
+            }, "Canjear Certificado de Regalo", "Validar");
             return;
         }
         if (action === "pay-screen-loyalty") {
@@ -3627,32 +3913,32 @@ class LeafRestaurantPOS {
         }
         if (action === "pay-screen-validate") {
             this.recalculateLocalTotals();
-            const grand = Number(this.currentOrder.grand_total || 0);
-            const caiDefault = this.currentOrder.cai || this.bootstrap?.fiscal_defaults?.cai || "3A8F9E-12B4C6-78D0E2-9F1A3B-45C6D8-01";
-            const dueCaiDefault = this.currentOrder.due_date_cai || this.bootstrap?.fiscal_defaults?.due_date_cai || "2026-12-31";
-            const authRangeDefault = this.bootstrap?.fiscal_defaults?.authorized_range || "000-001-01-00000001 al 000-001-01-00050000";
-
-            const res = await frappe.call({
-                method: "restaurant.pos.pay_and_invoice_order",
-                args: {
-                    order_name: this.currentOrder.name,
-                    customer: this.currentOrder.customer,
-                    tax_id: this.currentOrder.tax_id || "",
-                    cai: caiDefault,
-                    due_date_cai: dueCaiDefault,
-                    authorized_range: authRangeDefault,
-                    tip_percentage: this.currentOrder.tip_percentage || 0,
-                    tip_amount: this.currentOrder.tip_amount || 0,
-                    global_discount_percentage: st.globalDiscountPct || 0,
-                    coupon_code: st.couponCode || "",
-                    gift_card_code: st.giftCardCode || "",
-                    gift_card_amount: st.giftCardAmount || 0,
-                    loyalty_points: st.loyaltyPoints || 0,
-                    payments: [{ mode_of_payment: st.selectedMop || "Efectivo", amount: grand }],
-                },
-                freeze: true,
-                freeze_message: "Emitiendo Factura Fiscal SAR y registrando pago...",
+            const summary = this.paymentScreenSummary(st);
+            if (summary.remaining > 0) {
+                frappe.msgprint(`Falta cobrar ${this.formatMoney(summary.remaining)}. Agrega otro método de pago.`);
+                return;
+            }
+            if (summary.cashShortForChange) {
+                frappe.msgprint("Solo el efectivo puede dar cambio. Cobra con tarjeta o transferencia solo el saldo pendiente y el resto en efectivo.");
+                return;
+            }
+            const payments = (st.payments || [])
+                .filter(p => Number(p.amount || 0) > 0)
+                .map(p => ({ mode_of_payment: p.mode_of_payment, amount: this.roundMoney(p.amount) }));
+            const res = await this.submitCheckout({
+                order_name: this.currentOrder.name,
+                customer: this.currentOrder.customer,
+                tax_id: this.currentOrder.tax_id || "",
+                tip_percentage: this.currentOrder.tip_percentage || 0,
+                tip_amount: this.currentOrder.tip_amount || 0,
+                global_discount_percentage: st.globalDiscountPct || 0,
+                coupon_code: st.couponCode || "",
+                gift_card_code: st.giftCardCode || "",
+                gift_card_amount: st.giftCardAmount || 0,
+                loyalty_points: st.loyaltyPoints || 0,
+                payments,
             });
+            if (!res) return;
 
             const invoice = res.message.invoice;
             const finishedOrder = res.message.order;
@@ -3723,11 +4009,9 @@ class LeafRestaurantPOS {
     }
 
     async openFiscalPaymentModal() {
+        this.recalculateLocalTotals();
         const customers = this.bootstrap?.customers || [];
         const mops = this.bootstrap?.modes_of_payment || [{ name: "Efectivo" }, { name: "Tarjetas de credito" }, { name: "Transferencia bancaria" }];
-        const caiDefault = this.currentOrder.cai || this.bootstrap?.fiscal_defaults?.cai || "3A8F9E-12B4C6-78D0E2-9F1A3B-45C6D8-01";
-        const dueCaiDefault = this.currentOrder.due_date_cai || this.bootstrap?.fiscal_defaults?.due_date_cai || "2026-12-31";
-        const authRangeDefault = this.bootstrap?.fiscal_defaults?.authorized_range || "000-001-01-00000001 al 000-001-01-00050000";
 
         const backdrop = this.createModal(
             `Facturación Fiscal SAR y Pago · ${this.escape(this.currentOrder.order_name)}`,
@@ -3737,7 +4021,13 @@ class LeafRestaurantPOS {
                         <label>Cliente a facturar *</label>
                         <select data-pay-customer>
                             ${customers.map(c => `
-                                <option value="${this.escape(c.name)}" data-rtn="${this.escape(c.tax_id || "")}" ${this.currentOrder.customer === c.name ? "selected" : ""}>
+                                <option value="${this.escape(c.name)}"
+                                    data-rtn="${this.escape(c.tax_id || "")}"
+                                    data-tax-cat="${this.escape(c.tax_category || "Contribuyente")}"
+                                    data-cr-exo="${this.escape(c.custom_constancia_exonerado || "")}"
+                                    data-carnet="${this.escape(c.custom_carnet_diplomatico || "")}"
+                                    data-reg-sag="${this.escape(c.custom_registro_sag || "")}"
+                                    ${this.currentOrder.customer === c.name ? "selected" : ""}>
                                     ${this.escape(c.customer_name)}
                                 </option>
                             `).join("")}
@@ -3749,21 +4039,7 @@ class LeafRestaurantPOS {
                     </div>
                 </div>
 
-                <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:12px;">
-                    <div class="rpos-field">
-                        <label>CAI SAR Activo</label>
-                        <input type="text" data-pay-cai value="${this.escape(caiDefault)}">
-                    </div>
-                    <div class="rpos-field">
-                        <label>Fecha límite CAI</label>
-                        <input type="date" data-pay-due-cai value="${this.escape(dueCaiDefault)}">
-                    </div>
-                </div>
-
-                <div class="rpos-field">
-                    <label>Rango Autorizado de Facturación SAR</label>
-                    <input type="text" data-pay-auth-range value="${this.escape(authRangeDefault)}">
-                </div>
+                <p>ERPNext asigna el CAI y el folio al emitir la factura.</p>
 
                 <div style="display:grid;grid-template-columns:${this.getRposConfig().tips_enabled !== 0 ? "1fr 1fr" : "1fr"};gap:12px;">
                     <div class="rpos-field">
@@ -3791,6 +4067,30 @@ class LeafRestaurantPOS {
                     </div>
                 </div>
 
+                <div style="margin:6px 0;">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;">
+                        <input type="checkbox" data-pay-is-exo> Factura Exonerada (OC Exenta / Constancia SAR / Reg. Sec. Agro)
+                    </label>
+                    <div data-pay-exo-box style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;padding:10px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:6px;">
+                        <div class="rpos-field" style="margin:0;">
+                            <label>No. OC Exenta</label>
+                            <input type="text" data-pay-oc-exenta placeholder="Opcional">
+                        </div>
+                        <div class="rpos-field" style="margin:0;">
+                            <label>No. CR Exonerado</label>
+                            <input type="text" data-pay-cr-exo placeholder="Constancia Exonerados">
+                        </div>
+                        <div class="rpos-field" style="margin:0;">
+                            <label>No. Reg. Sec. Agro (SAG)</label>
+                            <input type="text" data-pay-reg-sag placeholder="Registro SAG">
+                        </div>
+                        <div class="rpos-field" style="margin:0;">
+                            <label>No. Carnet Diplomático</label>
+                            <input type="text" data-pay-carnet placeholder="Opcional">
+                        </div>
+                    </div>
+                </div>
+
                 <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-top:6px;">
                     <div style="display:flex;justify-content:space-between;font-size:13px;color:#475569;">
                         <span>Subtotal gravado / exento:</span>
@@ -3815,25 +4115,54 @@ class LeafRestaurantPOS {
 
         const custSel = backdrop.querySelector("[data-pay-customer]");
         const rtnInp = backdrop.querySelector("[data-pay-rtn]");
+        const exoChk = backdrop.querySelector("[data-pay-is-exo]");
+        const exoBox = backdrop.querySelector("[data-pay-exo-box]");
+        const ocInp = backdrop.querySelector("[data-pay-oc-exenta]");
+        const crInp = backdrop.querySelector("[data-pay-cr-exo]");
+        const sagInp = backdrop.querySelector("[data-pay-reg-sag]");
+        const carnetInp = backdrop.querySelector("[data-pay-carnet]");
         const tipInp = backdrop.querySelector("[data-pay-tip]");
         const tenderedInp = backdrop.querySelector("[data-pay-tendered]");
         const changeInp = backdrop.querySelector("[data-pay-change]");
         const grandLbl = backdrop.querySelector("[data-pay-grand-label]");
 
+        const syncCustomerExo = () => {
+            const opt = custSel.selectedOptions[0];
+            if (!opt) return;
+            if (opt.dataset.rtn !== undefined) rtnInp.value = opt.dataset.rtn || "";
+            const isExo = (opt.dataset.taxCat || "") === "Exonerado";
+            exoChk.checked = isExo;
+            exoBox.style.display = isExo ? "grid" : "none";
+            crInp.value = isExo ? (opt.dataset.crExo || "") : "";
+            sagInp.value = isExo ? (opt.dataset.regSag || "") : "";
+            carnetInp.value = isExo ? (opt.dataset.carnet || "") : "";
+            if (typeof refreshPaymentMath === "function") {
+                const { grand } = refreshPaymentMath();
+                tenderedInp.value = grand.toFixed(2);
+                refreshPaymentMath();
+            }
+        };
+
         const refreshPaymentMath = () => {
-            const tip = Math.max(0, Number(tipInp.value || 0));
-            const grand = Number((this.currentOrder.subtotal + this.currentOrder.tax_amount + tip).toFixed(2));
+            const tip = this.roundMoney(Math.max(0, Number(tipInp.value || 0)));
+            const effectiveTax = exoChk.checked ? 0 : this.roundMoney(this.currentOrder.tax_amount || 0);
+            const grand = this.roundMoney(this.roundMoney(this.currentOrder.subtotal || 0) + effectiveTax + tip);
             grandLbl.textContent = this.formatMoney(grand);
             const tendered = Math.max(0, Number(tenderedInp.value || 0));
-            const change = Math.max(0, Number((tendered - grand).toFixed(2)));
+            const change = Math.max(0, this.roundMoney(tendered - grand));
             changeInp.value = this.formatMoney(change);
             return { tip, grand, tendered };
         };
 
-        custSel.addEventListener("change", () => {
-            const opt = custSel.selectedOptions[0];
-            if (opt?.dataset?.rtn) rtnInp.value = opt.dataset.rtn;
+        exoChk.addEventListener("change", () => {
+            exoBox.style.display = exoChk.checked ? "grid" : "none";
+            const { grand } = refreshPaymentMath();
+            tenderedInp.value = grand.toFixed(2);
+            refreshPaymentMath();
         });
+        syncCustomerExo();
+
+        custSel.addEventListener("change", syncCustomerExo);
         tipInp.addEventListener("input", () => {
             const { grand } = refreshPaymentMath();
             tenderedInp.value = grand.toFixed(2);
@@ -3841,95 +4170,78 @@ class LeafRestaurantPOS {
         });
         tenderedInp.addEventListener("input", refreshPaymentMath);
 
-        backdrop.querySelector("[data-pay-submit]").addEventListener("click", async () => {
+        const paySubmitBtn = backdrop.querySelector("[data-pay-submit]");
+        paySubmitBtn.addEventListener("click", async () => {
+            if (this.payBusy || paySubmitBtn.disabled) return;
             const { tip, grand, tendered } = refreshPaymentMath();
             if (tendered < grand) {
                 frappe.msgprint("El monto recibido no puede ser menor al total de la factura.");
                 return;
             }
             const mop = backdrop.querySelector("[data-pay-mop]").value;
-            const res = await frappe.call({
-                method: "restaurant.pos.pay_and_invoice_order",
-                args: {
+            this.payBusy = true;
+            paySubmitBtn.disabled = true;
+            try {
+                const res = await this.submitCheckout({
                     order_name: this.currentOrder.name,
                     customer: custSel.value,
                     tax_id: rtnInp.value.trim(),
-                    cai: backdrop.querySelector("[data-pay-cai]").value.trim(),
-                    due_date_cai: backdrop.querySelector("[data-pay-due-cai]").value,
-                    authorized_range: backdrop.querySelector("[data-pay-auth-range]").value.trim(),
                     tip_percentage: 0,
                     tip_amount: tip,
-                    payments: [{ mode_of_payment: mop, amount: grand }],
-                },
-                freeze: true,
-                freeze_message: "Emitiendo Factura Fiscal SAR y registrando pago...",
-            });
+                    tax_category: exoChk.checked ? "Exonerado" : "Contribuyente",
+                    custom_orden_compra_exenta: exoChk.checked ? ocInp.value.trim() : "",
+                    custom_constancia_exonerado: exoChk.checked ? crInp.value.trim() : "",
+                    custom_registro_sag: exoChk.checked ? sagInp.value.trim() : "",
+                    custom_carnet_diplomatico: exoChk.checked ? carnetInp.value.trim() : "",
+                    payments: tendered > 0 ? [{ mode_of_payment: mop, amount: tendered }] : [],
+                });
+                if (!res) return;
 
-            backdrop.remove();
-            const invoice = res.message.invoice;
-            const finishedOrder = res.message.order;
-            this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
-            this.upsertOrderInBootstrap(finishedOrder);
-            if (this.paymentScreenState) {
-                this.paymentScreenState.step = "done";
-                this.paymentScreenState.invoice = invoice;
-                this.paymentScreenState.finishedOrder = finishedOrder;
-                this.render();
-            } else {
-                this.currentOrder = this.createBlankOrder();
-                this.selectedLineIndex = -1;
-                this.render();
-                this.showInvoiceReceiptModal(invoice, finishedOrder);
+                backdrop.remove();
+                const invoice = res.message.invoice;
+                const finishedOrder = res.message.order;
+                this.bootstrap.areas = res.message.areas || this.bootstrap.areas;
+                this.upsertOrderInBootstrap(finishedOrder);
+                if (this.paymentScreenState) {
+                    this.paymentScreenState.step = "done";
+                    this.paymentScreenState.invoice = invoice;
+                    this.paymentScreenState.finishedOrder = finishedOrder;
+                    this.render();
+                } else {
+                    this.currentOrder = this.createBlankOrder();
+                    this.selectedLineIndex = -1;
+                    this.render();
+                    this.showInvoiceReceiptModal(invoice, finishedOrder);
+                }
+            } finally {
+                this.payBusy = false;
+                paySubmitBtn.disabled = false;
             }
         });
     }
 
     showInvoiceReceiptModal(invoice, order) {
+        const printFormat = invoice?.print_format || this.getActivePosProfileObj().print_format || "Ticket";
+        const baseUrl = frappe.urllib.get_base_url();
+        const previewUrl = `${baseUrl}/printview?doctype=${encodeURIComponent("Sales Invoice")}&name=${encodeURIComponent(invoice.name)}&format=${encodeURIComponent(printFormat)}&no_letterhead=1`;
         const backdrop = this.createModal(
-            `Factura Fiscal Emitida · ${this.escape(invoice.name)}`,
+            `Factura Fiscal SAR · ${this.escape(invoice.name)}`,
             `
-                <div class="rpos-receipt-paper" id="rpos-printable-invoice">
-                    <h4>${this.escape(invoice.company)}</h4>
-                    <div style="text-align:center;font-size:11.5px;">RTN Empresa: ${this.escape(invoice.company_tax_id)}</div>
-                    <div style="text-align:center;font-weight:800;margin:6px 0;padding:3px;background:#dcfce7;border:1px solid #86efac;">
-                        FACTURA FISCAL SAR: ${this.escape(invoice.name)}
-                    </div>
-                    <div><strong>CAI:</strong> ${this.escape(invoice.cai)}</div>
-                    <div><strong>Fecha Límite Emisión:</strong> ${this.escape(invoice.due_date_cai)}</div>
-                    ${invoice.authorized_range ? `<div><strong>Rango Autorizado:</strong> ${this.escape(invoice.authorized_range)}</div>` : ""}
-                    <div><strong>Fecha:</strong> ${this.escape(invoice.posting_date)}</div>
-                    <div><strong>Cuenta / Mesa:</strong> ${this.escape(order.order_name)} ${order.table_label ? `(Mesa ${this.escape(order.table_label)})` : ""}</div>
-                    <div><strong>Mesero:</strong> ${this.escape(order.waiter_name || "General")}</div>
-                    <div><strong>Cliente:</strong> ${this.escape(invoice.customer_name)}</div>
-                    <div><strong>RTN Cliente:</strong> ${this.escape(invoice.tax_id || "CONSUMIDOR FINAL")}</div>
-                    <div class="rpos-receipt-hr"></div>
-                    ${(order.items || []).map(it => `
-                        <div style="display:flex;justify-content:space-between;font-weight:700;">
-                            <span>${it.qty} x ${this.escape(it.item_name)}</span>
-                            <span>${this.formatMoney(it.amount)}</span>
-                        </div>
-                    `).join("")}
-                    <div class="rpos-receipt-hr"></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Importe Exonerado:</span><span>${this.formatMoney(invoice.exonerated_amount)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Importe Exento:</span><span>${this.formatMoney(invoice.exempt_amount)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Importe Gravado 15%:</span><span>${this.formatMoney(invoice.taxed_amount_15)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Importe Gravado 18%:</span><span>${this.formatMoney(invoice.taxed_amount_18)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>ISV 15%:</span><span>${this.formatMoney(invoice.isv_15)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>ISV 18%:</span><span>${this.formatMoney(invoice.isv_18)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Servicio / Propina:</span><span>${this.formatMoney(invoice.tip_amount)}</span></div>
-                    <div class="rpos-receipt-hr"></div>
-                    <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:800;">
-                        <span>TOTAL FACTURADO:</span>
-                        <span>${this.formatMoney(invoice.grand_total)}</span>
-                    </div>
+                <div style="display:flex;justify-content:center;background:#e2e8f0;padding:12px;border-radius:8px;max-height:70vh;overflow:auto;">
+                    <iframe
+                        id="rpos-sar-ticket-frame"
+                        src="${this.escape(previewUrl)}"
+                        title="Ticket SAR ${this.escape(invoice.name)}"
+                        style="width:330px;min-height:540px;height:66vh;border:1px solid #cbd5e1;background:#ffffff;box-shadow:0 4px 16px rgba(15,23,42,0.12);"
+                    ></iframe>
                 </div>
             `,
             `
                 <button type="button" class="rpos-btn-secondary" data-inv-desk>Ver en ERPNext</button>
-                <button type="button" class="rpos-btn-primary" data-inv-print>🖨 Imprimir Factura</button>
-                <button type="button" class="rpos-btn-green" data-modal-close>Nueva Venta</button>
+                <button type="button" class="rpos-btn-primary" data-inv-print>🖨 Imprimir Factura SAR</button>
+                <button type="button" class="rpos-btn-green" data-modal-close>${this.paymentScreenState?.step === "done" ? "Cerrar" : "Continuar"}</button>
             `,
-            "520px"
+            "460px"
         );
 
         backdrop.querySelector("[data-inv-desk]").addEventListener("click", () => {
@@ -3937,14 +4249,17 @@ class LeafRestaurantPOS {
             frappe.set_route("Form", "Sales Invoice", invoice.name);
         });
         backdrop.querySelector("[data-inv-print]").addEventListener("click", () => {
-            const html = backdrop.querySelector("#rpos-printable-invoice").outerHTML;
-            const win = window.open("", "_blank", "width=420,height=680");
-            if (win) {
-                win.document.write(`<html><head><title>Factura ${this.escape(invoice.name)}</title></head><body style="font-family:monospace;padding:12px;">${html}</body></html>`);
-                win.document.close();
-                win.focus();
-                win.print();
+            const frame = backdrop.querySelector("#rpos-sar-ticket-frame");
+            try {
+                if (frame?.contentWindow) {
+                    frame.contentWindow.focus();
+                    frame.contentWindow.print();
+                    return;
+                }
+            } catch (e) {
+                // Fallback to new window printview if iframe print is blocked.
             }
+            this.openPosaPrintView("Sales Invoice", invoice.name, printFormat, 1);
         });
     }
 
@@ -4040,42 +4355,49 @@ class LeafRestaurantPOS {
         });
     }
 
-    resetCajaForNextOrder() {
+    resetCajaForNextOrder(render = true) {
         this.currentOrder = this.createBlankOrder();
         this.selectedLineIndex = -1;
         this.numpadBuffer = "";
         this.selectedOrderPreviewName = "";
-        this.render();
+        if (render) this.render();
     }
 
     async sendToKdsOnly() {
+        if (this.kdsSendBusy) return;
         if (!this.currentOrder.items.length) {
             frappe.msgprint("Agrega platillos o bebidas antes de enviar al Monitor de Cocina (KDS).");
             return;
         }
-        await this.persistCurrentOrderSilently();
+        this.kdsSendBusy = true;
+        try {
+            const saved = await this.persistCurrentOrderSilently();
+            if (!saved) return;
 
-        const hasPending = (this.currentOrder.items || []).some(row => (row.kds_status || "Pendiente") === "Pendiente");
-        const res = await frappe.call({
-            method: "restaurant.pos.send_order_to_kitchen",
-            args: {
-                order_name: this.currentOrder.name,
-                station: "ALL",
-                include_sent: hasPending ? 0 : 1,
-            },
-            freeze: true,
-            freeze_message: "Enviando orden al Monitor de Cocina (KDS)...",
-        });
-        const sentOrder = res.message.order;
-        if (res.message.areas) {
-            this.bootstrap.areas = res.message.areas;
+            const hasPending = (this.currentOrder.items || []).some(row => (row.kds_status || "Pendiente") === "Pendiente");
+            const res = await frappe.call({
+                method: "restaurant.pos.send_order_to_kitchen",
+                args: {
+                    order_name: this.currentOrder.name,
+                    station: "ALL",
+                    include_sent: hasPending ? 0 : 1,
+                },
+                freeze: true,
+                freeze_message: "Enviando orden al Monitor de Cocina (KDS)...",
+            });
+            const sentOrder = res.message.order;
+            if (res.message.areas) {
+                this.bootstrap.areas = res.message.areas;
+            }
+            this.upsertOrderInBootstrap(sentOrder);
+            this.resetCajaForNextOrder();
+            frappe.show_alert({
+                message: `Orden "${sentOrder.order_name}" enviada al Monitor de Cocina (KDS). Punto de venta listo para nuevo pedido.`,
+                indicator: "green",
+            });
+        } finally {
+            this.kdsSendBusy = false;
         }
-        this.upsertOrderInBootstrap(sentOrder);
-        this.resetCajaForNextOrder();
-        frappe.show_alert({
-            message: `Orden "${sentOrder.order_name}" enviada al Monitor de Cocina (KDS). Punto de venta listo para nuevo pedido.`,
-            indicator: "green",
-        });
     }
 
     async openCommandModal() {
@@ -4083,7 +4405,7 @@ class LeafRestaurantPOS {
             frappe.msgprint("Agrega platillos antes de comandar.");
             return;
         }
-        await this.persistCurrentOrderSilently();
+        if (!(await this.persistCurrentOrderSilently())) return;
 
         const pendingByStation = {};
         let pendingTotal = 0;
@@ -4163,10 +4485,6 @@ class LeafRestaurantPOS {
         });
     }
 
-    async sendToKitchen() {
-        return this.sendToKdsOnly();
-    }
-
     printCommandTickets(stations, sentAt, orderOverride = null) {
         const order = orderOverride || this.currentOrder;
         const tickets = Object.entries(stations).map(([station, lines]) => `
@@ -4193,21 +4511,6 @@ class LeafRestaurantPOS {
     }
 
     /* Acciones adicionales: Dividir, Transferir, Nota cliente, Cancelar, Menú POS */
-    async prepareOrderOperation() {
-        if (this.currentOrder.status !== "En curso" || !this.currentOrder.items?.length) {
-            frappe.msgprint("Selecciona una cuenta en curso con platillos.");
-            return null;
-        }
-        const saved = await frappe.call({ method: "restaurant.pos.save_pos_order", type: "POST", args: { order: this.currentOrder }, freeze: true, freeze_message: "Guardando la cuenta…" });
-        if (!saved.message?.order) return null;
-        this.currentOrder = saved.message.order;
-        this.upsertOrderInBootstrap(this.currentOrder);
-        const result = await frappe.call({ method: "restaurant.pos.get_order_operation_context", args: { order_name: this.currentOrder.name } });
-        this.operationContext = result.message;
-        this.currentOrder = result.message.order;
-        return this.operationContext;
-    }
-
     async openSplitOrderModal() {
         if (this.operationBusy) return;
         if (this.currentOrder.status !== "En curso" || !this.currentOrder.items?.length) {
@@ -4217,7 +4520,7 @@ class LeafRestaurantPOS {
         this.operationBusy = true;
         try {
             if (!this.currentOrder.name) {
-                await this.persistCurrentOrderSilently();
+                if (!(await this.persistCurrentOrderSilently())) return;
             }
             this.operationContext = {
                 order: this.currentOrder,
@@ -4657,7 +4960,7 @@ class LeafRestaurantPOS {
         backdrop.querySelector("[data-cust-note-save]").addEventListener("click", async () => {
             this.currentOrder.customer_note = backdrop.querySelector("[data-cust-note-txt]").value.trim();
             backdrop.remove();
-            await this.persistCurrentOrderSilently();
+            if (!(await this.persistCurrentOrderSilently())) return;
         });
     }
 
@@ -4682,7 +4985,7 @@ class LeafRestaurantPOS {
         backdrop.querySelector("[data-pl-save]").addEventListener("click", async () => {
             this.currentOrder.selling_price_list = backdrop.querySelector("[data-pl-select]").value;
             backdrop.remove();
-            await this.persistCurrentOrderSilently();
+            if (!(await this.persistCurrentOrderSilently())) return;
         });
     }
 
@@ -4929,214 +5232,7 @@ class LeafRestaurantPOS {
             logo_url: bootstrapIdle.logo_url || rposCfg.idle_wallpaper_logo_url || this.bootstrap?.company?.company_logo || "",
             show_clock: bootstrapIdle.show_clock !== undefined ? Boolean(bootstrapIdle.show_clock) : (rposCfg.idle_wallpaper_show_clock !== undefined ? Boolean(rposCfg.idle_wallpaper_show_clock) : true),
         };
-        try {
-            const raw = window.localStorage?.getItem("rpos_wallpaper_settings");
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                return Object.assign({}, defaults, parsed);
-            }
-        } catch (e) {
-            // Use defaults on storage access restriction
-        }
         return defaults;
-    }
-
-    openSettingsModal() {
-        const settings = this.getWallpaperSettings();
-        const companyName = this.bootstrap?.company?.name || "LEAF RESTAURANT";
-        const defaultLogo = this.bootstrap?.company?.company_logo || "";
-
-        const bodyHtml = `
-            <div class="rpos-settings-container">
-                <div class="rpos-settings-card">
-                    <div class="rpos-settings-card-header">
-                        <div class="rpos-settings-card-icon">
-                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-                                <circle cx="8.5" cy="8.5" r="1.5"/>
-                                <polyline points="21 15 16 10 5 21"/>
-                            </svg>
-                        </div>
-                        <div>
-                            <h4 style="margin:0;font-size:16px;font-weight:700;color:#0f172a;">Wallpaper / Protector por Inactividad</h4>
-                            <p style="margin:2px 0 0;font-size:12.5px;color:#64748b;">Configura el tiempo sin manipulación, la imagen de fondo y el logotipo corporativo centrado.</p>
-                        </div>
-                    </div>
-
-                    <div class="rpos-settings-body" style="display:flex;flex-direction:column;gap:16px;margin-top:16px;">
-                        <!-- Switch Activar -->
-                        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
-                            <div>
-                                <label style="margin:0;font-weight:600;font-size:14px;color:#1e293b;cursor:pointer;" for="rpos-set-wp-enabled">Activar protector de pantalla por inactividad</label>
-                                <div style="font-size:12px;color:#64748b;">Muestra el wallpaper cuando el POS no reciba manipulación del usuario.</div>
-                            </div>
-                            <input type="checkbox" id="rpos-set-wp-enabled" style="width:20px;height:20px;cursor:pointer;accent-color:#714b67;" ${settings.enabled ? "checked" : ""}>
-                        </div>
-
-                        <!-- Tiempo de inactividad -->
-                        <div class="rpos-form-group">
-                            <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:6px;">Tiempo de inactividad antes de activarse</label>
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <input type="number" id="rpos-set-wp-minutes" min="0.5" max="180" step="0.5" value="${settings.idle_minutes || 2}" style="width:100px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;font-weight:700;color:#0f172a;">
-                                <span style="font-size:13.5px;font-weight:500;color:#475569;">minuto(s) sin manipulación</span>
-                            </div>
-                            <div style="font-size:11.5px;color:#64748b;margin-top:4px;">Define cuánto tiempo puede estar el punto de venta sin tocarse (ej. 2 min = 120s).</div>
-                        </div>
-
-                        <!-- Imagen de Fondo -->
-                        <div class="rpos-form-group">
-                            <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:6px;">Imagen de Fondo del Wallpaper</label>
-                            <div style="display:flex;gap:10px;align-items:center;">
-                                <input type="text" id="rpos-set-wp-bg" value="${this.escape(settings.background_url || "/assets/restaurant/images/background-light.svg")}" placeholder="/assets/restaurant/images/background-light.svg" style="flex:1;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
-                                <button type="button" class="rpos-btn-soft" data-action="upload-wp-bg" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;font-size:13px;">
-                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                                    Adjuntar imagen
-                                </button>
-                            </div>
-                            <div style="font-size:11.5px;color:#64748b;margin-top:4px;">Ruta estática (ej. /assets/restaurant/images/background-light.svg) o haz clic en "Adjuntar imagen" para subir tu propio SVG o foto.</div>
-                        </div>
-
-                        <!-- Logotipo centrado -->
-                        <div class="rpos-form-group">
-                            <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:6px;">Logotipo de la Empresa (Centrado)</label>
-                            <div style="display:flex;gap:10px;align-items:center;">
-                                <input type="text" id="rpos-set-wp-logo" value="${this.escape(settings.logo_url || defaultLogo)}" placeholder="URL o archivo del logotipo corporativo" style="flex:1;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
-                                <button type="button" class="rpos-btn-soft" data-action="upload-wp-logo" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;font-size:13px;">
-                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                                    Subir logo
-                                </button>
-                            </div>
-                            <div style="font-size:11.5px;color:#64748b;margin-top:4px;">Este logotipo aparecerá centrado en la pantalla de wallpaper mientras el POS esté en reposo.</div>
-                        </div>
-
-                        <!-- Vista previa -->
-                        <div class="rpos-form-group">
-                            <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:6px;">Vista previa del Wallpaper</label>
-                            <div id="rpos-wp-preview-box" style="height:160px;border-radius:8px;border:1px solid #cbd5e1;overflow:hidden;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f1f5f9;background-size:cover;background-position:center;transition:background 0.2s ease;">
-                                <img id="rpos-wp-preview-logo-img" src="" alt="Logo" style="max-width:180px;max-height:80px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.18));display:none;">
-                                <div id="rpos-wp-preview-fallback-badge" style="display:flex;align-items:center;gap:8px;padding:8px 18px;background:rgba(255,255,255,0.9);border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);display:none;">
-                                    <span class="rpos-brand-leaf" aria-hidden="true" style="display:inline-flex;width:24px;height:24px;">${this.brandLeafLogoHtml()}</span>
-                                    <span style="font-weight:800;font-size:15px;color:#1e293b;">${this.escape(companyName)}</span>
-                                </div>
-                                <div style="position:absolute;bottom:8px;padding:3px 12px;background:rgba(255,255,255,0.85);backdrop-filter:blur(4px);border-radius:12px;font-size:11px;font-weight:600;color:#475569;">Vista previa en miniatura</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
-
-        const footerHtml = `
-            <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;flex-wrap:wrap;">
-                <button type="button" class="rpos-btn-soft" data-action="test-wallpaper-now" style="display:inline-flex;align-items:center;gap:6px;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-                    Probar protector ahora
-                </button>
-                <div style="display:flex;align-items:center;gap:10px;">
-                    <button type="button" class="rpos-btn-soft" data-modal-close>Descartar</button>
-                    <button type="button" class="rpos-btn-primary" data-action="save-wallpaper-settings" style="background:#714b67;border-color:#714b67;">Guardar configuración</button>
-                </div>
-            </div>
-        `;
-
-        const backdrop = this.createModal("Configuraciones del Punto de Venta", bodyHtml, footerHtml, "740px");
-
-        const updatePreview = () => {
-            const bgVal = backdrop.querySelector("#rpos-set-wp-bg")?.value?.trim() || "";
-            const logoVal = backdrop.querySelector("#rpos-set-wp-logo")?.value?.trim() || "";
-            const previewBox = backdrop.querySelector("#rpos-wp-preview-box");
-            const previewLogo = backdrop.querySelector("#rpos-wp-preview-logo-img");
-            const fallbackBadge = backdrop.querySelector("#rpos-wp-preview-fallback-badge");
-
-            if (previewBox) {
-                if (bgVal) {
-                    previewBox.style.backgroundImage = `url("${bgVal}")`;
-                } else {
-                    previewBox.style.backgroundImage = "none";
-                    previewBox.style.backgroundColor = "#f1f5f9";
-                }
-            }
-
-            if (logoVal) {
-                if (previewLogo) {
-                    previewLogo.src = logoVal;
-                    previewLogo.style.display = "block";
-                }
-                if (fallbackBadge) fallbackBadge.style.display = "none";
-            } else {
-                if (previewLogo) previewLogo.style.display = "none";
-                if (fallbackBadge) fallbackBadge.style.display = "flex";
-            }
-        };
-
-        updatePreview();
-
-        backdrop.querySelector("#rpos-set-wp-bg")?.addEventListener("input", updatePreview);
-        backdrop.querySelector("#rpos-set-wp-logo")?.addEventListener("input", updatePreview);
-
-        // Upload background image via native Frappe FileUploader
-        backdrop.querySelector('[data-action="upload-wp-bg"]')?.addEventListener("click", () => {
-            new frappe.ui.FileUploader({
-                make_attachments_public: 1,
-                on_success: (file_doc) => {
-                    if (file_doc && file_doc.file_url) {
-                        const bgInput = backdrop.querySelector("#rpos-set-wp-bg");
-                        if (bgInput) {
-                            bgInput.value = file_doc.file_url;
-                            updatePreview();
-                        }
-                    }
-                }
-            });
-        });
-
-        // Upload logo image via native Frappe FileUploader
-        backdrop.querySelector('[data-action="upload-wp-logo"]')?.addEventListener("click", () => {
-            new frappe.ui.FileUploader({
-                make_attachments_public: 1,
-                on_success: (file_doc) => {
-                    if (file_doc && file_doc.file_url) {
-                        const logoInput = backdrop.querySelector("#rpos-set-wp-logo");
-                        if (logoInput) {
-                            logoInput.value = file_doc.file_url;
-                            updatePreview();
-                        }
-                    }
-                }
-            });
-        });
-
-        // Test screensaver now
-        backdrop.querySelector('[data-action="test-wallpaper-now"]')?.addEventListener("click", () => {
-            const tempSettings = {
-                enabled: true,
-                idle_minutes: Number(backdrop.querySelector("#rpos-set-wp-minutes")?.value || 2),
-                background_url: backdrop.querySelector("#rpos-set-wp-bg")?.value?.trim() || "/assets/restaurant/images/background-light.svg",
-                logo_url: backdrop.querySelector("#rpos-set-wp-logo")?.value?.trim() || "",
-            };
-            this.showIdleWallpaper(tempSettings);
-        });
-
-        // Save settings
-        backdrop.querySelector('[data-action="save-wallpaper-settings"]')?.addEventListener("click", () => {
-            const newSettings = {
-                enabled: Boolean(backdrop.querySelector("#rpos-set-wp-enabled")?.checked),
-                idle_minutes: Math.max(0.1, Number(backdrop.querySelector("#rpos-set-wp-minutes")?.value || 2)),
-                background_url: backdrop.querySelector("#rpos-set-wp-bg")?.value?.trim() || "/assets/restaurant/images/background-light.svg",
-                logo_url: backdrop.querySelector("#rpos-set-wp-logo")?.value?.trim() || "",
-            };
-            try {
-                window.localStorage?.setItem("rpos_wallpaper_settings", JSON.stringify(newSettings));
-            } catch (e) {
-                // Ignore storage limits
-            }
-            this.resetIdleTimer();
-            backdrop.remove();
-            frappe.show_alert({
-                message: "Configuración de wallpaper guardada exitosamente",
-                indicator: "green",
-            }, 4);
-        });
     }
 
     setupIdleWallpaperManager() {
@@ -5420,8 +5516,10 @@ class LeafRestaurantPOS {
     }
 
     getActivePosProfileObj() {
-        const profName = this.bootstrap?.opening_shift?.pos_profile;
-        return (this.bootstrap?.pos_profiles || []).find(p => p.name === profName) || this.bootstrap?.pos_profiles?.[0] || {};
+        const profiles = this.bootstrap?.pos_profiles || [];
+        const shift = this.bootstrap?.opening_shift;
+        if (shift) return profiles.find(p => p.name === shift.pos_profile) || {};
+        return profiles.find(p => p.company === this.bootstrap?.company?.name) || {};
     }
 
     async openCashMovementModal() {
@@ -5856,6 +5954,7 @@ class LeafRestaurantPOS {
                 freeze_message: "Cerrando turno y generando POS Closing Shift...",
             });
             backdrop.remove();
+            const prof = this.getActivePosProfileObj();
             this.bootstrap.opening_shift = null;
             const closingDoc = closeRes.message?.pos_closing_shift;
             frappe.show_alert({
@@ -5864,7 +5963,6 @@ class LeafRestaurantPOS {
                     : "Turno de caja cerrado correctamente",
                 indicator: "green",
             });
-            const prof = this.getActivePosProfileObj();
             const fmt = prof.print_format_for_online || prof.close_pos_format;
             if (closingDoc && fmt) {
                 this.openPosaPrintView("POS Closing Shift", closingDoc, fmt, prof.letter_head);
@@ -6599,58 +6697,65 @@ class LeafRestaurantPOS {
                 }
             });
 
-            footerEl.querySelector("[data-arq-submit]")?.addEventListener("click", async () => {
-                const currentCalc = computeTotals();
-                const paymentDetailsPayload = [];
-                currentCalc.methods.forEach(m => {
-                    if (m.isCash) return;
-                    (methodDetails[m.mode_of_payment] || []).forEach(row => {
-                        const amt = Math.max(0, Number(row.amount || 0));
-                        const posTerm = (row.pos_terminal || "").trim();
-                        const bankName = (row.bank_name || "").trim();
-                        const ref = (row.reference || "").trim();
-                        if (amt > 0 || posTerm || bankName || ref) {
-                            paymentDetailsPayload.push({
-                                mode_of_payment: m.mode_of_payment,
-                                pos_terminal: posTerm,
-                                bank_name: bankName,
-                                reference: ref,
-                                amount: amt,
-                            });
-                        }
+            const arqSubmitBtn = footerEl.querySelector("[data-arq-submit]");
+            arqSubmitBtn?.addEventListener("click", async () => {
+                if (arqSubmitBtn.disabled) return;
+                arqSubmitBtn.disabled = true;
+                try {
+                    const currentCalc = computeTotals();
+                    const paymentDetailsPayload = [];
+                    currentCalc.methods.forEach(m => {
+                        if (m.isCash) return;
+                        (methodDetails[m.mode_of_payment] || []).forEach(row => {
+                            const amt = Math.max(0, Number(row.amount || 0));
+                            const posTerm = (row.pos_terminal || "").trim();
+                            const bankName = (row.bank_name || "").trim();
+                            const ref = (row.reference || "").trim();
+                            if (amt > 0 || posTerm || bankName || ref) {
+                                paymentDetailsPayload.push({
+                                    mode_of_payment: m.mode_of_payment,
+                                    pos_terminal: posTerm,
+                                    bank_name: bankName,
+                                    reference: ref,
+                                    amount: amt,
+                                });
+                            }
+                        });
                     });
-                });
-                const payload = {
-                    pos_opening_shift: snapshot.pos_opening_shift,
-                    count_type: countType,
-                    notes: notesText,
-                    denominations: denomState.map(d => ({
-                        denomination_type: d.denomination_type,
-                        unit_value: d.unit_value,
-                        denomination_label: d.denomination_label,
-                        quantity: Math.max(0, Math.floor(Number(d.quantity || 0))),
-                    })),
-                    payment_methods: currentCalc.methods.map(m => ({
-                        mode_of_payment: m.mode_of_payment,
-                        counted_amount: m.counted_amount,
-                    })),
-                    payment_details: paymentDetailsPayload,
-                };
+                    const payload = {
+                        pos_opening_shift: snapshot.pos_opening_shift,
+                        count_type: countType,
+                        notes: notesText,
+                        denominations: denomState.map(d => ({
+                            denomination_type: d.denomination_type,
+                            unit_value: d.unit_value,
+                            denomination_label: d.denomination_label,
+                            quantity: Math.max(0, Math.floor(Number(d.quantity || 0))),
+                        })),
+                        payment_methods: currentCalc.methods.map(m => ({
+                            mode_of_payment: m.mode_of_payment,
+                            counted_amount: m.counted_amount,
+                        })),
+                        payment_details: paymentDetailsPayload,
+                    };
 
-                const saveRes = await frappe.call({
-                    method: "restaurant.cash_count.save_and_submit_cash_count",
-                    args: { payload },
-                    freeze: true,
-                    freeze_message: countType === "Arqueo de Cierre"
-                        ? "Validando arqueo y cerrando turno POS..."
-                        : "Guardando y validando arqueo parcial...",
-                });
-                if (saveRes.message?.cash_count) {
-                    frappe.show_alert({
-                        message: `Arqueo ${saveRes.message.cash_count.name} guardado (${saveRes.message.cash_count.status}).`,
-                        indicator: "green",
+                    const saveRes = await frappe.call({
+                        method: "restaurant.cash_count.save_and_submit_cash_count",
+                        args: { payload },
+                        freeze: true,
+                        freeze_message: countType === "Arqueo de Cierre"
+                            ? "Validando arqueo y cerrando turno POS..."
+                            : "Guardando y validando arqueo parcial...",
                     });
-                    renderConfirmedState(saveRes.message);
+                    if (saveRes.message?.cash_count) {
+                        frappe.show_alert({
+                            message: `Arqueo ${saveRes.message.cash_count.name} guardado (${saveRes.message.cash_count.status}).`,
+                            indicator: "green",
+                        });
+                        renderConfirmedState(saveRes.message);
+                    }
+                } finally {
+                    arqSubmitBtn.disabled = false;
                 }
             });
 

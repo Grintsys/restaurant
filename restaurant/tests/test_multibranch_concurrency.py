@@ -1,6 +1,5 @@
 """Multi-branch and multi-terminal concurrency tests for Restaurant POS and KDS."""
 
-import unittest
 from uuid import uuid4
 
 import frappe
@@ -8,6 +7,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from restaurant import kds, order_operations, pos
 from restaurant.setup import ensure_link_permissions, ensure_restaurant_roles
+from restaurant.tests.fixtures import item_tax_rows
 
 
 class TestQAMultiBranchConcurrency(FrappeTestCase):
@@ -57,6 +57,7 @@ class TestQAMultiBranchConcurrency(FrappeTestCase):
             "stock_uom": uom,
             "is_stock_item": 0,
             "standard_rate": 120.0,
+            "taxes": item_tax_rows(),
         }).insert(ignore_permissions=True).name
 
     def _make_customer(self):
@@ -79,6 +80,7 @@ class TestQAMultiBranchConcurrency(FrappeTestCase):
         order = frappe.get_doc({
             "doctype": "Restaurant Order",
             "order_name": f"MB-ORD-{self.suffix}",
+            "company": pos._get_order_company(),
             "customer": customer,
             "restaurant_table": table1,
             "items": [{"item_code": item, "qty": 1, "base_rate": 120.0}],
@@ -97,7 +99,6 @@ class TestQAMultiBranchConcurrency(FrappeTestCase):
         with self.assertRaises(frappe.TimestampMismatchError):
             kds._check_expected_stage({"stages": [{"name": "Listo"}], "stage_index": 0}, "En preparación")
 
-    @unittest.expectedFailure
     def test_save_pos_order_requires_fresh_modified_when_updating(self):
         """DEF-MB-003: save_pos_order ignores stale 'modified' if 'expected_modified' is omitted."""
         item = self._make_item()
@@ -105,6 +106,7 @@ class TestQAMultiBranchConcurrency(FrappeTestCase):
         order = frappe.get_doc({
             "doctype": "Restaurant Order",
             "order_name": f"MB-RACE-{self.suffix}",
+            "company": pos._get_order_company(),
             "customer": customer,
             "items": [{"item_code": item, "qty": 1, "base_rate": 120.0}],
         }).insert(ignore_permissions=True)
@@ -118,7 +120,6 @@ class TestQAMultiBranchConcurrency(FrappeTestCase):
                 "items": [{"item_code": item, "qty": 2, "base_rate": 120.0}],
             })
 
-    @unittest.expectedFailure
     def test_transfer_account_blocks_cross_branch_table(self):
         """DEF-MB-008: transfer_account currently allows moving an order to a table in another Branch."""
         branch_a = self._make_branch("SucursalA")
@@ -131,6 +132,7 @@ class TestQAMultiBranchConcurrency(FrappeTestCase):
         order = frappe.get_doc({
             "doctype": "Restaurant Order",
             "order_name": f"MB-XBR-{self.suffix}",
+            "company": pos._get_order_company(),
             "customer": customer,
             "restaurant_table": table_a,
             "items": [{"item_code": item, "qty": 1, "base_rate": 120.0}],

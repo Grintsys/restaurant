@@ -318,22 +318,46 @@ def validate_order(doc):
             )
         )
 
-    doc.subtotal = flt(subtotal, 2)
-    doc.taxed_amount_15 = flt(taxed_15, 2)
-    # Match ERPNext Sales Invoice taxes_and_totals: accumulate taxable net per rate before rounding once.
-    doc.isv_15 = flt(doc.taxed_amount_15 * 0.15, 2)
-    doc.taxed_amount_18 = flt(taxed_18, 2)
-    doc.isv_18 = flt(doc.taxed_amount_18 * 0.18, 2)
-    doc.exempt_amount = flt(exempt, 2)
-    doc.tax_amount = flt(doc.isv_15 + doc.isv_18, 2)
+    from restaurant.catalog.taxes import is_tax_template_inclusive, resolve_sales_tax_template
+
+    resolved_template = resolve_sales_tax_template(
+        doc.company,
+        pos_profile=getattr(doc, "pos_profile", None),
+        customer=getattr(doc, "customer", None),
+        raise_if_missing=False,
+    )
+    tax_inclusive = is_tax_template_inclusive(resolved_template)
+
+    if tax_inclusive:
+        # Menu prices include ISV (standard Honduras Tax with included_in_print_rate = 1).
+        doc.taxed_amount_15 = flt(taxed_15 / 1.15, 2)
+        doc.isv_15 = flt(taxed_15 - doc.taxed_amount_15, 2)
+        doc.taxed_amount_18 = flt(taxed_18 / 1.18, 2)
+        doc.isv_18 = flt(taxed_18 - doc.taxed_amount_18, 2)
+        doc.exempt_amount = flt(exempt, 2)
+        doc.subtotal = flt(doc.taxed_amount_15 + doc.taxed_amount_18 + doc.exempt_amount, 2)
+        doc.tax_amount = flt(doc.isv_15 + doc.isv_18, 2)
+    else:
+        doc.subtotal = flt(subtotal, 2)
+        doc.taxed_amount_15 = flt(taxed_15, 2)
+        # Match ERPNext Sales Invoice taxes_and_totals: accumulate taxable net per rate before rounding once.
+        doc.isv_15 = flt(doc.taxed_amount_15 * 0.15, 2)
+        doc.taxed_amount_18 = flt(taxed_18, 2)
+        doc.isv_18 = flt(doc.taxed_amount_18 * 0.18, 2)
+        doc.exempt_amount = flt(exempt, 2)
+        doc.tax_amount = flt(doc.isv_15 + doc.isv_18, 2)
 
     doc.tip_percentage = max(0.0, min(100.0, flt(doc.tip_percentage, 2)))
+    tip_base = flt(subtotal, 2) if tax_inclusive else doc.subtotal
     if doc.tip_percentage > 0:
-        doc.tip_amount = flt(doc.subtotal * (doc.tip_percentage / 100.0), 2)
+        doc.tip_amount = flt(tip_base * (doc.tip_percentage / 100.0), 2)
     else:
         doc.tip_amount = max(0.0, flt(doc.tip_amount, 2))
 
-    doc.grand_total = flt(doc.subtotal + doc.tax_amount + doc.tip_amount, 2)
+    if tax_inclusive:
+        doc.grand_total = flt(subtotal + doc.tip_amount, 2)
+    else:
+        doc.grand_total = flt(doc.subtotal + doc.tax_amount + doc.tip_amount, 2)
 
 
 def sync_table_status_for_order(doc, deleted=False):

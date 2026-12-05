@@ -10,7 +10,7 @@ classes roll back their own transactions.
 """
 
 import frappe
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, flt, nowdate
 
 QA_CUSTOMER = "Consumidor Final"
 QA_POS_PROFILE = "QA Restaurante"
@@ -197,16 +197,114 @@ def _ensure_stages():
     return created
 
 
+def get_test_tax_account(company, rate=15):
+    """Find an existing liability tax account for tests without mutating production masters."""
+    rate = int(flt(rate))
+    for account_name in (f"Débito Fiscal ISV {rate}%", f"ISV {rate}%", "Débito Fiscal ISV 15%"):
+        name = frappe.db.get_value(
+            "Account",
+            {"company": company, "account_name": account_name, "root_type": "Liability", "is_group": 0, "disabled": 0},
+            "name",
+        )
+        if name:
+            return name
+    name = frappe.db.get_value(
+        "Account",
+        {"company": company, "account_type": "Tax", "root_type": "Liability", "is_group": 0, "disabled": 0},
+        "name",
+    )
+    if name:
+        return name
+    return frappe.db.get_value(
+        "Account",
+        {"company": company, "root_type": "Liability", "is_group": 0, "disabled": 0},
+        "name",
+    )
+
+
+def get_test_item_tax_template(company, rate=15):
+    """Resolve or create an isolated test Item Tax Template aligned with get_test_sales_tax_template."""
+    rate = flt(rate)
+    acc15 = get_test_tax_account(company, 15)
+    acc18 = get_test_tax_account(company, 18)
+    if not acc15:
+        frappe.throw(f"No Liability tax account found for company {company}")
+    accounts = {15: acc15}
+    if acc18 and acc18 != acc15:
+        accounts[18] = acc18
+    expected = {acc: (rate if r == rate else 0.0) for r, acc in accounts.items()}
+    if rate not in accounts and rate > 0:
+        expected = {acc15: rate}
+
+    existing = frappe.get_all(
+        "Item Tax Template",
+        filters={"company": company, "disabled": 0},
+        pluck="name",
+    )
+    for tpl_name in existing:
+        rows = frappe.get_all(
+            "Item Tax Template Detail",
+            filters={"parent": tpl_name, "parenttype": "Item Tax Template"},
+            fields=["tax_type", "tax_rate"],
+        )
+        if rows and {r.tax_type: flt(r.tax_rate) for r in rows} == expected:
+            return tpl_name
+
+    title = "_Test QA EXENTO" if rate == 0 else f"_Test QA ISV {int(rate)}%"
+    existing_qa = frappe.db.get_value("Item Tax Template", {"company": company, "title": title}, "name")
+    if existing_qa:
+        return existing_qa
+    taxes = [{"tax_type": acc, "tax_rate": val} for acc, val in expected.items()]
+    return frappe.get_doc({
+        "doctype": "Item Tax Template",
+        "title": title,
+        "company": company,
+        "taxes": taxes,
+    }).insert(ignore_permissions=True).name
+
+
+def get_test_sales_tax_template(company, included_in_print_rate=0, include_18=False):
+    """Create or return an isolated test Sales Taxes and Charges Template for test assertions."""
+    acc15 = get_test_tax_account(company, 15)
+    acc18 = get_test_tax_account(company, 18) if include_18 else None
+    suffix = ("Incl" if included_in_print_rate else "Neto") + (" Dual" if include_18 else "")
+    title = f"_Test QA ISV {suffix}"
+    existing = frappe.db.get_value("Sales Taxes and Charges Template", {"company": company, "title": title}, "name")
+    if existing:
+        return existing
+    tax_rows = [
+        {
+            "charge_type": "On Net Total",
+            "account_head": acc15,
+            "description": "ISV 15%",
+            "rate": 15,
+            "included_in_print_rate": int(bool(included_in_print_rate)),
+        },
+    ]
+    if acc18 and acc18 != acc15:
+        tax_rows.append({
+            "charge_type": "On Net Total",
+            "account_head": acc18,
+            "description": "ISV 18%",
+            "rate": 18,
+            "included_in_print_rate": int(bool(included_in_print_rate)),
+        })
+    return frappe.get_doc({
+        "doctype": "Sales Taxes and Charges Template",
+        "title": title,
+        "company": company,
+        "is_default": 0,
+        "taxes": tax_rows,
+    }).insert(ignore_permissions=True).name
+
+
 def item_tax_rows(rate=15):
     """Item Tax rows that give a test item an explicit native template for every company."""
-    from restaurant.tax_configuration import get_item_tax_template
-
     rows = []
     for company in frappe.get_all("Company", pluck="name"):
         try:
-            rows.append({"item_tax_template": get_item_tax_template(company, rate, create=True)})
+            rows.append({"item_tax_template": get_test_item_tax_template(company, rate)})
         except frappe.ValidationError:
-            # Companies without Honduras ISV accounts cannot sell restaurant items.
             frappe.clear_messages()
     return rows
 

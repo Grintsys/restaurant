@@ -182,14 +182,13 @@ def pay_and_invoice_order(
         else frappe.db.get_value("Company", company, "cost_center")
     )
 
-    from restaurant.tax_configuration import get_native_tax_configuration, get_item_tax_template
+    from restaurant.catalog.taxes import resolve_item_tax_template, resolve_sales_tax_template
 
     billable_rows = [
         row for row in doc.items
         if not cint(getattr(row, "is_cancelled", 0)) and row.kds_status != "Cancelado"
     ]
     invoice_items = []
-    line_tax_rates = []
     line_defaults = {
         key: value
         for key, value in (("warehouse", warehouse), ("income_account", income_account), ("cost_center", cost_center))
@@ -213,7 +212,6 @@ def pay_and_invoice_order(
             **line_defaults,
         }
         invoice_items.append(item_entry)
-        line_tax_rates.append(row.tax_rate)
         # Combo components go at zero so the native invoice moves (and reverts) their stock.
         for component in components:
             invoice_items.append({
@@ -227,7 +225,6 @@ def pay_and_invoice_order(
                 "discount_percentage": 0,
                 **line_defaults,
             })
-            line_tax_rates.append(row.tax_rate)
 
     if not invoice_items:
         frappe.throw(_("No hay productos activos por facturar en esta cuenta."))
@@ -350,12 +347,22 @@ def pay_and_invoice_order(
         si_payload["tax_category"] = resolved_tax_category
 
     is_exonerated = resolved_tax_category.upper() == "EXONERADO"
-    native_taxes = get_native_tax_configuration(company)
-    si_payload["taxes_and_charges"] = native_taxes[
-        "exonerated_taxes_and_charges" if is_exonerated else "taxes_and_charges"
-    ]
-    for item_entry, tax_rate in zip(invoice_items, line_tax_rates):
-        item_entry["item_tax_template"] = get_item_tax_template(company, 0 if is_exonerated else tax_rate)
+    si_payload["taxes_and_charges"] = resolve_sales_tax_template(
+        company,
+        pos_profile=pos_profile,
+        customer=doc.customer,
+        tax_category=resolved_tax_category,
+        posting_date=si_payload["posting_date"],
+    )
+    for item_entry in invoice_items:
+        item_tpl = resolve_item_tax_template(
+            item_entry["item_code"],
+            company,
+            tax_category=None if is_exonerated else resolved_tax_category,
+            posting_date=si_payload["posting_date"],
+        )
+        if item_tpl:
+            item_entry["item_tax_template"] = item_tpl
     exo_values = {
         "custom_subtipo_exonerado": cstr(cust_info.get("custom_subtipo_exonerado") or "").strip() if is_exonerated else "",
         "custom_orden_compra_exenta": cstr(custom_orden_compra_exenta or "").strip() if is_exonerated else "",

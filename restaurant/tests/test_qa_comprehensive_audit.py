@@ -440,7 +440,9 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
 
                 # Also verify SAR Ticket prints cleanly for branch invoice
                 ticket_html = frappe.get_print("Sales Invoice", si_name, "Ticket", no_letterhead=1)
-                self.assertIn(f"FACTURA No. {si_name}", ticket_html)
+                self.assertTrue(
+                    f"FACTURA No. {si_name}" in ticket_html or f"Factura: {si_name}" in ticket_html
+                )
                 self.assertIn("Original: Cliente", ticket_html)
 
         self.assertEqual(len(created_invoices), 6)

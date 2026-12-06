@@ -1,4 +1,4 @@
-"""Restaurant configuration backed by inactive native Product Bundles."""
+"""Restaurant configuration backed by native Product Bundles (active recipes feed native stock deduction)."""
 
 from decimal import Decimal, InvalidOperation
 
@@ -34,7 +34,7 @@ def get_configuration(item_code):
         for row in bundle.items:
             ingredient = _read_item(row.item_code)
             uom, factor = _snapshot_unit(row, ingredient.stock_uom)
-            recipe["rows"].append({"item_code": row.item_code,
+            recipe["rows"].append({"item_code": row.item_code, "item_name": ingredient.item_name or ingredient.name,
                                    "qty": float(Decimal(str(row.qty)) / factor), "uom": uom,
                                    "stock_qty": row.qty, "stock_uom": ingredient.stock_uom})
     elif bundle:
@@ -64,7 +64,7 @@ def get_configuration(item_code):
 
 @frappe.whitelist(methods=["POST"])
 def save_recipe(item_code, rows, item_modified, bundle_modified=None):
-    """Save an inactive bundle, preserving the native document as the source."""
+    """Save the active native bundle that ERPNext expands into Packed Items on sale."""
     item = _locked_item(item_code, item_modified)
     if not cint(item.get("restaurant_recipe_enabled")):
         frappe.throw(_("Guarda el producto con Activar receta habilitado antes de configurar componentes."))
@@ -102,8 +102,9 @@ def save_recipe(item_code, rows, item_modified, bundle_modified=None):
             frappe.throw(_("No tienes permiso para crear recetas nativas."), frappe.PermissionError)
         bundle = frappe.new_doc("Product Bundle")
         bundle.new_item_code = item.name
-        bundle.disabled = 1
         bundle.restaurant_managed = 1
+    # The item flag was validated above, so the native bundle must be active to deduct stock.
+    bundle.disabled = 0
     bundle.set("items", normalized)
     bundle.save()
     return get_configuration(item.name)
@@ -148,8 +149,23 @@ def validate_item(doc, method=None):
         _validate_recipe_parent(doc)
 
 
+def sync_recipe_bundle_status(doc, method=None):
+    """Keep the managed bundle active only while the Item has its recipe enabled."""
+    if not frappe.get_meta("Product Bundle").has_field("restaurant_managed"):
+        return
+    bundle = frappe.db.get_value(
+        "Product Bundle", {"new_item_code": doc.name, "restaurant_managed": 1}, ["name", "disabled"], as_dict=True,
+    )
+    if not bundle:
+        return
+    should_be_active = bool(cint(doc.get("restaurant_recipe_enabled")) and not cint(doc.get("is_stock_item")))
+    if bool(cint(bundle.disabled)) == should_be_active:
+        # Direct write: bundle validation would reject toggling an in-use recipe and Item is already validated.
+        frappe.db.set_value("Product Bundle", bundle.name, "disabled", 0 if should_be_active else 1)
+
+
 def validate_managed_bundle(doc, method=None):
-    """Keep native-form and import writes within the inactive configuration scope."""
+    """Keep native-form and import writes within the restaurant recipe rules."""
     if not frappe.get_meta("Product Bundle").has_field("restaurant_managed"):
         return
     previous = None
@@ -170,14 +186,13 @@ def validate_managed_bundle(doc, method=None):
         frappe.throw(_("No puedes convertir una receta nativa existente en configuración del restaurante."))
     if previous and previous.new_item_code != doc.new_item_code:
         frappe.throw(_("No puedes trasladar una receta del restaurante a otro producto."))
-    if not cint(doc.disabled):
-        frappe.throw(_("Las recetas del restaurante deben permanecer inactivas hasta integrar el flujo de ventas."))
     item = _locked_item(doc.new_item_code)
     if not cint(item.get("restaurant_recipe_enabled")):
-        frappe.throw(_("El producto debe tener Activar receta habilitado para configurar sus componentes."))
+        if not cint(doc.disabled):
+            frappe.throw(_("El producto debe tener Activar receta habilitado para activar su receta."))
+        return
     _validate_recipe_parent(item)
-    if _recipe_item_used(item.name):
-        frappe.throw(_("El producto ya se utiliza en documentos. Su receta se conserva en modo de consulta."))
+    # Past sales keep their own Packed Item snapshot, so editing the recipe never rewrites history.
     if not doc.items or len(doc.items) > MAX_RECIPE_ROWS:
         frappe.throw(_("La receta debe contener entre 1 y 100 componentes."))
     components = set()
@@ -348,12 +363,8 @@ def _validate_recipe_references(item_code, new_components):
 
 
 def _bundle_readonly_reason(bundle):
-    if not cint(bundle.disabled):
-        return _("La receta nativa está activa. Esta etapa solo permite editar configuraciones inactivas del restaurante.")
     if not cint(bundle.get("restaurant_managed")):
         return _("La receta nativa ya existía y no pertenece a este editor. Se conserva sin modificaciones.")
-    if _recipe_item_used(bundle.new_item_code):
-        return _("El producto ya se utiliza en documentos. Su receta se conserva en modo de consulta.")
     return ""
 
 

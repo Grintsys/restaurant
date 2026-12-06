@@ -269,7 +269,10 @@ extend_bootinfo = "restaurant.setup.sync_restaurant_dashboard_block"
 doctype_js = {"Item": "public/js/item_restaurant.js"}
 doctype_list_js = {"Item": "public/js/item_restaurant_list.js"}
 doc_events = {
-    "Item": {"validate": "restaurant.item_configuration.validate_item"},
+    "Item": {
+        "validate": "restaurant.item_configuration.validate_item",
+        "on_update": "restaurant.item_configuration.sync_recipe_bundle_status",
+    },
     "Product Bundle": {
         "validate": "restaurant.item_configuration.validate_managed_bundle",
         "on_trash": "restaurant.item_configuration.prevent_managed_recipe_deletion",

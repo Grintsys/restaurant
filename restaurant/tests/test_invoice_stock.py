@@ -184,6 +184,42 @@ class TestRestaurantInvoiceStock(FrappeTestCase):
         self.assertEqual(invoice.update_stock, 0)
         self.assertEqual(self.invoice_ledger(invoice), [])
 
+    def make_recipe_dish(self, ingredient, qty=3):
+        dish = self.make_item("RECIPE", is_stock_item=0, restaurant_recipe_enabled=1)
+        frappe.get_doc({
+            "doctype": "Product Bundle", "new_item_code": dish, "disabled": 0, "restaurant_managed": 1,
+            "items": [{"item_code": ingredient, "qty": qty, "uom": self.uom}],
+        }).insert(ignore_permissions=True)
+        return dish
+
+    def test_recipe_dish_deducts_ingredients_natively_and_cancel_restores_them(self):
+        ingredient = self.make_item("INGREDIENT")
+        self.receive_stock(ingredient, 10)
+        dish = self.make_recipe_dish(ingredient)
+
+        invoice = self.pay(self.make_order({"item_code": dish}))
+
+        self.assertEqual(invoice.docstatus, 1)
+        self.assertEqual(invoice.update_stock, 1)
+        self.assertEqual(invoice.set_warehouse, self.warehouse)
+        self.assertEqual([(row.item_code, row.qty) for row in invoice.packed_items], [(ingredient, 3)])
+        self.assertEqual(self.invoice_ledger(invoice), [
+            {"item_code": ingredient, "warehouse": self.warehouse, "actual_qty": -3},
+        ])
+        self.assertEqual(self.stock_qty(ingredient), 7)
+
+        invoice.cancel()
+        self.assertEqual(self.stock_qty(ingredient), 10)
+
+    def test_recipe_dish_is_rejected_when_an_ingredient_lacks_stock(self):
+        ingredient = self.make_item("SHORT")
+        self.receive_stock(ingredient, 2)
+        dish = self.make_recipe_dish(ingredient)
+        order = self.make_order({"item_code": dish})
+
+        self.assert_stock_rejection(order)
+        self.assertEqual(self.stock_qty(ingredient), 2)
+
     def test_repeated_lines_use_converted_quantity_even_if_item_allows_negative_stock(self):
         package = frappe.get_doc({
             "doctype": "UOM", "uom_name": f"QA Restaurant Pack {self.suffix}", "must_be_whole_number": 1,

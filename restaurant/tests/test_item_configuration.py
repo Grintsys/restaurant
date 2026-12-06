@@ -154,12 +154,12 @@ class TestItemConfiguration(FrappeTestCase):
         self.assertEqual(frappe.get_doc("Item", item.name).as_dict(), before)
         self.assertFalse(frappe.db.exists("Product Bundle", {"new_item_code": item.name}))
 
-    def test_recipe_normalizes_explicit_ounce_conversion_and_stays_disabled(self):
+    def test_recipe_normalizes_explicit_ounce_conversion_and_creates_active_bundle(self):
         item = self.make_item(restaurant_recipe_enabled=1)
         ingredient = self.make_ingredient()
         save_recipe(item.name, self.recipe_rows(ingredient, 8, self.ounce), self.item_modified(item))
         bundle = self.bundle_for(item)
-        self.assertTrue(bundle.disabled)
+        self.assertFalse(bundle.disabled)
         self.assertTrue(bundle.restaurant_managed)
         self.assertEqual(len(bundle.items), 1)
         row = bundle.items[0]
@@ -171,6 +171,7 @@ class TestItemConfiguration(FrappeTestCase):
         self.assertFalse(frappe.db.get_value("Item", item.name, "is_stock_item"))
         loaded = get_configuration(item.name)["recipe"]["rows"][0]
         self.assertEqual(loaded["uom"], self.ounce)
+        self.assertEqual(loaded["item_name"], ingredient.item_name)
         self.assertAlmostEqual(loaded["qty"], 8, places=5)
 
     def test_recipe_accepts_stock_unit_without_guessing_another_conversion(self):
@@ -389,7 +390,18 @@ class TestItemConfiguration(FrappeTestCase):
         item.restaurant_recipe_enabled = 0
         item.restaurant_options_enabled = 0
         item.save()
-        self.assertEqual(self.bundle_for(item).as_dict(), bundle_before)
+        volatile = ("disabled", "modified")
+        bundle_after = self.bundle_for(item).as_dict()
+        self.assertEqual(
+            {k: v for k, v in bundle_after.items() if k not in volatile},
+            {k: v for k, v in bundle_before.items() if k not in volatile},
+        )
+        self.assertEqual(bundle_before.disabled, 0)
+        self.assertEqual(bundle_after.disabled, 1)
+        item.reload()
+        item.restaurant_recipe_enabled = 1
+        item.save()
+        self.assertEqual(self.bundle_for(item).disabled, 0)
         self.assertEqual(frappe.get_all("Restaurant Option Group", filters={"main_item": item.name}, pluck="name"), groups_before)
 
     def test_referenced_component_cannot_be_removed_from_recipe(self):
@@ -408,17 +420,38 @@ class TestItemConfiguration(FrappeTestCase):
             save_recipe(item.name, self.recipe_rows(replacement), self.item_modified(item), str(bundle.modified))
         self.assertEqual(self.bundle_for(item).items[0].item_code, original.name)
 
-    def test_managed_bundle_cannot_be_activated_natively(self):
+    def test_managed_bundle_activation_follows_the_item_recipe_flag(self):
         item = self.make_item(restaurant_recipe_enabled=1)
         ingredient = self.make_ingredient()
         save_recipe(item.name, self.recipe_rows(ingredient), self.item_modified(item))
         bundle = self.bundle_for(item)
+        self.assertEqual(bundle.disabled, 0)
+        self.assertTrue(get_configuration(item.name)["recipe"]["editable"])
+        item.reload()
+        item.restaurant_recipe_enabled = 0
+        item.save()
+        bundle = self.bundle_for(item)
+        self.assertEqual(bundle.disabled, 1)
         bundle.disabled = 0
         with self.assertRaises(frappe.ValidationError):
             bundle.save()
-        self.assertTrue(frappe.db.get_value("Product Bundle", bundle.name, "disabled"))
-        self.assertTrue(get_configuration(item.name)["recipe"]["editable"])
-        self.assertEqual(self.bundle_for(item).items[0].qty, 1)
+        self.assertEqual(frappe.db.get_value("Product Bundle", bundle.name, "disabled"), 1)
+
+    def test_activation_patch_is_idempotent(self):
+        from restaurant.patches.v14_0.activate_restaurant_recipes import execute
+
+        enabled = self.make_item("Enabled", restaurant_recipe_enabled=1)
+        disabled_flag = self.make_item("Flag Off", restaurant_recipe_enabled=1)
+        ingredient = self.make_ingredient()
+        save_recipe(enabled.name, self.recipe_rows(ingredient), self.item_modified(enabled))
+        save_recipe(disabled_flag.name, self.recipe_rows(ingredient), self.item_modified(disabled_flag))
+        frappe.db.set_value("Product Bundle", enabled.name, "disabled", 1)
+        frappe.db.set_value("Item", disabled_flag.name, "restaurant_recipe_enabled", 0)
+        frappe.db.set_value("Product Bundle", disabled_flag.name, "disabled", 0)
+        for _ in range(2):
+            execute()
+            self.assertEqual(self.bundle_for(enabled).disabled, 0)
+            self.assertEqual(self.bundle_for(disabled_flag).disabled, 1)
 
     def test_native_bundle_edit_cannot_orphan_a_substitution(self):
         item = self.make_item(restaurant_recipe_enabled=1, restaurant_options_enabled=1)

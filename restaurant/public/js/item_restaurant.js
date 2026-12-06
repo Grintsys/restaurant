@@ -85,7 +85,7 @@ class RestaurantItemEditor {
         const unsaved = this.frm.is_new() || this.frm.is_dirty();
         const canWrite = Boolean(this.context?.can_write) && !unsaved;
         const recipe = this.context?.recipe || { rows: [], editable: true };
-        root.innerHTML = '<p class="text-muted">Esta pestaña guarda la configuración del platillo. La interfaz de ventas y el consumo de inventario se integrarán en otra etapa.</p>';
+        root.innerHTML = '<p class="text-muted">Esta pestaña guarda la configuración del platillo. La receta usa un paquete de productos nativo activo: al facturar, ERPNext descuenta del inventario los componentes de cada platillo vendido.</p>';
         if (!recipeEnabled && !optionsEnabled) {
             root.insertAdjacentHTML("beforeend", '<p>Sin configuración de Restaurante. El producto conserva su funcionamiento habitual.</p>');
             return;
@@ -94,11 +94,11 @@ class RestaurantItemEditor {
         if (recipeEnabled) {
             const section = document.createElement("section");
             section.style.cssText = "margin:18px 0;padding:16px;border:1px solid var(--border-color);border-radius:8px";
-            section.innerHTML = '<h4>Componentes de la receta</h4><p class="text-muted">Cantidades necesarias para una unidad del platillo. Los componentes se guardan en un paquete nativo deshabilitado, pendiente de integración con ventas.</p>';
+            section.innerHTML = '<h4>Componentes de la receta</h4><p class="text-muted">Cantidades necesarias para una unidad del platillo. Los componentes se guardan en un paquete de productos nativo activo, integrado con inventario y ventas.' + (recipe.exists && recipe.name ? ` <a href="${this.escape(frappe.utils.get_form_link("Product Bundle", recipe.name))}" target="_blank" rel="noopener">Abrir paquete de productos</a>` : "") + '</p>';
             if (this.frm.doc.is_stock_item) section.insertAdjacentHTML("beforeend", '<p class="text-danger">Para configurar esta receta, el platillo debe tener Mantener Stock desmarcado. Los ingredientes sí deben mantener inventario.</p>');
             const rows = recipe.rows || [];
             if (rows.length) {
-                section.insertAdjacentHTML("beforeend", `<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Componente</th><th>Cantidad</th><th>Unidad</th><th>Cantidad de inventario</th></tr></thead><tbody>${rows.map(row => `<tr><td>${this.escape(row.item_code)}</td><td>${this.escape(this.quantity(row.qty))}</td><td>${this.escape(row.uom)}</td><td>${this.escape(this.quantity(row.stock_qty))} ${this.escape(row.stock_uom)}</td></tr>`).join("")}</tbody></table></div>`);
+                section.insertAdjacentHTML("beforeend", `<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Componente</th><th>Nombre</th><th>Cantidad</th><th>Unidad</th><th>Cantidad de inventario</th></tr></thead><tbody>${rows.map(row => `<tr><td><a href="/app/item/${encodeURIComponent(row.item_code)}" target="_blank" rel="noopener">${this.escape(row.item_code)}</a></td><td>${this.escape(row.item_name || row.item_code)}</td><td>${this.escape(this.quantity(row.qty))}</td><td>${this.escape(row.uom)}</td><td>${this.escape(this.quantity(row.stock_qty))} ${this.escape(row.stock_uom)}</td></tr>`).join("")}</tbody></table></div>`);
             } else section.insertAdjacentHTML("beforeend", '<p>No hay componentes configurados.</p>');
             if (recipe.readonly_reason) section.insertAdjacentHTML("beforeend", `<p class="text-warning">${this.escape(recipe.readonly_reason)}</p>`);
             this.button(section, rows.length ? "Editar componentes" : "Agregar componentes", () => this.editRecipe(), !canWrite || recipe.editable === false || Boolean(this.frm.doc.is_stock_item));
@@ -165,16 +165,22 @@ class RestaurantItemEditor {
     editRecipe() {
         if (!this.ready()) return;
         const recipe = this.context.recipe;
-        const rows = (recipe.rows || []).map(row => ({ item_code: row.item_code, qty: row.qty, uom: row.uom }));
+        const rows = (recipe.rows || []).map(row => ({ item_code: row.item_code, item_name: row.item_name || "", qty: row.qty, uom: row.uom }));
+        const fillName = async (grid_row, code) => {
+            const name = code ? (await frappe.db.get_value("Item", code, "item_name"))?.message?.item_name : "";
+            grid_row.doc.item_name = name || "";
+            grid_row.refresh_field("item_name");
+        };
         const dialog = new frappe.ui.Dialog({
             title: "Componentes de la receta",
             size: "extra-large",
             fields: [
                 { fieldname: "help", fieldtype: "HTML", options: '<p>Pulsa Añadir fila y haz clic en la celda Componente para buscar ingredientes o empaques existentes. La unidad puede quedar vacía para usar la unidad de inventario del ingrediente. Una unidad distinta requiere una conversión válida. Guarda al menos un componente.</p>' },
                 { fieldname: "components", fieldtype: "Table", label: "Componentes por unidad de platillo", in_place_edit: true, reqd: 1, data: rows, fields: [
-                    { fieldname: "item_code", fieldtype: "Link", options: "Item", label: "Componente", reqd: 1, in_list_view: 1, columns: 4, get_query: () => ({ filters: { disabled: 0, is_stock_item: 1, has_variants: 0, is_fixed_asset: 0 } }) },
-                    { fieldname: "qty", fieldtype: "Float", label: "Cantidad", reqd: 1, in_list_view: 1, columns: 3, precision: 6 },
-                    { fieldname: "uom", fieldtype: "Link", options: "UOM", label: "Unidad", in_list_view: 1, columns: 3 },
+                    { fieldname: "item_code", fieldtype: "Link", options: "Item", label: "Componente", reqd: 1, in_list_view: 1, columns: 3, get_query: () => ({ filters: { disabled: 0, is_stock_item: 1, has_variants: 0, is_fixed_asset: 0 } }), onchange() { const grid_row = this.grid?.grid_rows_by_docname?.[this.doc?.name] || this.grid_row; if (grid_row) fillName(grid_row, this.get_value ? this.get_value() : this.doc.item_code); } },
+                    { fieldname: "item_name", fieldtype: "Data", label: "Nombre", read_only: 1, in_list_view: 1, columns: 3 },
+                    { fieldname: "qty", fieldtype: "Float", label: "Cantidad", reqd: 1, in_list_view: 1, columns: 2, precision: 6 },
+                    { fieldname: "uom", fieldtype: "Link", options: "UOM", label: "Unidad", in_list_view: 1, columns: 2 },
                 ] },
             ],
             primary_action_label: "Guardar receta",
@@ -190,7 +196,7 @@ class RestaurantItemEditor {
                     });
                     dialog.hide();
                     this.render();
-                    frappe.show_alert({ message: "Receta configurada. No se generaron movimientos de inventario.", indicator: "green" });
+                    frappe.show_alert({ message: "Receta guardada. El inventario se descontará al facturar el platillo.", indicator: "green" });
                 } catch (error) {
                     // The native error dialog preserves the input for correction.
                 } finally {

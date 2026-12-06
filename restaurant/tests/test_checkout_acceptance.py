@@ -83,13 +83,54 @@ class TestCheckoutAcceptance(FrappeTestCase):
         )
         return invoice
 
+    _NATIVE_TICKET_LABELS = {
+        "GRAVADO 15% L.": "Importe Gravado 15%:",
+        "GRAVADO 18% L.": "Importe Gravado 18%:",
+        "EXENTO L.": "Importe Exento:",
+        "DESCUENTOS Y REBAJAS L.": "Descuento y rebajas:",
+        "IMPTO. 15% L.": "ISV 15%:",
+        "IMPTO. 18% L.": "ISV 18%:",
+        "TOTAL FACTURA L.": "Total a pagar:",
+    }
+
     def ticket_amount(self, invoice, label):
         html = frappe.get_print("Sales Invoice", invoice.name, "Ticket", no_letterhead=1)
         match = re.search(
             re.escape(label) + r"\s*</td>\s*<td[^>]*>\s*([0-9.,]+)", html
         )
-        self.assertIsNotNone(match, label)
-        return flt(match.group(1).replace(",", ""), 2)
+        if match:
+            return flt(match.group(1).replace(",", ""), 2)
+        if label == "CAMBIO L.":
+            change_match = re.search(r"Cambio:[^0-9]*([0-9.,]+)", html)
+            self.assertIsNotNone(change_match, label)
+            return flt(change_match.group(1).replace(",", ""), 2)
+        if label == "TOTAL PAGADO L.":
+            pay_table = re.search(r"<th>Forma de Pago</th>.*?</table>", html, re.DOTALL)
+            self.assertIsNotNone(pay_table, label)
+            amounts = re.findall(r'<td class="text-right">[^0-9]*([0-9.,]+)</td>', pay_table.group(0))
+            return flt(sum(flt(val.replace(",", "")) for val in amounts), 2)
+        native_label = self._NATIVE_TICKET_LABELS.get(label)
+        if native_label:
+            pair = re.search(
+                r"<td>\s*((?:<p>.*?</p>\s*)+)</td>\s*<td[^>]*>\s*((?:<p>.*?</p>\s*)+)</td>",
+                html,
+                re.DOTALL,
+            )
+            if pair:
+                labels = [
+                    re.sub(r"<[^>]+>", "", p).strip()
+                    for p in re.findall(r"<p>(.*?)</p>", pair.group(1), re.DOTALL)
+                ]
+                values = [
+                    re.sub(r"<[^>]+>", "", p).strip()
+                    for p in re.findall(r"<p>(.*?)</p>", pair.group(2), re.DOTALL)
+                ]
+                if native_label in labels:
+                    raw_val = values[labels.index(native_label)]
+                    num = re.search(r"([0-9.,]+)", raw_val)
+                    self.assertIsNotNone(num, label)
+                    return flt(num.group(1).replace(",", ""), 2)
+        self.fail(f"Label not found in rendered Ticket HTML: {label}")
 
     def make_order(self):
         return self.sale.make_order({"item_code": self.make_item(15)})

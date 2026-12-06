@@ -121,6 +121,7 @@ jobs:
           bench new-site test_restaurant --db-root-password "$CI_DB_ROOT_PASSWORD" --admin-password "$(openssl rand -hex 16)" --no-mariadb-socket
           bench --site test_restaurant install-app erpnext posawesome restaurant
           bench --site test_restaurant set-config allow_tests true
+          bench --site test_restaurant execute erpnext.setup.utils.before_tests
 
       - name: 4. Correr las pruebas del módulo
         working-directory: frappe-bench

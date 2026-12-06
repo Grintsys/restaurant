@@ -1,0 +1,1753 @@
+{
+  "app": "restaurant",
+  "framework": "Frappe v14",
+  "source": "restaurant/restaurant/doctype/*/*.json",
+  "note": "Cada DocType es una tabla (prefijo tab). Generado con un script de solo lectura; no se edita a mano.",
+  "table_count": 26,
+  "tables": [
+    {
+      "table": "tabRestaurant Area",
+      "doctype": "Restaurant Area",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "field:area_name",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "area_name",
+          "type": "Data",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "branch",
+          "type": "Link",
+          "options": "Branch",
+          "required": true
+        },
+        {
+          "name": "display_order",
+          "type": "Int"
+        },
+        {
+          "name": "capacity",
+          "type": "Int",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "Select",
+          "options": "Activa\nInactiva",
+          "required": true
+        },
+        {
+          "name": "visible_in_pos",
+          "type": "Check"
+        },
+        {
+          "name": "description",
+          "type": "Small Text"
+        },
+        {
+          "name": "image",
+          "type": "Attach Image"
+        },
+        {
+          "name": "icon",
+          "type": "Select",
+          "options": "Terraza\nSalón\nBarra\nJardín",
+          "required": true
+        },
+        {
+          "name": "printer",
+          "type": "Link",
+          "options": "Network Printer Settings"
+        },
+        {
+          "name": "waiter",
+          "type": "Link",
+          "options": "Employee"
+        },
+        {
+          "name": "allow_open_accounts",
+          "type": "Check"
+        },
+        {
+          "name": "color",
+          "type": "Color"
+        },
+        {
+          "name": "notes",
+          "type": "Small Text"
+        },
+        {
+          "name": "floor_background",
+          "type": "Select",
+          "options": "Madera cálida\nCerámica clara\nMadera gris\nCésped",
+          "required": true
+        },
+        {
+          "name": "layout_json",
+          "type": "Long Text"
+        }
+      ],
+      "links_to": [
+        "Branch",
+        "Employee",
+        "Network Printer Settings"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Audit Log",
+      "doctype": "Restaurant Audit Log",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "format:RAUD-{YYYY}-{#####}",
+      "track_changes": false,
+      "roles_with_access": [
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "event_time",
+          "type": "Datetime",
+          "required": true
+        },
+        {
+          "name": "operation_id",
+          "type": "Data"
+        },
+        {
+          "name": "action",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "result",
+          "type": "Select",
+          "options": "Autorizado\nRechazado\nBloqueado"
+        },
+        {
+          "name": "requested_by",
+          "type": "Link",
+          "options": "User"
+        },
+        {
+          "name": "supervisor_user",
+          "type": "Link",
+          "options": "User"
+        },
+        {
+          "name": "restaurant_order",
+          "type": "Link",
+          "options": "Restaurant Order"
+        },
+        {
+          "name": "item_code",
+          "type": "Link",
+          "options": "Item"
+        },
+        {
+          "name": "item_name",
+          "type": "Data"
+        },
+        {
+          "name": "affected_qty",
+          "type": "Float"
+        },
+        {
+          "name": "previous_state",
+          "type": "Data"
+        },
+        {
+          "name": "resulting_state",
+          "type": "Data"
+        },
+        {
+          "name": "reason",
+          "type": "Small Text"
+        },
+        {
+          "name": "detail",
+          "type": "Small Text"
+        }
+      ],
+      "links_to": [
+        "Item",
+        "Restaurant Order",
+        "User"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Cash Count",
+      "doctype": "Restaurant Cash Count",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "ARQ-.YYYY.-.#####",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Cashier",
+        "Restaurant Direct Cashier",
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "count_type",
+          "type": "Select",
+          "options": "Arqueo Parcial\nArqueo de Cierre",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "Select",
+          "options": "Cuadrado\nSobrante\nFaltante"
+        },
+        {
+          "name": "posting_date",
+          "type": "Datetime",
+          "required": true
+        },
+        {
+          "name": "pos_opening_shift",
+          "type": "Link",
+          "options": "POS Opening Shift",
+          "required": true
+        },
+        {
+          "name": "pos_profile",
+          "type": "Link",
+          "options": "POS Profile"
+        },
+        {
+          "name": "company",
+          "type": "Link",
+          "options": "Company"
+        },
+        {
+          "name": "branch",
+          "type": "Link",
+          "options": "Branch"
+        },
+        {
+          "name": "currency",
+          "type": "Link",
+          "options": "Currency"
+        },
+        {
+          "name": "cashier",
+          "type": "Link",
+          "options": "User"
+        },
+        {
+          "name": "cashier_name",
+          "type": "Data"
+        },
+        {
+          "name": "pos_closing_shift",
+          "type": "Link",
+          "options": "POS Closing Shift"
+        },
+        {
+          "name": "denominations",
+          "type": "Table",
+          "options": "Restaurant Cash Count Denomination"
+        },
+        {
+          "name": "cash_bills_total",
+          "type": "Currency"
+        },
+        {
+          "name": "cash_coins_total",
+          "type": "Currency"
+        },
+        {
+          "name": "cash_counted_total",
+          "type": "Currency"
+        },
+        {
+          "name": "payment_methods",
+          "type": "Table",
+          "options": "Restaurant Cash Count Method"
+        },
+        {
+          "name": "payment_details",
+          "type": "Table",
+          "options": "Restaurant Cash Count Payment Detail"
+        },
+        {
+          "name": "cash_movements",
+          "type": "Table",
+          "options": "Restaurant Cash Count Movement"
+        },
+        {
+          "name": "total_income",
+          "type": "Currency"
+        },
+        {
+          "name": "total_expense",
+          "type": "Currency"
+        },
+        {
+          "name": "net_cash_movement",
+          "type": "Currency"
+        },
+        {
+          "name": "invoice_count",
+          "type": "Int"
+        },
+        {
+          "name": "total_sales",
+          "type": "Currency"
+        },
+        {
+          "name": "total_expected",
+          "type": "Currency"
+        },
+        {
+          "name": "total_counted",
+          "type": "Currency"
+        },
+        {
+          "name": "total_difference",
+          "type": "Currency"
+        },
+        {
+          "name": "notes",
+          "type": "Small Text"
+        },
+        {
+          "name": "amended_from",
+          "type": "Link",
+          "options": "Restaurant Cash Count"
+        }
+      ],
+      "links_to": [
+        "Branch",
+        "Company",
+        "Currency",
+        "POS Closing Shift",
+        "POS Opening Shift",
+        "POS Profile",
+        "Restaurant Cash Count",
+        "User"
+      ],
+      "child_tables": [
+        "Restaurant Cash Count Denomination",
+        "Restaurant Cash Count Method",
+        "Restaurant Cash Count Movement",
+        "Restaurant Cash Count Payment Detail"
+      ]
+    },
+    {
+      "table": "tabRestaurant Cash Count Denomination",
+      "doctype": "Restaurant Cash Count Denomination",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "denomination_label",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "denomination_type",
+          "type": "Select",
+          "options": "Billete\nMoneda",
+          "required": true
+        },
+        {
+          "name": "unit_value",
+          "type": "Currency",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "Int"
+        },
+        {
+          "name": "subtotal",
+          "type": "Currency"
+        }
+      ],
+      "links_to": [],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Cash Count Method",
+      "doctype": "Restaurant Cash Count Method",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "mode_of_payment",
+          "type": "Link",
+          "options": "Mode of Payment",
+          "required": true
+        },
+        {
+          "name": "opening_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "sales_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "income_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "expense_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "expected_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "counted_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "difference",
+          "type": "Currency"
+        },
+        {
+          "name": "reference_note",
+          "type": "Data"
+        }
+      ],
+      "links_to": [
+        "Mode of Payment"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Cash Count Movement",
+      "doctype": "Restaurant Cash Count Movement",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "cash_movement_ref",
+          "type": "Link",
+          "options": "Retiro de efectivo"
+        },
+        {
+          "name": "movement_type",
+          "type": "Select",
+          "options": "Ingreso\nRetiro",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "Currency",
+          "required": true
+        },
+        {
+          "name": "note",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "posting_time",
+          "type": "Datetime"
+        }
+      ],
+      "links_to": [
+        "Retiro de efectivo"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Cash Count Payment Detail",
+      "doctype": "Restaurant Cash Count Payment Detail",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "mode_of_payment",
+          "type": "Link",
+          "options": "Mode of Payment",
+          "required": true
+        },
+        {
+          "name": "detail_kind",
+          "type": "Select",
+          "options": "Tarjeta\nTransferencia\nOtro"
+        },
+        {
+          "name": "pos_terminal",
+          "type": "Data"
+        },
+        {
+          "name": "bank_name",
+          "type": "Data"
+        },
+        {
+          "name": "reference",
+          "type": "Data"
+        },
+        {
+          "name": "amount",
+          "type": "Currency"
+        }
+      ],
+      "links_to": [
+        "Mode of Payment"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Cash Denomination",
+      "doctype": "Restaurant Cash Denomination",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "field:denomination_label",
+      "track_changes": false,
+      "roles_with_access": [
+        "Restaurant Cashier",
+        "Restaurant Direct Cashier",
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "denomination_label",
+          "type": "Data",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "currency",
+          "type": "Link",
+          "options": "Currency",
+          "required": true
+        },
+        {
+          "name": "denomination_type",
+          "type": "Select",
+          "options": "Billete\nMoneda",
+          "required": true
+        },
+        {
+          "name": "unit_value",
+          "type": "Currency",
+          "required": true
+        },
+        {
+          "name": "sort_order",
+          "type": "Int"
+        },
+        {
+          "name": "enabled",
+          "type": "Check"
+        }
+      ],
+      "links_to": [
+        "Currency"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Command",
+      "doctype": "Restaurant Command",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "hash",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "command_name",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "branch",
+          "type": "Link",
+          "options": "Branch",
+          "required": true
+        },
+        {
+          "name": "enabled",
+          "type": "Check"
+        },
+        {
+          "name": "print_mode",
+          "type": "Select",
+          "options": "Impresora del navegador (Ticket térmico)\nImpresora de red directa (ESC/POS IP:Puerto)\nNetwork Printer Settings (Frappe Nativo)\nSolo KDS (Sin impresión automática)"
+        },
+        {
+          "name": "network_printer",
+          "type": "Link",
+          "options": "Network Printer Settings"
+        },
+        {
+          "name": "auto_print_on_send",
+          "type": "Check"
+        },
+        {
+          "name": "printer_ip",
+          "type": "Data"
+        },
+        {
+          "name": "printer_port",
+          "type": "Int"
+        },
+        {
+          "name": "paper_width_mm",
+          "type": "Select",
+          "options": "80mm\n58mm"
+        },
+        {
+          "name": "groups",
+          "type": "Table",
+          "options": "Restaurant Command Group",
+          "required": true
+        }
+      ],
+      "links_to": [
+        "Branch",
+        "Network Printer Settings"
+      ],
+      "child_tables": [
+        "Restaurant Command Group"
+      ]
+    },
+    {
+      "table": "tabRestaurant Command Group",
+      "doctype": "Restaurant Command Group",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "item_group",
+          "type": "Link",
+          "options": "Item Group",
+          "required": true
+        }
+      ],
+      "links_to": [
+        "Item Group"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Dish Option",
+      "doctype": "Restaurant Dish Option",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "option_label",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "effect",
+          "type": "Select",
+          "options": "Solo indicación\nSustituir componente\nAgregar componente\nIncluir en combo",
+          "required": true
+        },
+        {
+          "name": "item_code",
+          "type": "Link",
+          "options": "Item"
+        },
+        {
+          "name": "replaces_item",
+          "type": "Link",
+          "options": "Item"
+        },
+        {
+          "name": "qty",
+          "type": "Float"
+        },
+        {
+          "name": "uom",
+          "type": "Link",
+          "options": "UOM"
+        },
+        {
+          "name": "additional_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "is_default",
+          "type": "Check"
+        }
+      ],
+      "links_to": [
+        "Item",
+        "UOM"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Gift Card",
+      "doctype": "Restaurant Gift Card",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "field:card_code",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Cashier",
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "card_code",
+          "type": "Data",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "company",
+          "type": "Link",
+          "options": "Company"
+        },
+        {
+          "name": "customer",
+          "type": "Link",
+          "options": "Customer"
+        },
+        {
+          "name": "initial_amount",
+          "type": "Currency",
+          "required": true
+        },
+        {
+          "name": "balance",
+          "type": "Currency",
+          "required": true
+        },
+        {
+          "name": "expiry_date",
+          "type": "Date"
+        },
+        {
+          "name": "enabled",
+          "type": "Check"
+        }
+      ],
+      "links_to": [
+        "Company",
+        "Customer"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Option Group",
+      "doctype": "Restaurant Option Group",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "hash",
+      "track_changes": true,
+      "roles_with_access": [
+        "Item Manager",
+        "Stock Manager",
+        "Stock User",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "main_item",
+          "type": "Link",
+          "options": "Item",
+          "required": true
+        },
+        {
+          "name": "group_name",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "disabled",
+          "type": "Check"
+        },
+        {
+          "name": "min_selections",
+          "type": "Int",
+          "required": true
+        },
+        {
+          "name": "max_selections",
+          "type": "Int",
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "Link",
+          "options": "Currency",
+          "required": true
+        },
+        {
+          "name": "options",
+          "type": "Table",
+          "options": "Restaurant Dish Option",
+          "required": true
+        }
+      ],
+      "links_to": [
+        "Currency",
+        "Item"
+      ],
+      "child_tables": [
+        "Restaurant Dish Option"
+      ]
+    },
+    {
+      "table": "tabRestaurant Order",
+      "doctype": "Restaurant Order",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "format:ORD-{#####}",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Cashier",
+        "Restaurant Manager",
+        "Restaurant User",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "order_name",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "Select",
+          "options": "En curso\nFacturada\nCancelada",
+          "required": true
+        },
+        {
+          "name": "service_type",
+          "type": "Select",
+          "options": "Comer en el local\nPara llevar\nEntrega",
+          "required": true
+        },
+        {
+          "name": "restaurant_area",
+          "type": "Link",
+          "options": "Restaurant Area"
+        },
+        {
+          "name": "restaurant_table",
+          "type": "Link",
+          "options": "Restaurant Table"
+        },
+        {
+          "name": "table_label",
+          "type": "Data"
+        },
+        {
+          "name": "branch",
+          "type": "Link",
+          "options": "Branch"
+        },
+        {
+          "name": "guests",
+          "type": "Int"
+        },
+        {
+          "name": "customer",
+          "type": "Link",
+          "options": "Customer",
+          "required": true
+        },
+        {
+          "name": "customer_name",
+          "type": "Data"
+        },
+        {
+          "name": "tax_id",
+          "type": "Data"
+        },
+        {
+          "name": "waiter",
+          "type": "Link",
+          "options": "Employee"
+        },
+        {
+          "name": "waiter_name",
+          "type": "Data"
+        },
+        {
+          "name": "items",
+          "type": "Table",
+          "options": "Restaurant Order Item"
+        },
+        {
+          "name": "subtotal",
+          "type": "Currency"
+        },
+        {
+          "name": "taxed_amount_15",
+          "type": "Currency"
+        },
+        {
+          "name": "isv_15",
+          "type": "Currency"
+        },
+        {
+          "name": "taxed_amount_18",
+          "type": "Currency"
+        },
+        {
+          "name": "isv_18",
+          "type": "Currency"
+        },
+        {
+          "name": "exempt_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "tax_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "tip_percentage",
+          "type": "Float"
+        },
+        {
+          "name": "tip_amount",
+          "type": "Currency"
+        },
+        {
+          "name": "grand_total",
+          "type": "Currency"
+        },
+        {
+          "name": "sales_invoice",
+          "type": "Link",
+          "options": "Sales Invoice"
+        },
+        {
+          "name": "precuenta_printed",
+          "type": "Check"
+        },
+        {
+          "name": "cai",
+          "type": "Data"
+        },
+        {
+          "name": "due_date_cai",
+          "type": "Date"
+        },
+        {
+          "name": "pos_profile",
+          "type": "Link",
+          "options": "POS Profile"
+        },
+        {
+          "name": "pos_opening_shift",
+          "type": "Link",
+          "options": "POS Opening Shift"
+        },
+        {
+          "name": "cashier",
+          "type": "Link",
+          "options": "User"
+        },
+        {
+          "name": "company",
+          "type": "Link",
+          "options": "Company"
+        },
+        {
+          "name": "currency",
+          "type": "Link",
+          "options": "Currency"
+        },
+        {
+          "name": "selling_price_list",
+          "type": "Link",
+          "options": "Price List"
+        },
+        {
+          "name": "kds_status",
+          "type": "Select",
+          "options": "Sin enviar\nEn preparación\nListo\nEntregado\nCerrado"
+        },
+        {
+          "name": "sent_to_kitchen_at",
+          "type": "Datetime"
+        },
+        {
+          "name": "scheduled_time",
+          "type": "Data"
+        },
+        {
+          "name": "customer_note",
+          "type": "Small Text"
+        },
+        {
+          "name": "reference_note",
+          "type": "Data"
+        }
+      ],
+      "links_to": [
+        "Branch",
+        "Company",
+        "Currency",
+        "Customer",
+        "Employee",
+        "POS Opening Shift",
+        "POS Profile",
+        "Price List",
+        "Restaurant Area",
+        "Restaurant Table",
+        "Sales Invoice",
+        "User"
+      ],
+      "child_tables": [
+        "Restaurant Order Item"
+      ]
+    },
+    {
+      "table": "tabRestaurant Order Item",
+      "doctype": "Restaurant Order Item",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "item_code",
+          "type": "Link",
+          "options": "Item",
+          "required": true
+        },
+        {
+          "name": "item_name",
+          "type": "Data"
+        },
+        {
+          "name": "item_group",
+          "type": "Link",
+          "options": "Item Group"
+        },
+        {
+          "name": "qty",
+          "type": "Float",
+          "required": true
+        },
+        {
+          "name": "uom",
+          "type": "Link",
+          "options": "UOM"
+        },
+        {
+          "name": "base_rate",
+          "type": "Currency"
+        },
+        {
+          "name": "options_rate",
+          "type": "Currency"
+        },
+        {
+          "name": "discount_percentage",
+          "type": "Percent"
+        },
+        {
+          "name": "rate",
+          "type": "Currency"
+        },
+        {
+          "name": "amount",
+          "type": "Currency"
+        },
+        {
+          "name": "tax_rate",
+          "type": "Float"
+        },
+        {
+          "name": "options_summary",
+          "type": "Small Text"
+        },
+        {
+          "name": "selected_options_json",
+          "type": "Code"
+        },
+        {
+          "name": "note",
+          "type": "Small Text"
+        },
+        {
+          "name": "command_station",
+          "type": "Data"
+        },
+        {
+          "name": "kds_status",
+          "type": "Select",
+          "options": "Pendiente\nEn preparación\nListo\nEntregado\nCerrado\nCancelado"
+        },
+        {
+          "name": "is_cancelled",
+          "type": "Check"
+        },
+        {
+          "name": "cancelled_qty",
+          "type": "Float"
+        },
+        {
+          "name": "cancellation_reason",
+          "type": "Small Text"
+        },
+        {
+          "name": "cancelled_by",
+          "type": "Data"
+        },
+        {
+          "name": "cancelled_by_supervisor",
+          "type": "Data"
+        },
+        {
+          "name": "cancelled_at",
+          "type": "Datetime"
+        }
+      ],
+      "links_to": [
+        "Item",
+        "Item Group",
+        "UOM"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Order Preset",
+      "doctype": "Restaurant Order Preset",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "field:preset_name",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Manager",
+        "Restaurant User",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "preset_name",
+          "type": "Data",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "color_bg",
+          "type": "Color",
+          "required": true
+        },
+        {
+          "name": "color_border",
+          "type": "Color",
+          "required": true
+        },
+        {
+          "name": "is_default",
+          "type": "Check"
+        },
+        {
+          "name": "enabled",
+          "type": "Check"
+        },
+        {
+          "name": "require_customer",
+          "type": "Check"
+        },
+        {
+          "name": "enable_scheduling",
+          "type": "Check"
+        },
+        {
+          "name": "slot_interval_minutes",
+          "type": "Int"
+        },
+        {
+          "name": "schedule_start_time",
+          "type": "Data"
+        },
+        {
+          "name": "schedule_end_time",
+          "type": "Data"
+        }
+      ],
+      "links_to": [],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Preparation Display",
+      "doctype": "Restaurant Preparation Display",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "hash",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Cashier",
+        "Restaurant Manager",
+        "Restaurant User",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "display_name",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "Small Text"
+        },
+        {
+          "name": "enabled",
+          "type": "Check"
+        },
+        {
+          "name": "branch",
+          "type": "Link",
+          "options": "Branch"
+        },
+        {
+          "name": "pos_profiles",
+          "type": "Table",
+          "options": "Restaurant Preparation POS"
+        },
+        {
+          "name": "item_groups",
+          "type": "Table",
+          "options": "Restaurant Command Group"
+        },
+        {
+          "name": "stages",
+          "type": "Table",
+          "options": "Restaurant Preparation Display Stage",
+          "required": true
+        },
+        {
+          "name": "auto_clear",
+          "type": "Check"
+        },
+        {
+          "name": "auto_clear_minutes",
+          "type": "Int"
+        }
+      ],
+      "links_to": [
+        "Branch"
+      ],
+      "child_tables": [
+        "Restaurant Command Group",
+        "Restaurant Preparation Display Stage",
+        "Restaurant Preparation POS"
+      ]
+    },
+    {
+      "table": "tabRestaurant Preparation Display Stage",
+      "doctype": "Restaurant Preparation Display Stage",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": "hash",
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "stage",
+          "type": "Link",
+          "options": "Restaurant Preparation Stage",
+          "required": true
+        }
+      ],
+      "links_to": [
+        "Restaurant Preparation Stage"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Preparation Measurement",
+      "doctype": "Restaurant Preparation Measurement",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "hash",
+      "track_changes": false,
+      "roles_with_access": [
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "ticket_key",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "restaurant_order",
+          "type": "Link",
+          "options": "Restaurant Order",
+          "required": true
+        },
+        {
+          "name": "preparation_display",
+          "type": "Link",
+          "options": "Restaurant Preparation Display",
+          "required": true
+        },
+        {
+          "name": "company",
+          "type": "Link",
+          "options": "Company",
+          "required": true
+        },
+        {
+          "name": "branch",
+          "type": "Link",
+          "options": "Branch"
+        },
+        {
+          "name": "started_at",
+          "type": "Datetime",
+          "required": true
+        },
+        {
+          "name": "completed_at",
+          "type": "Datetime"
+        },
+        {
+          "name": "abandoned",
+          "type": "Check"
+        }
+      ],
+      "links_to": [
+        "Branch",
+        "Company",
+        "Restaurant Order",
+        "Restaurant Preparation Display"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Preparation POS",
+      "doctype": "Restaurant Preparation POS",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": "hash",
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "pos_profile",
+          "type": "Link",
+          "options": "POS Profile",
+          "required": true
+        }
+      ],
+      "links_to": [
+        "POS Profile"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Preparation Stage",
+      "doctype": "Restaurant Preparation Stage",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "hash",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Cashier",
+        "Restaurant Manager",
+        "Restaurant User",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "stage_name",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "color",
+          "type": "Color",
+          "required": true
+        },
+        {
+          "name": "alert_minutes",
+          "type": "Int"
+        }
+      ],
+      "links_to": [],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Preparation Ticket",
+      "doctype": "Restaurant Preparation Ticket",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "prompt",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "preparation_display",
+          "type": "Link",
+          "options": "Restaurant Preparation Display",
+          "required": true
+        },
+        {
+          "name": "restaurant_order",
+          "type": "Link",
+          "options": "Restaurant Order",
+          "required": true
+        },
+        {
+          "name": "stage_index",
+          "type": "Int"
+        },
+        {
+          "name": "completed_items_json",
+          "type": "Long Text"
+        },
+        {
+          "name": "stages_json",
+          "type": "Long Text"
+        },
+        {
+          "name": "included_item_names_json",
+          "type": "Long Text"
+        },
+        {
+          "name": "active_item_names_json",
+          "type": "Long Text"
+        },
+        {
+          "name": "stage_started_at",
+          "type": "Datetime"
+        },
+        {
+          "name": "completed_at",
+          "type": "Datetime"
+        },
+        {
+          "name": "cleared_at",
+          "type": "Datetime"
+        }
+      ],
+      "links_to": [
+        "Restaurant Order",
+        "Restaurant Preparation Display"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Settings",
+      "doctype": "Restaurant Settings",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": null,
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "pos_profile",
+          "type": "Link",
+          "options": "POS Profile"
+        },
+        {
+          "name": "company",
+          "type": "Link",
+          "options": "Company"
+        },
+        {
+          "name": "default_preset",
+          "type": "Link",
+          "options": "Restaurant Order Preset"
+        },
+        {
+          "name": "enable_self_order",
+          "type": "Check"
+        },
+        {
+          "name": "self_order_channels",
+          "type": "Select",
+          "options": "Autopedido por celular\nAutopedido por kiosco\nAmbos canales"
+        },
+        {
+          "name": "enable_mobile_self_order",
+          "type": "Check"
+        },
+        {
+          "name": "enable_kiosk_self_order",
+          "type": "Check"
+        },
+        {
+          "name": "payment_methods",
+          "type": "Table",
+          "options": "Restaurant Settings Payment"
+        },
+        {
+          "name": "auto_validate_orders",
+          "type": "Check"
+        },
+        {
+          "name": "tips_enabled",
+          "type": "Check"
+        },
+        {
+          "name": "enable_rounded_total",
+          "type": "Check"
+        },
+        {
+          "name": "show_product_images",
+          "type": "Check"
+        },
+        {
+          "name": "show_category_images",
+          "type": "Check"
+        },
+        {
+          "name": "group_by_category",
+          "type": "Check"
+        },
+        {
+          "name": "large_scrollbars",
+          "type": "Check"
+        },
+        {
+          "name": "share_open_orders",
+          "type": "Check"
+        },
+        {
+          "name": "restrict_categories",
+          "type": "Check"
+        },
+        {
+          "name": "allowed_categories",
+          "type": "Table",
+          "options": "Restaurant Settings Category"
+        },
+        {
+          "name": "allow_category_search",
+          "type": "Check"
+        },
+        {
+          "name": "allow_line_discount",
+          "type": "Check"
+        },
+        {
+          "name": "price_display_mode",
+          "type": "Select",
+          "options": "Precio con impuesto incluido\nPrecio sin impuesto incluido"
+        },
+        {
+          "name": "allow_global_discount",
+          "type": "Check"
+        },
+        {
+          "name": "enable_promotions_coupons",
+          "type": "Check"
+        },
+        {
+          "name": "enable_gift_cards",
+          "type": "Check"
+        },
+        {
+          "name": "enable_loyalty_program",
+          "type": "Check"
+        },
+        {
+          "name": "allow_whatsapp_invoice",
+          "type": "Check"
+        },
+        {
+          "name": "allow_email_invoice",
+          "type": "Check"
+        },
+        {
+          "name": "enable_self_invoicing",
+          "type": "Check"
+        },
+        {
+          "name": "idle_wallpaper_enabled",
+          "type": "Check"
+        },
+        {
+          "name": "idle_wallpaper_show_clock",
+          "type": "Check"
+        },
+        {
+          "name": "idle_wallpaper_minutes",
+          "type": "Float"
+        },
+        {
+          "name": "idle_wallpaper_background",
+          "type": "Attach Image"
+        },
+        {
+          "name": "idle_wallpaper_logo",
+          "type": "Attach Image"
+        }
+      ],
+      "links_to": [
+        "Company",
+        "POS Profile",
+        "Restaurant Order Preset"
+      ],
+      "child_tables": [
+        "Restaurant Settings Category",
+        "Restaurant Settings Payment"
+      ]
+    },
+    {
+      "table": "tabRestaurant Settings Category",
+      "doctype": "Restaurant Settings Category",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "item_group",
+          "type": "Link",
+          "options": "Item Group",
+          "required": true
+        }
+      ],
+      "links_to": [
+        "Item Group"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Settings Payment",
+      "doctype": "Restaurant Settings Payment",
+      "module": "Restaurant",
+      "is_child_table": true,
+      "naming": null,
+      "track_changes": false,
+      "roles_with_access": [],
+      "fields": [
+        {
+          "name": "mode_of_payment",
+          "type": "Link",
+          "options": "Mode of Payment",
+          "required": true
+        },
+        {
+          "name": "enabled",
+          "type": "Check"
+        },
+        {
+          "name": "is_default",
+          "type": "Check"
+        }
+      ],
+      "links_to": [
+        "Mode of Payment"
+      ],
+      "child_tables": []
+    },
+    {
+      "table": "tabRestaurant Table",
+      "doctype": "Restaurant Table",
+      "module": "Restaurant",
+      "is_child_table": false,
+      "naming": "hash",
+      "track_changes": true,
+      "roles_with_access": [
+        "Restaurant Manager",
+        "System Manager"
+      ],
+      "fields": [
+        {
+          "name": "restaurant_area",
+          "type": "Link",
+          "options": "Restaurant Area",
+          "required": true
+        },
+        {
+          "name": "branch",
+          "type": "Link",
+          "options": "Branch"
+        },
+        {
+          "name": "table_number",
+          "type": "Data",
+          "required": true
+        },
+        {
+          "name": "seats",
+          "type": "Int",
+          "required": true
+        },
+        {
+          "name": "shape",
+          "type": "Select",
+          "options": "Cuadrada\nRectangular\nRedonda\nOvalada\nCancha azul\nCancha fútbol\nCancha básquetbol",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "Select",
+          "options": "Disponible\nOcupada\nReservada\nInactiva",
+          "required": true
+        },
+        {
+          "name": "display_order",
+          "type": "Int"
+        },
+        {
+          "name": "color",
+          "type": "Color"
+        },
+        {
+          "name": "notes",
+          "type": "Small Text"
+        }
+      ],
+      "links_to": [
+        "Branch",
+        "Restaurant Area"
+      ],
+      "child_tables": []
+    }
+  ]
+}

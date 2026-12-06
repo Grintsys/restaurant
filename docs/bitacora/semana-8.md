@@ -62,17 +62,19 @@ Se activaron las alertas y las actualizaciones de seguridad en GitHub y se agreg
 
 ### 3.6. Cinco flujos completos
 
-| # | Flujo | Pantalla | Código | Pruebas |
+Cada flujo tiene su propia pantalla y su propio archivo de código.
+
+| # | Flujo | Pantalla | Código de la pantalla | Pruebas |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | Pedido y cobro en el POS | `/app/restaurant-pos` | `restaurant_pos.js`, `checkout/invoice.py` | `test_checkout_acceptance.py` |
-| 2 | Fiscal: impuesto por producto y totales | `/app/restaurant-pos` | `checkout/invoice.py` | `test_item_tax_resolution.py`, `test_native_fiscal_parity.py` |
-| 3 | Cobro con varios métodos de pago | `/app/restaurant-pos` | `checkout/invoice.py` | `test_mixed_payment.py` |
-| 4 | Cocina (KDS) | `/app/restaurant-kds` | `kds.py`, `restaurant_kds.js` | `test_kds.py` (30 pruebas) |
-| 5 | Dividir o transferir cuenta | `/app/restaurant-pos` | `order_operations.py`, `restaurant_pos.js` | `test_order_operations.py` (35 pruebas) |
+| 1 | Cobrar una cuenta y emitir la factura SAR | `/app/restaurant-pos` | `restaurant_pos.js` | `test_checkout_acceptance.py`, `test_mixed_payment.py` |
+| 2 | Preparar los pedidos en la cocina | `/app/restaurant-kds` | `restaurant_kds.js` | `test_kds.py` (30 pruebas) |
+| 3 | Administrar las áreas del restaurante | `/app/restaurant-location` | `restaurant_location.js` | `test_qa_comprehensive_audit.py`, `test_file_upload_security.py` |
+| 4 | Consultar y exportar los reportes de ventas | `/app/restaurant-reports` | `restaurant_reports.js` | 11 archivos de pruebas de reportes |
+| 5 | Diseñar el mapa de mesas de un área | `/app/restaurant-table-map` | `restaurant_table_map.js` | `test_qa_comprehensive_audit.py` |
 
 ### 3.7. Modelo de datos
 
-Se generó `docs/db-export.json` con un script de solo lectura a partir de los JSON de los DocTypes: **26 tablas** (11 son tablas hijas), 271 campos y 58 relaciones Link.
+Se generó `docs/db-export.json` desde la base de datos real del sitio `development`, con un script de solo lectura y en el formato que pide la plataforma (`generado_at`, `motor`, tablas con filas, columnas con llave primaria, índices y relaciones): **25 tablas** con datos físicos (Restaurant Settings es de tipo Single y no tiene tabla propia), 20 de ellas con registros, y **57 relaciones**. Frappe no usa llaves foráneas de MariaDB ni políticas por fila: las relaciones son campos Link que Frappe valida y los permisos se verifican en el servidor (`restaurant/pos_context.py`).
 
 ## 4. Issues y pull requests de la semana
 

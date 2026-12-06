@@ -1,1753 +1,4210 @@
 {
-  "app": "restaurant",
-  "framework": "Frappe v14",
-  "source": "restaurant/restaurant/doctype/*/*.json",
-  "note": "Cada DocType es una tabla (prefijo tab). Generado con un script de solo lectura; no se edita a mano.",
-  "table_count": 26,
-  "tables": [
+  "generado_at": "2026-12-06T11:32:03Z",
+  "motor": "MariaDB",
+  "base": "development (Frappe v14)",
+  "control_acceso": "servidor",
+  "verificacion_path": "restaurant/pos_context.py",
+  "nota": "Exportado de la base real con un script de solo lectura. Frappe no usa llaves foráneas de MariaDB ni políticas por fila: las relaciones son campos Link que Frappe valida, y los permisos se verifican en el servidor.",
+  "tablas": [
     {
-      "table": "tabRestaurant Area",
-      "doctype": "Restaurant Area",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "field:area_name",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Area",
+      "filas": 27,
+      "columnas": [
         {
-          "name": "area_name",
-          "type": "Data",
-          "required": true,
-          "unique": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "branch",
-          "type": "Link",
-          "options": "Branch",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "display_order",
-          "type": "Int"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "capacity",
-          "type": "Int",
-          "required": true
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "status",
-          "type": "Select",
-          "options": "Activa\nInactiva",
-          "required": true
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "visible_in_pos",
-          "type": "Check"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "description",
-          "type": "Small Text"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "image",
-          "type": "Attach Image"
+          "nombre": "area_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "icon",
-          "type": "Select",
-          "options": "Terraza\nSalón\nBarra\nJardín",
-          "required": true
+          "nombre": "branch",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "printer",
-          "type": "Link",
-          "options": "Network Printer Settings"
+          "nombre": "area_type",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "waiter",
-          "type": "Link",
-          "options": "Employee"
+          "nombre": "display_order",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "allow_open_accounts",
-          "type": "Check"
+          "nombre": "capacity",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "color",
-          "type": "Color"
+          "nombre": "status",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "notes",
-          "type": "Small Text"
+          "nombre": "visible_in_pos",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "floor_background",
-          "type": "Select",
-          "options": "Madera cálida\nCerámica clara\nMadera gris\nCésped",
-          "required": true
+          "nombre": "description",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "layout_json",
-          "type": "Long Text"
+          "nombre": "image",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "icon",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "printer",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "waiter",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "allow_open_accounts",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "color",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "notes",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "floor_background",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "layout_json",
+          "tipo": "longtext",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Branch",
-        "Employee",
-        "Network Printer Settings"
+      "indices": [
+        {
+          "nombre": "area_name",
+          "columnas": [
+            "area_name"
+          ],
+          "unico": true
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "branch",
+          "tabla_referencia": "tabBranch",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "printer",
+          "tabla_referencia": "tabNetwork Printer Settings",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "waiter",
+          "tabla_referencia": "tabEmployee",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Audit Log",
-      "doctype": "Restaurant Audit Log",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "format:RAUD-{YYYY}-{#####}",
-      "track_changes": false,
-      "roles_with_access": [
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Audit Log",
+      "filas": 30,
+      "columnas": [
         {
-          "name": "event_time",
-          "type": "Datetime",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "operation_id",
-          "type": "Data"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "action",
-          "type": "Data",
-          "required": true
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "result",
-          "type": "Select",
-          "options": "Autorizado\nRechazado\nBloqueado"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "requested_by",
-          "type": "Link",
-          "options": "User"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "supervisor_user",
-          "type": "Link",
-          "options": "User"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "restaurant_order",
-          "type": "Link",
-          "options": "Restaurant Order"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "item_code",
-          "type": "Link",
-          "options": "Item"
+          "nombre": "event_time",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "item_name",
-          "type": "Data"
+          "nombre": "operation_id",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "affected_qty",
-          "type": "Float"
+          "nombre": "action",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "previous_state",
-          "type": "Data"
+          "nombre": "result",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "resulting_state",
-          "type": "Data"
+          "nombre": "requested_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "reason",
-          "type": "Small Text"
+          "nombre": "supervisor_user",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "detail",
-          "type": "Small Text"
+          "nombre": "restaurant_order",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "item_code",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "item_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "affected_qty",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "previous_state",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "resulting_state",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "reason",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "detail",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Item",
-        "Restaurant Order",
-        "User"
+      "indices": [
+        {
+          "nombre": "creation",
+          "columnas": [
+            "creation"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "event_time_index",
+          "columnas": [
+            "event_time"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        },
+        {
+          "nombre": "restaurant_order_index",
+          "columnas": [
+            "restaurant_order"
+          ],
+          "unico": false
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "requested_by",
+          "tabla_referencia": "tabUser",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "supervisor_user",
+          "tabla_referencia": "tabUser",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "restaurant_order",
+          "tabla_referencia": "tabRestaurant Order",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "item_code",
+          "tabla_referencia": "tabItem",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Cash Count",
-      "doctype": "Restaurant Cash Count",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "ARQ-.YYYY.-.#####",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Cashier",
-        "Restaurant Direct Cashier",
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Cash Count",
+      "filas": 2,
+      "columnas": [
         {
-          "name": "count_type",
-          "type": "Select",
-          "options": "Arqueo Parcial\nArqueo de Cierre",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "status",
-          "type": "Select",
-          "options": "Cuadrado\nSobrante\nFaltante"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "posting_date",
-          "type": "Datetime",
-          "required": true
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "pos_opening_shift",
-          "type": "Link",
-          "options": "POS Opening Shift",
-          "required": true
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "pos_profile",
-          "type": "Link",
-          "options": "POS Profile"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "company",
-          "type": "Link",
-          "options": "Company"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "branch",
-          "type": "Link",
-          "options": "Branch"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "currency",
-          "type": "Link",
-          "options": "Currency"
+          "nombre": "count_type",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cashier",
-          "type": "Link",
-          "options": "User"
+          "nombre": "status",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cashier_name",
-          "type": "Data"
+          "nombre": "posting_date",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "pos_closing_shift",
-          "type": "Link",
-          "options": "POS Closing Shift"
+          "nombre": "pos_opening_shift",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "denominations",
-          "type": "Table",
-          "options": "Restaurant Cash Count Denomination"
+          "nombre": "pos_profile",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cash_bills_total",
-          "type": "Currency"
+          "nombre": "company",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cash_coins_total",
-          "type": "Currency"
+          "nombre": "currency",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cash_counted_total",
-          "type": "Currency"
+          "nombre": "cashier",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "payment_methods",
-          "type": "Table",
-          "options": "Restaurant Cash Count Method"
+          "nombre": "cashier_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "payment_details",
-          "type": "Table",
-          "options": "Restaurant Cash Count Payment Detail"
+          "nombre": "pos_closing_shift",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cash_movements",
-          "type": "Table",
-          "options": "Restaurant Cash Count Movement"
+          "nombre": "cash_bills_total",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "total_income",
-          "type": "Currency"
+          "nombre": "cash_coins_total",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "total_expense",
-          "type": "Currency"
+          "nombre": "cash_counted_total",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "net_cash_movement",
-          "type": "Currency"
+          "nombre": "total_income",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "invoice_count",
-          "type": "Int"
+          "nombre": "total_expense",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "total_sales",
-          "type": "Currency"
+          "nombre": "net_cash_movement",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "total_expected",
-          "type": "Currency"
+          "nombre": "invoice_count",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "total_counted",
-          "type": "Currency"
+          "nombre": "total_sales",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "total_difference",
-          "type": "Currency"
+          "nombre": "total_expected",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "notes",
-          "type": "Small Text"
+          "nombre": "total_counted",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "amended_from",
-          "type": "Link",
-          "options": "Restaurant Cash Count"
+          "nombre": "total_difference",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "notes",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "amended_from",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "opening_total",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "returns_total",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "branch",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "total_tips",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         }
       ],
-      "links_to": [
-        "Branch",
-        "Company",
-        "Currency",
-        "POS Closing Shift",
-        "POS Opening Shift",
-        "POS Profile",
-        "Restaurant Cash Count",
-        "User"
+      "indices": [
+        {
+          "nombre": "branch_index",
+          "columnas": [
+            "branch"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "cashier_index",
+          "columnas": [
+            "cashier"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "pos_opening_shift_index",
+          "columnas": [
+            "pos_opening_shift"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "pos_profile_index",
+          "columnas": [
+            "pos_profile"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": [
-        "Restaurant Cash Count Denomination",
-        "Restaurant Cash Count Method",
-        "Restaurant Cash Count Movement",
-        "Restaurant Cash Count Payment Detail"
-      ]
+      "relaciones": [
+        {
+          "columna": "pos_opening_shift",
+          "tabla_referencia": "tabPOS Opening Shift",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "pos_profile",
+          "tabla_referencia": "tabPOS Profile",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "company",
+          "tabla_referencia": "tabCompany",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "branch",
+          "tabla_referencia": "tabBranch",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "currency",
+          "tabla_referencia": "tabCurrency",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "cashier",
+          "tabla_referencia": "tabUser",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "pos_closing_shift",
+          "tabla_referencia": "tabPOS Closing Shift",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "amended_from",
+          "tabla_referencia": "tabRestaurant Cash Count",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Cash Count Denomination",
-      "doctype": "Restaurant Cash Count Denomination",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Cash Count Denomination",
+      "filas": 22,
+      "columnas": [
         {
-          "name": "denomination_label",
-          "type": "Data",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "denomination_type",
-          "type": "Select",
-          "options": "Billete\nMoneda",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "unit_value",
-          "type": "Currency",
-          "required": true
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "quantity",
-          "type": "Int"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "subtotal",
-          "type": "Currency"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "denomination_label",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "denomination_type",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "unit_value",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "quantity",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "subtotal",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [],
-      "child_tables": []
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
+      ],
+      "relaciones": [],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Cash Count Method",
-      "doctype": "Restaurant Cash Count Method",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Cash Count Method",
+      "filas": 6,
+      "columnas": [
         {
-          "name": "mode_of_payment",
-          "type": "Link",
-          "options": "Mode of Payment",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "opening_amount",
-          "type": "Currency"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "sales_amount",
-          "type": "Currency"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "income_amount",
-          "type": "Currency"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "expense_amount",
-          "type": "Currency"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "expected_amount",
-          "type": "Currency"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "counted_amount",
-          "type": "Currency"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "difference",
-          "type": "Currency"
+          "nombre": "mode_of_payment",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "reference_note",
-          "type": "Data"
+          "nombre": "opening_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "sales_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "income_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "expense_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "expected_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "counted_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "difference",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "reference_note",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "tip_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         }
       ],
-      "links_to": [
-        "Mode of Payment"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "mode_of_payment",
+          "tabla_referencia": "tabMode of Payment",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Cash Count Movement",
-      "doctype": "Restaurant Cash Count Movement",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Cash Count Movement",
+      "filas": 0,
+      "columnas": [
         {
-          "name": "cash_movement_ref",
-          "type": "Link",
-          "options": "Retiro de efectivo"
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "movement_type",
-          "type": "Select",
-          "options": "Ingreso\nRetiro",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "amount",
-          "type": "Currency",
-          "required": true
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "note",
-          "type": "Data",
-          "required": true
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "posting_time",
-          "type": "Datetime"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "cash_movement_ref",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "movement_type",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "note",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "posting_time",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "reference",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "authorized_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Retiro de efectivo"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "cash_movement_ref",
+          "tabla_referencia": "tabRetiro de efectivo",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Cash Count Payment Detail",
-      "doctype": "Restaurant Cash Count Payment Detail",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Cash Count Payment Detail",
+      "filas": 0,
+      "columnas": [
         {
-          "name": "mode_of_payment",
-          "type": "Link",
-          "options": "Mode of Payment",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "detail_kind",
-          "type": "Select",
-          "options": "Tarjeta\nTransferencia\nOtro"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "pos_terminal",
-          "type": "Data"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "bank_name",
-          "type": "Data"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "reference",
-          "type": "Data"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "amount",
-          "type": "Currency"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "mode_of_payment",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "detail_kind",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "pos_terminal",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "bank_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "reference",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Mode of Payment"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "mode_of_payment",
+          "tabla_referencia": "tabMode of Payment",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Cash Denomination",
-      "doctype": "Restaurant Cash Denomination",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "field:denomination_label",
-      "track_changes": false,
-      "roles_with_access": [
-        "Restaurant Cashier",
-        "Restaurant Direct Cashier",
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Cash Denomination",
+      "filas": 13,
+      "columnas": [
         {
-          "name": "denomination_label",
-          "type": "Data",
-          "required": true,
-          "unique": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "currency",
-          "type": "Link",
-          "options": "Currency",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "denomination_type",
-          "type": "Select",
-          "options": "Billete\nMoneda",
-          "required": true
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "unit_value",
-          "type": "Currency",
-          "required": true
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "sort_order",
-          "type": "Int"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "enabled",
-          "type": "Check"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "denomination_label",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "currency",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "denomination_type",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "unit_value",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "sort_order",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "enabled",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Currency"
+      "indices": [
+        {
+          "nombre": "denomination_label",
+          "columnas": [
+            "denomination_label"
+          ],
+          "unico": true
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "currency",
+          "tabla_referencia": "tabCurrency",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Command",
-      "doctype": "Restaurant Command",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "hash",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Command",
+      "filas": 2,
+      "columnas": [
         {
-          "name": "command_name",
-          "type": "Data",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "branch",
-          "type": "Link",
-          "options": "Branch",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "enabled",
-          "type": "Check"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "print_mode",
-          "type": "Select",
-          "options": "Impresora del navegador (Ticket térmico)\nImpresora de red directa (ESC/POS IP:Puerto)\nNetwork Printer Settings (Frappe Nativo)\nSolo KDS (Sin impresión automática)"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "network_printer",
-          "type": "Link",
-          "options": "Network Printer Settings"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "auto_print_on_send",
-          "type": "Check"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "printer_ip",
-          "type": "Data"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "printer_port",
-          "type": "Int"
+          "nombre": "command_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "paper_width_mm",
-          "type": "Select",
-          "options": "80mm\n58mm"
+          "nombre": "branch",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "groups",
-          "type": "Table",
-          "options": "Restaurant Command Group",
-          "required": true
+          "nombre": "enabled",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "print_mode",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "network_printer",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "auto_print_on_send",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "printer_ip",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "printer_port",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "paper_width_mm",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Branch",
-        "Network Printer Settings"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": [
-        "Restaurant Command Group"
-      ]
+      "relaciones": [
+        {
+          "columna": "branch",
+          "tabla_referencia": "tabBranch",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "network_printer",
+          "tabla_referencia": "tabNetwork Printer Settings",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Command Group",
-      "doctype": "Restaurant Command Group",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Command Group",
+      "filas": 2,
+      "columnas": [
         {
-          "name": "item_group",
-          "type": "Link",
-          "options": "Item Group",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "item_group",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Item Group"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "item_group",
+          "tabla_referencia": "tabItem Group",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Dish Option",
-      "doctype": "Restaurant Dish Option",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Dish Option",
+      "filas": 19,
+      "columnas": [
         {
-          "name": "option_label",
-          "type": "Data",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "effect",
-          "type": "Select",
-          "options": "Solo indicación\nSustituir componente\nAgregar componente\nIncluir en combo",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "item_code",
-          "type": "Link",
-          "options": "Item"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "replaces_item",
-          "type": "Link",
-          "options": "Item"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "qty",
-          "type": "Float"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "uom",
-          "type": "Link",
-          "options": "UOM"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "additional_amount",
-          "type": "Currency"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "is_default",
-          "type": "Check"
+          "nombre": "option_label",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "effect",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "item_code",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "replaces_item",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "qty",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "uom",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "additional_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "is_default",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Item",
-        "UOM"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "item_code",
+          "tabla_referencia": "tabItem",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "replaces_item",
+          "tabla_referencia": "tabItem",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "uom",
+          "tabla_referencia": "tabUOM",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Gift Card",
-      "doctype": "Restaurant Gift Card",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "field:card_code",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Cashier",
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Gift Card",
+      "filas": 0,
+      "columnas": [
         {
-          "name": "card_code",
-          "type": "Data",
-          "required": true,
-          "unique": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "company",
-          "type": "Link",
-          "options": "Company"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "customer",
-          "type": "Link",
-          "options": "Customer"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "initial_amount",
-          "type": "Currency",
-          "required": true
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "balance",
-          "type": "Currency",
-          "required": true
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "expiry_date",
-          "type": "Date"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "enabled",
-          "type": "Check"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "card_code",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "company",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "customer",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "initial_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "balance",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "expiry_date",
+          "tipo": "date",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "enabled",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Company",
-        "Customer"
+      "indices": [
+        {
+          "nombre": "card_code",
+          "columnas": [
+            "card_code"
+          ],
+          "unico": true
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "company",
+          "tabla_referencia": "tabCompany",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "customer",
+          "tabla_referencia": "tabCustomer",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Option Group",
-      "doctype": "Restaurant Option Group",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "hash",
-      "track_changes": true,
-      "roles_with_access": [
-        "Item Manager",
-        "Stock Manager",
-        "Stock User",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Option Group",
+      "filas": 5,
+      "columnas": [
         {
-          "name": "main_item",
-          "type": "Link",
-          "options": "Item",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "group_name",
-          "type": "Data",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "disabled",
-          "type": "Check"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "min_selections",
-          "type": "Int",
-          "required": true
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "max_selections",
-          "type": "Int",
-          "required": true
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "currency",
-          "type": "Link",
-          "options": "Currency",
-          "required": true
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "options",
-          "type": "Table",
-          "options": "Restaurant Dish Option",
-          "required": true
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "main_item",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "group_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "disabled",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "min_selections",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "max_selections",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "currency",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Currency",
-        "Item"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": [
-        "Restaurant Dish Option"
-      ]
+      "relaciones": [
+        {
+          "columna": "main_item",
+          "tabla_referencia": "tabItem",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "currency",
+          "tabla_referencia": "tabCurrency",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Order",
-      "doctype": "Restaurant Order",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "format:ORD-{#####}",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Cashier",
-        "Restaurant Manager",
-        "Restaurant User",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Order",
+      "filas": 155,
+      "columnas": [
         {
-          "name": "order_name",
-          "type": "Data",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "status",
-          "type": "Select",
-          "options": "En curso\nFacturada\nCancelada",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "service_type",
-          "type": "Select",
-          "options": "Comer en el local\nPara llevar\nEntrega",
-          "required": true
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "restaurant_area",
-          "type": "Link",
-          "options": "Restaurant Area"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "restaurant_table",
-          "type": "Link",
-          "options": "Restaurant Table"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "table_label",
-          "type": "Data"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "branch",
-          "type": "Link",
-          "options": "Branch"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "guests",
-          "type": "Int"
+          "nombre": "order_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "customer",
-          "type": "Link",
-          "options": "Customer",
-          "required": true
+          "nombre": "reference_note",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "customer_name",
-          "type": "Data"
+          "nombre": "status",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "tax_id",
-          "type": "Data"
+          "nombre": "service_type",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "waiter",
-          "type": "Link",
-          "options": "Employee"
+          "nombre": "restaurant_area",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "waiter_name",
-          "type": "Data"
+          "nombre": "restaurant_table",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "items",
-          "type": "Table",
-          "options": "Restaurant Order Item"
+          "nombre": "table_label",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "subtotal",
-          "type": "Currency"
+          "nombre": "guests",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "taxed_amount_15",
-          "type": "Currency"
+          "nombre": "waiter",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "isv_15",
-          "type": "Currency"
+          "nombre": "waiter_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "taxed_amount_18",
-          "type": "Currency"
+          "nombre": "customer",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "isv_18",
-          "type": "Currency"
+          "nombre": "customer_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "exempt_amount",
-          "type": "Currency"
+          "nombre": "tax_id",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "tax_amount",
-          "type": "Currency"
+          "nombre": "pos_profile",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "tip_percentage",
-          "type": "Float"
+          "nombre": "pos_opening_shift",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "tip_amount",
-          "type": "Currency"
+          "nombre": "cashier",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "grand_total",
-          "type": "Currency"
+          "nombre": "company",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "sales_invoice",
-          "type": "Link",
-          "options": "Sales Invoice"
+          "nombre": "currency",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "precuenta_printed",
-          "type": "Check"
+          "nombre": "selling_price_list",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cai",
-          "type": "Data"
+          "nombre": "kds_status",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "due_date_cai",
-          "type": "Date"
+          "nombre": "sent_to_kitchen_at",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "pos_profile",
-          "type": "Link",
-          "options": "POS Profile"
+          "nombre": "scheduled_time",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "pos_opening_shift",
-          "type": "Link",
-          "options": "POS Opening Shift"
+          "nombre": "customer_note",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cashier",
-          "type": "Link",
-          "options": "User"
+          "nombre": "precuenta_printed",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "company",
-          "type": "Link",
-          "options": "Company"
+          "nombre": "subtotal",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "currency",
-          "type": "Link",
-          "options": "Currency"
+          "nombre": "taxed_amount_15",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "selling_price_list",
-          "type": "Link",
-          "options": "Price List"
+          "nombre": "isv_15",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "kds_status",
-          "type": "Select",
-          "options": "Sin enviar\nEn preparación\nListo\nEntregado\nCerrado"
+          "nombre": "taxed_amount_18",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "sent_to_kitchen_at",
-          "type": "Datetime"
+          "nombre": "isv_18",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "scheduled_time",
-          "type": "Data"
+          "nombre": "exempt_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "customer_note",
-          "type": "Small Text"
+          "nombre": "tax_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "reference_note",
-          "type": "Data"
+          "nombre": "tip_percentage",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "tip_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "grand_total",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "sales_invoice",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "cai",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "due_date_cai",
+          "tipo": "date",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "branch",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "tip_mode_of_payment",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "tip_journal_entry",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Branch",
-        "Company",
-        "Currency",
-        "Customer",
-        "Employee",
-        "POS Opening Shift",
-        "POS Profile",
-        "Price List",
-        "Restaurant Area",
-        "Restaurant Table",
-        "Sales Invoice",
-        "User"
+      "indices": [
+        {
+          "nombre": "branch_index",
+          "columnas": [
+            "branch"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "pos_opening_shift_index",
+          "columnas": [
+            "pos_opening_shift"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "pos_profile_index",
+          "columnas": [
+            "pos_profile"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        },
+        {
+          "nombre": "restaurant_area_index",
+          "columnas": [
+            "restaurant_area"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "restaurant_table_index",
+          "columnas": [
+            "restaurant_table"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "sales_invoice_index",
+          "columnas": [
+            "sales_invoice"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "status_index",
+          "columnas": [
+            "status"
+          ],
+          "unico": false
+        }
       ],
-      "child_tables": [
-        "Restaurant Order Item"
-      ]
+      "relaciones": [
+        {
+          "columna": "restaurant_area",
+          "tabla_referencia": "tabRestaurant Area",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "restaurant_table",
+          "tabla_referencia": "tabRestaurant Table",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "branch",
+          "tabla_referencia": "tabBranch",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "customer",
+          "tabla_referencia": "tabCustomer",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "waiter",
+          "tabla_referencia": "tabEmployee",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "sales_invoice",
+          "tabla_referencia": "tabSales Invoice",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "pos_profile",
+          "tabla_referencia": "tabPOS Profile",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "pos_opening_shift",
+          "tabla_referencia": "tabPOS Opening Shift",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "cashier",
+          "tabla_referencia": "tabUser",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "company",
+          "tabla_referencia": "tabCompany",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "currency",
+          "tabla_referencia": "tabCurrency",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "selling_price_list",
+          "tabla_referencia": "tabPrice List",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Order Item",
-      "doctype": "Restaurant Order Item",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Order Item",
+      "filas": 489,
+      "columnas": [
         {
-          "name": "item_code",
-          "type": "Link",
-          "options": "Item",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "item_name",
-          "type": "Data"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "item_group",
-          "type": "Link",
-          "options": "Item Group"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "qty",
-          "type": "Float",
-          "required": true
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "uom",
-          "type": "Link",
-          "options": "UOM"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "base_rate",
-          "type": "Currency"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "options_rate",
-          "type": "Currency"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "discount_percentage",
-          "type": "Percent"
+          "nombre": "item_code",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "rate",
-          "type": "Currency"
+          "nombre": "item_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "amount",
-          "type": "Currency"
+          "nombre": "item_group",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "tax_rate",
-          "type": "Float"
+          "nombre": "qty",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "options_summary",
-          "type": "Small Text"
+          "nombre": "uom",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "selected_options_json",
-          "type": "Code"
+          "nombre": "base_rate",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "note",
-          "type": "Small Text"
+          "nombre": "options_rate",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "command_station",
-          "type": "Data"
+          "nombre": "discount_percentage",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "kds_status",
-          "type": "Select",
-          "options": "Pendiente\nEn preparación\nListo\nEntregado\nCerrado\nCancelado"
+          "nombre": "rate",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "is_cancelled",
-          "type": "Check"
+          "nombre": "amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "cancelled_qty",
-          "type": "Float"
+          "nombre": "tax_rate",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "cancellation_reason",
-          "type": "Small Text"
+          "nombre": "options_summary",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cancelled_by",
-          "type": "Data"
+          "nombre": "selected_options_json",
+          "tipo": "longtext",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cancelled_by_supervisor",
-          "type": "Data"
+          "nombre": "note",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cancelled_at",
-          "type": "Datetime"
+          "nombre": "command_station",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "kds_status",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "is_cancelled",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "cancelled_qty",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "cancellation_reason",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "cancelled_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "cancelled_by_supervisor",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "cancelled_at",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Item",
-        "Item Group",
-        "UOM"
+      "indices": [
+        {
+          "nombre": "item_code_index",
+          "columnas": [
+            "item_code"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "kds_status_index",
+          "columnas": [
+            "kds_status"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "item_code",
+          "tabla_referencia": "tabItem",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "item_group",
+          "tabla_referencia": "tabItem Group",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "uom",
+          "tabla_referencia": "tabUOM",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Order Preset",
-      "doctype": "Restaurant Order Preset",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "field:preset_name",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Manager",
-        "Restaurant User",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Order Preset",
+      "filas": 3,
+      "columnas": [
         {
-          "name": "preset_name",
-          "type": "Data",
-          "required": true,
-          "unique": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "color_bg",
-          "type": "Color",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "color_border",
-          "type": "Color",
-          "required": true
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "is_default",
-          "type": "Check"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "enabled",
-          "type": "Check"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "require_customer",
-          "type": "Check"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "enable_scheduling",
-          "type": "Check"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "slot_interval_minutes",
-          "type": "Int"
+          "nombre": "preset_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "schedule_start_time",
-          "type": "Data"
+          "nombre": "color_bg",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "schedule_end_time",
-          "type": "Data"
+          "nombre": "color_border",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "is_default",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "enabled",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "require_customer",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "enable_scheduling",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "slot_interval_minutes",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "schedule_start_time",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "schedule_end_time",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [],
-      "child_tables": []
+      "indices": [
+        {
+          "nombre": "creation",
+          "columnas": [
+            "creation"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "preset_name",
+          "columnas": [
+            "preset_name"
+          ],
+          "unico": true
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
+      ],
+      "relaciones": [],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Preparation Display",
-      "doctype": "Restaurant Preparation Display",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "hash",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Cashier",
-        "Restaurant Manager",
-        "Restaurant User",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Preparation Display",
+      "filas": 1,
+      "columnas": [
         {
-          "name": "display_name",
-          "type": "Data",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "description",
-          "type": "Small Text"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "enabled",
-          "type": "Check"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "branch",
-          "type": "Link",
-          "options": "Branch"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "pos_profiles",
-          "type": "Table",
-          "options": "Restaurant Preparation POS"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "item_groups",
-          "type": "Table",
-          "options": "Restaurant Command Group"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "stages",
-          "type": "Table",
-          "options": "Restaurant Preparation Display Stage",
-          "required": true
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "auto_clear",
-          "type": "Check"
+          "nombre": "display_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "auto_clear_minutes",
-          "type": "Int"
+          "nombre": "description",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "enabled",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "auto_clear",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "auto_clear_minutes",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "branch",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Branch"
+      "indices": [
+        {
+          "nombre": "branch_index",
+          "columnas": [
+            "branch"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": [
-        "Restaurant Command Group",
-        "Restaurant Preparation Display Stage",
-        "Restaurant Preparation POS"
-      ]
+      "relaciones": [
+        {
+          "columna": "branch",
+          "tabla_referencia": "tabBranch",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Preparation Display Stage",
-      "doctype": "Restaurant Preparation Display Stage",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": "hash",
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Preparation Display Stage",
+      "filas": 3,
+      "columnas": [
         {
-          "name": "stage",
-          "type": "Link",
-          "options": "Restaurant Preparation Stage",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "stage",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Restaurant Preparation Stage"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "stage",
+          "tabla_referencia": "tabRestaurant Preparation Stage",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Preparation Measurement",
-      "doctype": "Restaurant Preparation Measurement",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "hash",
-      "track_changes": false,
-      "roles_with_access": [
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Preparation Measurement",
+      "filas": 6,
+      "columnas": [
         {
-          "name": "ticket_key",
-          "type": "Data",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "restaurant_order",
-          "type": "Link",
-          "options": "Restaurant Order",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "preparation_display",
-          "type": "Link",
-          "options": "Restaurant Preparation Display",
-          "required": true
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "company",
-          "type": "Link",
-          "options": "Company",
-          "required": true
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "branch",
-          "type": "Link",
-          "options": "Branch"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "started_at",
-          "type": "Datetime",
-          "required": true
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "completed_at",
-          "type": "Datetime"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "abandoned",
-          "type": "Check"
+          "nombre": "ticket_key",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "restaurant_order",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "preparation_display",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "company",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "branch",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "started_at",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "completed_at",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "abandoned",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Branch",
-        "Company",
-        "Restaurant Order",
-        "Restaurant Preparation Display"
+      "indices": [
+        {
+          "nombre": "completed_at",
+          "columnas": [
+            "completed_at"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        },
+        {
+          "nombre": "ticket_key",
+          "columnas": [
+            "ticket_key"
+          ],
+          "unico": false
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "restaurant_order",
+          "tabla_referencia": "tabRestaurant Order",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "preparation_display",
+          "tabla_referencia": "tabRestaurant Preparation Display",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "company",
+          "tabla_referencia": "tabCompany",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "branch",
+          "tabla_referencia": "tabBranch",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Preparation POS",
-      "doctype": "Restaurant Preparation POS",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": "hash",
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Preparation POS",
+      "filas": 0,
+      "columnas": [
         {
-          "name": "pos_profile",
-          "type": "Link",
-          "options": "POS Profile",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "pos_profile",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "POS Profile"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "pos_profile",
+          "tabla_referencia": "tabPOS Profile",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Preparation Stage",
-      "doctype": "Restaurant Preparation Stage",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "hash",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Cashier",
-        "Restaurant Manager",
-        "Restaurant User",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Preparation Stage",
+      "filas": 3,
+      "columnas": [
         {
-          "name": "stage_name",
-          "type": "Data",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "color",
-          "type": "Color",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "alert_minutes",
-          "type": "Int"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "stage_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "color",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "alert_minutes",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [],
-      "child_tables": []
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
+      ],
+      "relaciones": [],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Preparation Ticket",
-      "doctype": "Restaurant Preparation Ticket",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "prompt",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Preparation Ticket",
+      "filas": 91,
+      "columnas": [
         {
-          "name": "preparation_display",
-          "type": "Link",
-          "options": "Restaurant Preparation Display",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "restaurant_order",
-          "type": "Link",
-          "options": "Restaurant Order",
-          "required": true
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "stage_index",
-          "type": "Int"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "completed_items_json",
-          "type": "Long Text"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "stages_json",
-          "type": "Long Text"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "included_item_names_json",
-          "type": "Long Text"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "active_item_names_json",
-          "type": "Long Text"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "stage_started_at",
-          "type": "Datetime"
+          "nombre": "preparation_display",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "completed_at",
-          "type": "Datetime"
+          "nombre": "restaurant_order",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "cleared_at",
-          "type": "Datetime"
+          "nombre": "stage_index",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "completed_items_json",
+          "tipo": "longtext",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "stages_json",
+          "tipo": "longtext",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "included_item_names_json",
+          "tipo": "longtext",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "active_item_names_json",
+          "tipo": "longtext",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "stage_started_at",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "completed_at",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "cleared_at",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Restaurant Order",
-        "Restaurant Preparation Display"
+      "indices": [
+        {
+          "nombre": "creation",
+          "columnas": [
+            "creation"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "preparation_display_index",
+          "columnas": [
+            "preparation_display"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        },
+        {
+          "nombre": "restaurant_order_index",
+          "columnas": [
+            "restaurant_order"
+          ],
+          "unico": false
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "preparation_display",
+          "tabla_referencia": "tabRestaurant Preparation Display",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "restaurant_order",
+          "tabla_referencia": "tabRestaurant Order",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Settings",
-      "doctype": "Restaurant Settings",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": null,
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "nombre": "tabRestaurant Settings Category",
+      "filas": 0,
+      "columnas": [
         {
-          "name": "pos_profile",
-          "type": "Link",
-          "options": "POS Profile"
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "company",
-          "type": "Link",
-          "options": "Company"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "default_preset",
-          "type": "Link",
-          "options": "Restaurant Order Preset"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "enable_self_order",
-          "type": "Check"
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "self_order_channels",
-          "type": "Select",
-          "options": "Autopedido por celular\nAutopedido por kiosco\nAmbos canales"
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "enable_mobile_self_order",
-          "type": "Check"
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "enable_kiosk_self_order",
-          "type": "Check"
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
         },
         {
-          "name": "payment_methods",
-          "type": "Table",
-          "options": "Restaurant Settings Payment"
+          "nombre": "item_group",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "auto_validate_orders",
-          "type": "Check"
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "tips_enabled",
-          "type": "Check"
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "enable_rounded_total",
-          "type": "Check"
-        },
-        {
-          "name": "show_product_images",
-          "type": "Check"
-        },
-        {
-          "name": "show_category_images",
-          "type": "Check"
-        },
-        {
-          "name": "group_by_category",
-          "type": "Check"
-        },
-        {
-          "name": "large_scrollbars",
-          "type": "Check"
-        },
-        {
-          "name": "share_open_orders",
-          "type": "Check"
-        },
-        {
-          "name": "restrict_categories",
-          "type": "Check"
-        },
-        {
-          "name": "allowed_categories",
-          "type": "Table",
-          "options": "Restaurant Settings Category"
-        },
-        {
-          "name": "allow_category_search",
-          "type": "Check"
-        },
-        {
-          "name": "allow_line_discount",
-          "type": "Check"
-        },
-        {
-          "name": "price_display_mode",
-          "type": "Select",
-          "options": "Precio con impuesto incluido\nPrecio sin impuesto incluido"
-        },
-        {
-          "name": "allow_global_discount",
-          "type": "Check"
-        },
-        {
-          "name": "enable_promotions_coupons",
-          "type": "Check"
-        },
-        {
-          "name": "enable_gift_cards",
-          "type": "Check"
-        },
-        {
-          "name": "enable_loyalty_program",
-          "type": "Check"
-        },
-        {
-          "name": "allow_whatsapp_invoice",
-          "type": "Check"
-        },
-        {
-          "name": "allow_email_invoice",
-          "type": "Check"
-        },
-        {
-          "name": "enable_self_invoicing",
-          "type": "Check"
-        },
-        {
-          "name": "idle_wallpaper_enabled",
-          "type": "Check"
-        },
-        {
-          "name": "idle_wallpaper_show_clock",
-          "type": "Check"
-        },
-        {
-          "name": "idle_wallpaper_minutes",
-          "type": "Float"
-        },
-        {
-          "name": "idle_wallpaper_background",
-          "type": "Attach Image"
-        },
-        {
-          "name": "idle_wallpaper_logo",
-          "type": "Attach Image"
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Company",
-        "POS Profile",
-        "Restaurant Order Preset"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": [
-        "Restaurant Settings Category",
-        "Restaurant Settings Payment"
-      ]
+      "relaciones": [
+        {
+          "columna": "item_group",
+          "tabla_referencia": "tabItem Group",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Settings Category",
-      "doctype": "Restaurant Settings Category",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Settings Payment",
+      "filas": 5,
+      "columnas": [
         {
-          "name": "item_group",
-          "type": "Link",
-          "options": "Item Group",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "mode_of_payment",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "enabled",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "is_default",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "parent",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parentfield",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "parenttype",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Item Group"
+      "indices": [
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
+        }
       ],
-      "child_tables": []
+      "relaciones": [
+        {
+          "columna": "mode_of_payment",
+          "tabla_referencia": "tabMode of Payment",
+          "columna_referencia": "name"
+        }
+      ],
+      "politicas_rls": []
     },
     {
-      "table": "tabRestaurant Settings Payment",
-      "doctype": "Restaurant Settings Payment",
-      "module": "Restaurant",
-      "is_child_table": true,
-      "naming": null,
-      "track_changes": false,
-      "roles_with_access": [],
-      "fields": [
+      "nombre": "tabRestaurant Table",
+      "filas": 21,
+      "columnas": [
         {
-          "name": "mode_of_payment",
-          "type": "Link",
-          "options": "Mode of Payment",
-          "required": true
+          "nombre": "name",
+          "tipo": "varchar(140)",
+          "pk": true,
+          "nulo": false
         },
         {
-          "name": "enabled",
-          "type": "Check"
+          "nombre": "creation",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
         },
         {
-          "name": "is_default",
-          "type": "Check"
+          "nombre": "modified",
+          "tipo": "datetime(6)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "modified_by",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "owner",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "docstatus",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "idx",
+          "tipo": "int(8)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "restaurant_area",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "branch",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "table_number",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "seats",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "shape",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "status",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "display_order",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "color",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "notes",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_user_tags",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_comments",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_assign",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "_liked_by",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true
         }
       ],
-      "links_to": [
-        "Mode of Payment"
-      ],
-      "child_tables": []
-    },
-    {
-      "table": "tabRestaurant Table",
-      "doctype": "Restaurant Table",
-      "module": "Restaurant",
-      "is_child_table": false,
-      "naming": "hash",
-      "track_changes": true,
-      "roles_with_access": [
-        "Restaurant Manager",
-        "System Manager"
-      ],
-      "fields": [
+      "indices": [
         {
-          "name": "restaurant_area",
-          "type": "Link",
-          "options": "Restaurant Area",
-          "required": true
+          "nombre": "branch_index",
+          "columnas": [
+            "branch"
+          ],
+          "unico": false
         },
         {
-          "name": "branch",
-          "type": "Link",
-          "options": "Branch"
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
         },
         {
-          "name": "table_number",
-          "type": "Data",
-          "required": true
+          "nombre": "PRIMARY",
+          "columnas": [
+            "name"
+          ],
+          "unico": true
         },
         {
-          "name": "seats",
-          "type": "Int",
-          "required": true
+          "nombre": "restaurant_area_index",
+          "columnas": [
+            "restaurant_area"
+          ],
+          "unico": false
         },
         {
-          "name": "shape",
-          "type": "Select",
-          "options": "Cuadrada\nRectangular\nRedonda\nOvalada\nCancha azul\nCancha fútbol\nCancha básquetbol",
-          "required": true
-        },
-        {
-          "name": "status",
-          "type": "Select",
-          "options": "Disponible\nOcupada\nReservada\nInactiva",
-          "required": true
-        },
-        {
-          "name": "display_order",
-          "type": "Int"
-        },
-        {
-          "name": "color",
-          "type": "Color"
-        },
-        {
-          "name": "notes",
-          "type": "Small Text"
+          "nombre": "status_index",
+          "columnas": [
+            "status"
+          ],
+          "unico": false
         }
       ],
-      "links_to": [
-        "Branch",
-        "Restaurant Area"
+      "relaciones": [
+        {
+          "columna": "restaurant_area",
+          "tabla_referencia": "tabRestaurant Area",
+          "columna_referencia": "name"
+        },
+        {
+          "columna": "branch",
+          "tabla_referencia": "tabBranch",
+          "columna_referencia": "name"
+        }
       ],
-      "child_tables": []
+      "politicas_rls": []
     }
   ]
 }

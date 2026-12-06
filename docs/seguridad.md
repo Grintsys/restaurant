@@ -64,7 +64,7 @@
 - **Decisión consciente:** no se obliga a que las imágenes sean privadas. Las fotos de áreas y el logo no son datos sensibles y forzarlo podría romper el logo en impresiones y páginas públicas.
 - **Política de privacidad** publicada en `/privacidad` (PR #83) y **token de propiedad** en `/verificacion.txt` (PR #82), ambos comprobados en `https://demo.grintsys.com` (VERIFIED).
 
-**Bitácora de auditoría.** El DocType `Restaurant Audit Log` registra quién hizo cada operación sensible (`pos_auth.py::log_restaurant_audit`) y no tiene permiso de escritura ni de borrado desde la app. 12 DocTypes del módulo tienen `track_changes` (VERIFIED con `docs/db-export.json`).
+**Bitácora de auditoría.** El DocType `Restaurant Audit Log` registra quién hizo cada operación sensible (`pos_auth.py::log_restaurant_audit`) y no tiene permiso de escritura ni de borrado desde la app. 12 DocTypes del módulo tienen `track_changes` (VERIFIED en los JSON de los DocTypes).
 
 ## 4. Configuración insegura
 

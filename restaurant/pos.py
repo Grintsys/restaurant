@@ -66,6 +66,8 @@ from restaurant.pos_settings.stations import (  # noqa: F401
 from restaurant.catalog.taxes import (  # noqa: F401
     _load_item_tax_template_rates,
     _get_item_tax_rates,
+    is_tax_template_inclusive,
+    resolve_sales_tax_template,
 )
 from restaurant.catalog.menu import (  # noqa: F401
     DEFAULT_CATEGORY_COLORS,
@@ -158,6 +160,7 @@ def get_pos_bootstrap(area_name=None):
         "cash_movements_format",
         "print_format_for_online",
         "letter_head",
+        "taxes_and_charges",
     )
     for opt_field in optional_prof_fields:
         if prof_meta.has_field(opt_field):
@@ -185,11 +188,30 @@ def get_pos_bootstrap(area_name=None):
             })
 
     default_customer_fallback = _get_default_customer()
+    resolved_tpl_cache = {}
+    inclusive_tpl_cache = {}
+
+    def _profile_tax_inclusive(prof_company, prof_name, raw_tpl=None):
+        cache_key = (prof_company or "", prof_name if raw_tpl else "")
+        if cache_key not in resolved_tpl_cache:
+            resolved_tpl_cache[cache_key] = resolve_sales_tax_template(
+                prof_company,
+                pos_profile=prof_name if raw_tpl else None,
+                raise_if_missing=False,
+            )
+        tpl_name = resolved_tpl_cache[cache_key]
+        if tpl_name not in inclusive_tpl_cache:
+            inclusive_tpl_cache[tpl_name] = bool(is_tax_template_inclusive(tpl_name))
+        return inclusive_tpl_cache[tpl_name]
+
     pos_profiles = []
     for prof in raw_profiles:
         payments = payments_by_profile.get(prof.name) or [
             {"mode_of_payment": "Efectivo", "default": 1}
         ]
+        prof_tax_inclusive = _profile_tax_inclusive(
+            prof.company, prof.name, prof.get("taxes_and_charges")
+        )
         pos_profiles.append({
             "name": prof.name,
             "company": prof.company,
@@ -207,6 +229,7 @@ def get_pos_bootstrap(area_name=None):
             "cash_movements_format": prof.get("cash_movements_format") or "",
             "print_format_for_online": prof.get("print_format_for_online") or "",
             "letter_head": prof.get("letter_head") or "",
+            "tax_inclusive": prof_tax_inclusive,
             "payments": payments,
         })
 
@@ -326,6 +349,11 @@ def get_pos_bootstrap(area_name=None):
     orders = [_serialize_order(row, serial_ctx=serial_ctx) for row in order_docs]
 
     fiscal_info = _resolve_sar_fiscal_info(pos_profile=active_prof_name, company=company)
+    tax_inclusive = bool(
+        is_tax_template_inclusive(
+            resolve_sales_tax_template(company, pos_profile=active_prof_name, raise_if_missing=False)
+        )
+    )
 
     if active_prof_name:
         try:
@@ -376,6 +404,7 @@ def get_pos_bootstrap(area_name=None):
         "presets": get_order_presets(),
         "idle_wallpaper": get_pos_idle_settings(),
         "rounding_method": frappe.get_system_settings("rounding_method") or "Banker's Rounding (legacy)",
+        "tax_inclusive": tax_inclusive,
         "rpos_config": rpos_config,
         "fiscal_defaults": {
             "cai": fiscal_info["cai"],

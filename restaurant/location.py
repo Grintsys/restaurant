@@ -1,8 +1,6 @@
 """Restaurant area editor using native Frappe document persistence."""
 
-from pathlib import PurePosixPath
 import re
-from urllib.parse import unquote, urlsplit
 
 import frappe
 from frappe import _
@@ -12,6 +10,7 @@ from restaurant.utils import (
     check_readable_link as _check_readable_link,
     parse_whole_number as _whole_number,
     validate_bool_flag as _check_value,
+    validate_image_upload,
 )
 
 from restaurant.table_management import (
@@ -167,27 +166,9 @@ def validate_area(doc, method=None):
         if waiter.branch != doc.branch:
             frappe.throw(_("El mesero responsable debe pertenecer a la sucursal seleccionada."))
     if doc.image:
-        _validate_image(doc.image)
+        validate_image_upload(doc.image)
 
 
 def _require_create_permission():
     if not frappe.has_permission(DOCTYPE, "create"):
         frappe.throw(_("No tienes permiso para crear áreas del restaurante."), frappe.PermissionError)
-
-
-def _validate_image(file_url):
-    parsed = urlsplit(cstr(file_url))
-    path = unquote(parsed.path)
-    if (
-        parsed.scheme or parsed.netloc or parsed.query or parsed.fragment
-        or not path.startswith(("/files/", "/private/files/"))
-        or ".." in PurePosixPath(path).parts
-    ):
-        frappe.throw(_("Selecciona una imagen cargada en este sitio."))
-    file_name = frappe.db.get_value("File", {"file_url": file_url}, "name")
-    if not file_name:
-        frappe.throw(_("La imagen seleccionada no existe en los archivos del sitio."))
-    image_file = _check_readable_link("File", file_name)
-    extension = PurePosixPath(cstr(image_file.file_name)).suffix.lower()
-    if extension not in (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif"):
-        frappe.throw(_("Selecciona una imagen JPG, PNG, GIF, WEBP o AVIF."))

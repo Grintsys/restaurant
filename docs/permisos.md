@@ -5,7 +5,7 @@
 **Institución:** CEUTEC — Proyecto de Graduación Fase 1  
 **Módulo académico:** Semana 4 — Usuarios, cuentas y roles  
 **Repositorio:** `https://github.com/SOLFAHSA/restaurant.git`  
-**Entorno en línea (HTTPS):** `https://leaf-dev.hsjddhn.com/#login`
+**Entorno en línea (HTTPS):** `https://demo.grintsys.com/login`
 
 ---
 
@@ -23,7 +23,7 @@ El módulo Restaurante delega el 100 % de la identidad y gestión de sesiones al
 
 | Componente de autenticación | Implementación en LEAF ERP v14 (Frappe Framework) | Regla de seguridad cumplida |
 | :--- | :--- | :--- |
-| **Inicio de sesión** | Ruta nativa `/login` (`#login`) y endpoint `/api/method/login` sobre **HTTPS** (`https://leaf-dev.hsjddhn.com/#login`). | Mensajes genéricos ante fallos de credenciales para no revelar qué correos tienen cuenta registrada; protección contra fuerza bruta. |
+| **Inicio de sesión** | Ruta nativa `/login` (`#login`) y endpoint `/api/method/login` sobre **HTTPS** (`https://demo.grintsys.com/login`). | Mensajes genéricos ante fallos de credenciales para no revelar qué correos tienen cuenta registrada; protección contra fuerza bruta. |
 | **Almacenamiento de contraseñas** | Tabla interna `__Auth` de Frappe usando **hash criptográfico con sal (`PBKDF2-SHA256` vía `passlib`)**. | Ningún DocType del restaurante ni la tabla `tabUser` almacena contraseñas en texto plano ni reversibles. |
 | **Sesiones y vencimiento** | Sesiones persistidas en servidor (`tabSessions`) con cookie `sid` (`HttpOnly`, `SameSite`, `Secure` en HTTPS) y expiración por inactividad. | Las terminales compartidas de caja o salón vencen su sesión tras inactividad; el estado de sesión reside en el servidor. |
 | **Cierre de sesión real** | Endpoint nativo `/api/method/logout`. | Revoca y elimina la sesión activa en `tabSessions` dentro del servidor; cualquier intento posterior de usar la app o retroceder en el navegador es rechazado con `frappe.PermissionError`. |
@@ -124,4 +124,4 @@ Las reglas de esta matriz están respaldadas por pruebas automatizadas ejecutada
 | [`test_kds.py`](../restaurant/tests/test_kds.py) | Verificación de permiso `write` en `Restaurant Order` antes de permitir cambios en KDS (`test_order_write_permission_is_required_before_kitchen_mutation`) e inmunidad ante falsificación de estado KDS o estación de cocina desde el cliente (`test_pos_save_preserves_sent_row_identity_and_ignores_forged_kitchen_state`). |
 | [`test_order_operations.py`](../restaurant/tests/test_order_operations.py) | Bloqueo en servidor de división, transferencia o fusión sobre cuentas facturadas o canceladas (`test_billed_and_cancelled_accounts_cannot_be_split_or_transferred`, `test_invoice_link_is_rejected_even_if_account_status_still_says_open`). |
 
-> **Nota sobre credenciales de demostración:** Siguiendo las buenas prácticas de seguridad del Módulo 4, las credenciales de las cuentas de demostración por rol para el entorno `https://leaf-dev.hsjddhn.com/#login` **nunca** se almacenan ni publican en este repositorio; se comparten exclusivamente con el docente a través del canal privado del curso.
+> **Nota sobre credenciales de demostración:** Siguiendo las buenas prácticas de seguridad del Módulo 4, las credenciales de las cuentas de demostración por rol para el entorno `https://demo.grintsys.com/login` **nunca** se almacenan ni publican en este repositorio; se comparten exclusivamente con el docente a través del canal privado del curso.

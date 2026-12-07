@@ -22,10 +22,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: 1. Descargar el código
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
 
       - name: 2. Instalar Python y Node con versiones fijas
-        uses: actions/setup-python@v5.3.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
       - uses: actions/setup-node@v4.1.0
@@ -90,12 +90,12 @@ jobs:
         ports: ["6379:6379"]
     steps:
       - name: 1. Descargar el código
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
         with:
           path: restaurant
 
       - name: 2. Instalar Python, Node y Bench con versiones fijas
-        uses: actions/setup-python@v5.3.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
       - uses: actions/setup-node@v4.1.0
@@ -114,11 +114,14 @@ jobs:
           bench set-config -g redis_queue redis://127.0.0.1:6379
           bench set-config -g redis_socketio redis://127.0.0.1:6379
           bench get-app --branch version-14 "https://x-access-token:${ERPNEXT_READ_TOKEN}@github.com/Grintsys/erpnext14.git"
-          bench get-app --branch version-14 https://github.com/Grintsys/POS-Awesome-14.git
+          # setup.py de POS Awesome importa frappe para leer su versión; sin aislamiento de
+          # compilación pip lo instala usando el frappe que ya está en el entorno del bench.
+          PIP_NO_BUILD_ISOLATION=0 bench get-app --branch version-14 https://github.com/Grintsys/POS-Awesome-14.git
           bench get-app restaurant "$GITHUB_WORKSPACE/restaurant"
           bench new-site test_restaurant --db-root-password "$CI_DB_ROOT_PASSWORD" --admin-password "$(openssl rand -hex 16)" --no-mariadb-socket
           bench --site test_restaurant install-app erpnext posawesome restaurant
           bench --site test_restaurant set-config allow_tests true
+          bench --site test_restaurant execute erpnext.setup.utils.before_tests
 
       - name: 4. Correr las pruebas del módulo
         working-directory: frappe-bench
@@ -133,7 +136,7 @@ jobs:
 
       - name: 4. Guardar el registro de pruebas como evidencia
         if: always()
-        uses: actions/upload-artifact@v4.4.3
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: registro-de-pruebas
           path: ${{ runner.temp }}/pruebas.log

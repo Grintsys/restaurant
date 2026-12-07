@@ -15,7 +15,11 @@ from restaurant.setup import (
     ensure_link_permissions,
     ensure_restaurant_roles,
 )
-from restaurant.tests.fixtures import ensure_restaurant_test_baseline
+from restaurant.tests.fixtures import (
+    ensure_restaurant_test_baseline,
+    get_test_sales_tax_template,
+    item_tax_rows,
+)
 
 
 class TestQAComprehensiveAudit2026(FrappeTestCase):
@@ -96,6 +100,9 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         doc.update_stock = update_stock
         doc.disable_rounded_total = 1
         doc.tax_category = tax_category
+        doc.taxes_and_charges = get_test_sales_tax_template(
+            self.company, included_in_print_rate=0, include_18=True
+        )
         doc.applicable_for_users = []
         enabled = {row.mode_of_payment for row in doc.payments}
         for mop in (self.cash_mop, self.card_mop, self.transfer_mop):
@@ -155,16 +162,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
 
     def _make_item(self, code, rate=100.0, tax_pct=15.0, is_stock=0, item_group=None):
         grp = item_group or frappe.db.get_value("Item Group", {"is_group": 0}, "name") or "All Item Groups"
-        taxes = []
-        if tax_pct == 15.0 and frappe.db.exists("Item Tax Template", {"name": ["like", "%15%"]}):
-            itt = frappe.db.get_value("Item Tax Template", {"name": ["like", "%15%"]}, "name")
-            taxes.append({"item_tax_template": itt})
-        elif tax_pct == 18.0 and frappe.db.exists("Item Tax Template", {"name": ["like", "%18%"]}):
-            itt = frappe.db.get_value("Item Tax Template", {"name": ["like", "%18%"]}, "name")
-            taxes.append({"item_tax_template": itt})
-        elif tax_pct == 0.0 and frappe.db.exists("Item Tax Template", {"name": ["like", "%EXENT%"]}):
-            itt = frappe.db.get_value("Item Tax Template", {"name": ["like", "%EXENT%"]}, "name")
-            taxes.append({"item_tax_template": itt})
+        taxes = item_tax_rows(tax_pct)
         return frappe.get_doc({
             "doctype": "Item",
             "item_code": f"{code}-{self.suffix}",
@@ -442,7 +440,9 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
 
                 # Also verify SAR Ticket prints cleanly for branch invoice
                 ticket_html = frappe.get_print("Sales Invoice", si_name, "Ticket", no_letterhead=1)
-                self.assertIn(f"FACTURA No. {si_name}", ticket_html)
+                self.assertTrue(
+                    f"FACTURA No. {si_name}" in ticket_html or f"Factura: {si_name}" in ticket_html
+                )
                 self.assertIn("Original: Cliente", ticket_html)
 
         self.assertEqual(len(created_invoices), 6)

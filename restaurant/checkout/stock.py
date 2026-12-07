@@ -6,10 +6,14 @@ from frappe.utils import flt
 
 
 def _invoice_has_stock_items(items):
-    return bool(frappe.db.exists("Item", {
-        "name": ["in", [item.get("item_code") for item in items]],
-        "is_stock_item": 1,
-    }))
+    """True when a row is a stock item or an active Product Bundle (recipe) that ERPNext expands."""
+    item_codes = [item.get("item_code") for item in items if item.get("item_code")]
+    if not item_codes:
+        return False
+    return bool(
+        frappe.db.exists("Item", {"name": ["in", item_codes], "is_stock_item": 1})
+        or frappe.db.exists("Product Bundle", {"new_item_code": ["in", item_codes], "disabled": 0})
+    )
 
 
 def validate_restaurant_invoice_stock(doc, method=None):

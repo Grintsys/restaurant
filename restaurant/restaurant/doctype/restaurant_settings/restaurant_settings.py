@@ -6,6 +6,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt
 
+from restaurant.utils import validate_image_upload
+
 
 ALLOWED_SETTINGS_ROLES = {"System Manager", "Restaurant Manager", "Administrator"}
 
@@ -19,10 +21,17 @@ def _assert_settings_admin():
 class RestaurantSettings(Document):
     def validate(self):
         _assert_settings_admin()
+        self._validate_uploaded_images()
         self._sync_self_order_flags()
         self._sync_wallpaper_defaults()
         self._sync_pos_profile_and_config()
         frappe.clear_cache()
+
+    def _validate_uploaded_images(self):
+        # Only validate images that changed, so old saved values never block saving settings.
+        for fieldname in ("idle_wallpaper_background", "idle_wallpaper_logo"):
+            if self.get(fieldname) and self.has_value_changed(fieldname):
+                validate_image_upload(self.get(fieldname))
 
     def _sync_self_order_flags(self):
         if not cint(self.enable_self_order):

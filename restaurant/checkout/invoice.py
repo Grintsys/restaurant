@@ -403,6 +403,9 @@ def pay_and_invoice_order(
     _set_doc_field(si, "taxes", get_taxes_and_charges(
         "Sales Taxes and Charges Template", si.taxes_and_charges,
     ) + service_taxes)
+    adjust_exonerated = getattr(si, "adjust_exonerated_rates_and_validate_sar", None)
+    if callable(adjust_exonerated):
+        adjust_exonerated()
     si.calculate_taxes_and_totals()
 
     _approve_checkout_discounts(si, doc, prof_doc, supervisor_user, supervisor_pin, reason)

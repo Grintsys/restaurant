@@ -45,6 +45,7 @@ class LeafRestaurantPOS {
 
         this.bootstrap = null;
         this.bootstrapRequestId = 0;
+        this.taxInclusive = false;
         this.categorySearch = "";
         this.currentOrder = this.createBlankOrder();
         this.paymentScreenState = null;
@@ -122,10 +123,100 @@ class LeafRestaurantPOS {
         return Boolean(line.kds_status && line.kds_status !== "Pendiente");
     }
 
+    syncTaxInclusive(posProfileName = null) {
+        const targetProfile = posProfileName || this.getActivePosProfileObj()?.name || "";
+        if (targetProfile && Array.isArray(this.bootstrap?.pos_profiles)) {
+            const matched = this.bootstrap.pos_profiles.find(p => p.name === targetProfile);
+            if (matched && typeof matched.tax_inclusive === "boolean") {
+                this.taxInclusive = matched.tax_inclusive;
+                return this.taxInclusive;
+            }
+        }
+        this.taxInclusive = Boolean(this.bootstrap?.tax_inclusive ?? false);
+        return this.taxInclusive;
+    }
+
+    isCurrentCustomerExonerated() {
+        const custName = this.currentOrder?.customer;
+        if (!custName) return false;
+        const cust = (this.bootstrap?.customers || []).find(c => c.name === custName);
+        return String(cust?.tax_category || "").trim().toUpperCase() === "EXONERADO";
+    }
+
+    computeCheckoutPreviewBreakdown({ isExonerated = false, tipAmount = null, globalDiscountPct = 0 } = {}) {
+        const effectiveTip = (tipAmount === null || tipAmount === undefined)
+            ? this.roundMoney(Math.max(0, Number(this.currentOrder.tip_amount || 0)))
+            : this.roundMoney(Math.max(0, Number(tipAmount || 0)));
+        const discPct = Math.min(100, Math.max(0, Number(globalDiscountPct || 0)));
+        const factor = 1 - discPct / 100;
+
+        let baseSubtotal = this.roundMoney(this.currentOrder.subtotal || 0);
+        let baseIsv15 = this.roundMoney(this.currentOrder.isv_15 || 0);
+        let baseIsv18 = this.roundMoney(this.currentOrder.isv_18 || 0);
+        let baseTaxAmount = this.roundMoney(this.currentOrder.tax_amount || 0);
+        let grossBeforeDiscount = 0;
+
+        if (isExonerated) {
+            if (this.taxInclusive === true) {
+                const activeItems = (this.currentOrder.items || []).filter(
+                    row => !row.is_cancelled && row.kds_status !== "Cancelado"
+                );
+                if (activeItems.length) {
+                    let exoSum = 0;
+                    activeItems.forEach(row => {
+                        const rawQty = Number(row.qty);
+                        const qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1;
+                        const baseRate = Math.max(0, Number(row.base_rate ?? row.rate ?? 0));
+                        const optRate = Math.max(0, Number(row.options_rate || 0));
+                        const priceListRate = this.roundMoney(baseRate + optRate);
+                        const lineDisc = Math.min(100, Math.max(0, Number(row.discount_percentage || 0)));
+                        const taxRate = Number(row.tax_rate ?? 15);
+                        if (lineDisc > 0 || taxRate <= 0 || priceListRate <= 0) {
+                            const unitRate = this.roundMoney(priceListRate * (1 - lineDisc / 100));
+                            exoSum += this.roundMoney(unitRate * qty);
+                        } else {
+                            const netRate = this.roundMoney(priceListRate / (1 + taxRate / 100));
+                            exoSum += this.roundMoney(netRate * qty);
+                        }
+                    });
+                    baseSubtotal = this.roundMoney(exoSum);
+                }
+            }
+            baseIsv15 = 0;
+            baseIsv18 = 0;
+            baseTaxAmount = 0;
+            grossBeforeDiscount = this.roundMoney(baseSubtotal + effectiveTip);
+        } else {
+            const orderGrossExTip = this.taxInclusive === true
+                ? this.roundMoney(Number(this.currentOrder.grand_total || 0) - Number(this.currentOrder.tip_amount || 0))
+                : this.roundMoney(baseSubtotal + baseTaxAmount);
+            grossBeforeDiscount = this.roundMoney(orderGrossExTip + effectiveTip);
+        }
+
+        const grandTotal = this.roundMoney(grossBeforeDiscount * factor);
+        const discountAmount = this.roundMoney(grossBeforeDiscount - grandTotal);
+        const subtotal = this.roundMoney(baseSubtotal * factor);
+        const isv15 = isExonerated ? 0 : this.roundMoney(baseIsv15 * factor);
+        const isv18 = isExonerated ? 0 : this.roundMoney(baseIsv18 * factor);
+        const taxAmount = isExonerated ? 0 : this.roundMoney(isv15 + isv18);
+
+        return {
+            subtotal,
+            isv15,
+            isv18,
+            taxAmount,
+            tipAmount: effectiveTip,
+            discountPct: discPct,
+            discountAmount,
+            grandTotal,
+        };
+    }
+
     getCheckoutPreviewTotal(state) {
-        const total = Number(this.currentOrder.grand_total || 0);
-        const discount = Math.min(100, Math.max(0, Number(state.globalDiscountPct || 0)));
-        return this.roundMoney(total * (1 - discount / 100));
+        return this.computeCheckoutPreviewBreakdown({
+            isExonerated: this.isCurrentCustomerExonerated(),
+            globalDiscountPct: state?.globalDiscountPct || 0,
+        }).grandTotal;
     }
 
     async submitCheckout(args) {
@@ -313,6 +404,9 @@ class LeafRestaurantPOS {
 
     createBlankOrder(overrides = {}) {
         const profile = this.getActivePosProfileObj();
+        if (this.bootstrap) {
+            this.syncTaxInclusive(overrides?.pos_profile || profile.name);
+        }
         const defaultCustomer = this.bootstrap?.customers?.[0] || {
             name: "CONSUMIDOR FINAL",
             customer_name: "CONSUMIDOR FINAL",
@@ -469,6 +563,7 @@ class LeafRestaurantPOS {
                 this.currentOrder = JSON.parse(JSON.stringify(refreshed));
             }
         }
+        this.syncTaxInclusive(this.currentOrder?.pos_profile);
     }
 
     roundMoney(value, precision = 2) {
@@ -493,7 +588,7 @@ class LeafRestaurantPOS {
     }
 
     recalculateLocalTotals() {
-        let subtotal = 0;
+        let rawSubtotal = 0;
         let taxed15 = 0;
         let taxed18 = 0;
         let exempt = 0;
@@ -518,7 +613,7 @@ class LeafRestaurantPOS {
             row.amount = amount;
 
             const taxRate = Number(row.tax_rate ?? 15);
-            subtotal += amount;
+            rawSubtotal += amount;
             if (Math.abs(taxRate - 15) < 0.01) {
                 taxed15 += amount;
             } else if (Math.abs(taxRate - 18) < 0.01) {
@@ -528,30 +623,52 @@ class LeafRestaurantPOS {
             }
         });
 
-        // Match ERPNext Sales Invoice taxes_and_totals: round once per accumulated tax rate.
-        const roundedSubtotal = this.roundMoney(subtotal);
-        const roundedTaxed15 = this.roundMoney(taxed15);
-        const roundedTaxed18 = this.roundMoney(taxed18);
-        const isv15 = this.roundMoney(roundedTaxed15 * 0.15);
-        const isv18 = this.roundMoney(roundedTaxed18 * 0.18);
+        if (this.taxInclusive === true) {
+            // Mirror restaurant/orders/validation.py lines 331-360 when Sales Taxes Template has included_in_print_rate = 1.
+            const taxedAmount15 = this.roundMoney(taxed15 / 1.15);
+            const isv15 = this.roundMoney(taxed15 - taxedAmount15);
+            const taxedAmount18 = this.roundMoney(taxed18 / 1.18);
+            const isv18 = this.roundMoney(taxed18 - taxedAmount18);
+            const exemptAmount = this.roundMoney(exempt);
 
-        this.currentOrder.subtotal = roundedSubtotal;
-        this.currentOrder.taxed_amount_15 = roundedTaxed15;
-        this.currentOrder.isv_15 = isv15;
-        this.currentOrder.taxed_amount_18 = roundedTaxed18;
-        this.currentOrder.isv_18 = isv18;
-        this.currentOrder.exempt_amount = this.roundMoney(exempt);
-        this.currentOrder.tax_amount = this.roundMoney(isv15 + isv18);
+            this.currentOrder.taxed_amount_15 = taxedAmount15;
+            this.currentOrder.isv_15 = isv15;
+            this.currentOrder.taxed_amount_18 = taxedAmount18;
+            this.currentOrder.isv_18 = isv18;
+            this.currentOrder.exempt_amount = exemptAmount;
+            this.currentOrder.subtotal = this.roundMoney(taxedAmount15 + taxedAmount18 + exemptAmount);
+            this.currentOrder.tax_amount = this.roundMoney(isv15 + isv18);
+        } else {
+            // Match ERPNext Sales Invoice taxes_and_totals on net prices: round once per accumulated tax rate.
+            const roundedSubtotal = this.roundMoney(rawSubtotal);
+            const roundedTaxed15 = this.roundMoney(taxed15);
+            const roundedTaxed18 = this.roundMoney(taxed18);
+            const isv15 = this.roundMoney(roundedTaxed15 * 0.15);
+            const isv18 = this.roundMoney(roundedTaxed18 * 0.18);
 
-        const tipPct = Math.max(0, Number(this.currentOrder.tip_percentage || 0));
+            this.currentOrder.subtotal = roundedSubtotal;
+            this.currentOrder.taxed_amount_15 = roundedTaxed15;
+            this.currentOrder.isv_15 = isv15;
+            this.currentOrder.taxed_amount_18 = roundedTaxed18;
+            this.currentOrder.isv_18 = isv18;
+            this.currentOrder.exempt_amount = this.roundMoney(exempt);
+            this.currentOrder.tax_amount = this.roundMoney(isv15 + isv18);
+        }
+
+        const tipPct = Math.min(100, Math.max(0, Number(this.currentOrder.tip_percentage || 0)));
+        const tipBase = this.taxInclusive === true ? this.roundMoney(rawSubtotal) : this.currentOrder.subtotal;
         if (tipPct > 0) {
-            this.currentOrder.tip_amount = this.roundMoney(this.currentOrder.subtotal * (tipPct / 100));
+            this.currentOrder.tip_amount = this.roundMoney(tipBase * (tipPct / 100));
         } else {
             this.currentOrder.tip_amount = Math.max(0, this.roundMoney(this.currentOrder.tip_amount || 0));
         }
-        this.currentOrder.grand_total = this.roundMoney(
-            this.currentOrder.subtotal + this.currentOrder.tax_amount + this.currentOrder.tip_amount
-        );
+        if (this.taxInclusive === true) {
+            this.currentOrder.grand_total = this.roundMoney(rawSubtotal + this.currentOrder.tip_amount);
+        } else {
+            this.currentOrder.grand_total = this.roundMoney(
+                this.currentOrder.subtotal + this.currentOrder.tax_amount + this.currentOrder.tip_amount
+            );
+        }
     }
 
     brandLeafLogoHtml() {
@@ -1891,6 +2008,7 @@ class LeafRestaurantPOS {
         }
         this.closeSplitView(false);
         this.currentOrder = JSON.parse(JSON.stringify(orderData));
+        this.syncTaxInclusive(this.currentOrder?.pos_profile);
         this.selectedLineIndex = (this.currentOrder.items?.length || 0) - 1;
         this.activeTab = "Caja";
         this.render();
@@ -4093,12 +4211,16 @@ class LeafRestaurantPOS {
 
                 <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-top:6px;">
                     <div style="display:flex;justify-content:space-between;font-size:13px;color:#475569;">
-                        <span>Subtotal gravado / exento:</span>
-                        <span>${this.formatMoney(this.currentOrder.subtotal)}</span>
+                        <span data-pay-subtotal-title>Subtotal gravado / exento:</span>
+                        <span data-pay-subtotal-label>${this.formatMoney(this.currentOrder.subtotal)}</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;font-size:13px;color:#475569;">
-                        <span>ISV 15% (${this.formatMoney(this.currentOrder.isv_15)}) + ISV 18% (${this.formatMoney(this.currentOrder.isv_18)}):</span>
-                        <span>${this.formatMoney(this.currentOrder.tax_amount)}</span>
+                        <span data-pay-tax-breakdown>ISV 15% (${this.formatMoney(this.currentOrder.isv_15)}) + ISV 18% (${this.formatMoney(this.currentOrder.isv_18)}):</span>
+                        <span data-pay-tax-label>${this.formatMoney(this.currentOrder.tax_amount)}</span>
+                    </div>
+                    <div data-pay-discount-row style="display:none;justify-content:space-between;font-size:13px;color:#0f766e;">
+                        <span data-pay-discount-title>Descuento global:</span>
+                        <span data-pay-discount-label>-L 0.00</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:800;color:#0f172a;margin-top:6px;padding-top:6px;border-top:1px solid #cbd5e1;">
                         <span>Total Factura SAR:</span>
@@ -4124,7 +4246,15 @@ class LeafRestaurantPOS {
         const tipInp = backdrop.querySelector("[data-pay-tip]");
         const tenderedInp = backdrop.querySelector("[data-pay-tendered]");
         const changeInp = backdrop.querySelector("[data-pay-change]");
+        const subtotalTitleLbl = backdrop.querySelector("[data-pay-subtotal-title]");
+        const subtotalLbl = backdrop.querySelector("[data-pay-subtotal-label]");
+        const taxBreakdownLbl = backdrop.querySelector("[data-pay-tax-breakdown]");
+        const taxLbl = backdrop.querySelector("[data-pay-tax-label]");
+        const discRow = backdrop.querySelector("[data-pay-discount-row]");
+        const discTitleLbl = backdrop.querySelector("[data-pay-discount-title]");
+        const discLbl = backdrop.querySelector("[data-pay-discount-label]");
         const grandLbl = backdrop.querySelector("[data-pay-grand-label]");
+        const activeGlobalDiscPct = Number(this.paymentScreenState?.globalDiscountPct || 0);
 
         const syncCustomerExo = () => {
             const opt = custSel.selectedOptions[0];
@@ -4145,8 +4275,25 @@ class LeafRestaurantPOS {
 
         const refreshPaymentMath = () => {
             const tip = this.roundMoney(Math.max(0, Number(tipInp.value || 0)));
-            const effectiveTax = exoChk.checked ? 0 : this.roundMoney(this.currentOrder.tax_amount || 0);
-            const grand = this.roundMoney(this.roundMoney(this.currentOrder.subtotal || 0) + effectiveTax + tip);
+            const breakdown = this.computeCheckoutPreviewBreakdown({
+                isExonerated: exoChk.checked,
+                tipAmount: tip,
+                globalDiscountPct: activeGlobalDiscPct,
+            });
+            subtotalTitleLbl.textContent = exoChk.checked
+                ? "Subtotal exonerado:"
+                : "Subtotal gravado / exento:";
+            subtotalLbl.textContent = this.formatMoney(breakdown.subtotal);
+            taxBreakdownLbl.textContent = `ISV 15% (${this.formatMoney(breakdown.isv15)}) + ISV 18% (${this.formatMoney(breakdown.isv18)}):`;
+            taxLbl.textContent = this.formatMoney(breakdown.taxAmount);
+            if (breakdown.discountPct > 0) {
+                discRow.style.display = "flex";
+                discTitleLbl.textContent = `Descuento global (${breakdown.discountPct}%):`;
+                discLbl.textContent = `-${this.formatMoney(breakdown.discountAmount)}`;
+            } else {
+                discRow.style.display = "none";
+            }
+            const grand = breakdown.grandTotal;
             grandLbl.textContent = this.formatMoney(grand);
             const tendered = Math.max(0, Number(tenderedInp.value || 0));
             const change = Math.max(0, this.roundMoney(tendered - grand));
@@ -4182,18 +4329,25 @@ class LeafRestaurantPOS {
             this.payBusy = true;
             paySubmitBtn.disabled = true;
             try {
+                const st = this.paymentScreenState;
+                const dueAfterGift = Math.max(0, this.roundMoney(grand - Number(st?.giftCardAmount || 0)));
                 const res = await this.submitCheckout({
                     order_name: this.currentOrder.name,
                     customer: custSel.value,
                     tax_id: rtnInp.value.trim(),
                     tip_percentage: 0,
                     tip_amount: tip,
+                    global_discount_percentage: activeGlobalDiscPct,
+                    coupon_code: st?.couponCode || "",
+                    gift_card_code: st?.giftCardCode || "",
+                    gift_card_amount: st?.giftCardAmount || 0,
+                    loyalty_points: st?.loyaltyPoints || 0,
                     tax_category: exoChk.checked ? "Exonerado" : "Contribuyente",
                     custom_orden_compra_exenta: exoChk.checked ? ocInp.value.trim() : "",
                     custom_constancia_exonerado: exoChk.checked ? crInp.value.trim() : "",
                     custom_registro_sag: exoChk.checked ? sagInp.value.trim() : "",
                     custom_carnet_diplomatico: exoChk.checked ? carnetInp.value.trim() : "",
-                    payments: tendered > 0 ? [{ mode_of_payment: mop, amount: tendered }] : [],
+                    payments: (tendered > 0 && dueAfterGift > 0) ? [{ mode_of_payment: mop, amount: tendered }] : [],
                 });
                 if (!res) return;
 

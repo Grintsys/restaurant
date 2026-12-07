@@ -91,6 +91,7 @@ class TestPosStartup(FrappeTestCase):
         self.assertIsInstance(context.get("cashier"), dict)
         self.assertEqual(context["cashier"].get("user"), "Administrator")
         self.assertIsInstance(context.get("company"), dict)
+        self.assertIsInstance(context.get("tax_inclusive"), bool)
         self.assertIsInstance(context.get("fiscal_defaults"), dict)
         for sar_key in ("cai", "due_date_cai", "authorized_range", "prefix"):
             with self.subTest(sar_key=sar_key):

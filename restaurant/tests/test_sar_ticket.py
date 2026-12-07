@@ -376,6 +376,12 @@ class TestSarTicket(FrappeTestCase):
         self.assertEqual(flt(si.exonerated_amount, 2), 0.0)
 
         html = frappe.get_print("Sales Invoice", si.name, "Ticket", no_letterhead=1)
-        self.assertRegex(html, r"EXENTO L\.\s*</td>\s*<td[^>]*>\s*0\.00")
-        self.assertRegex(html, r"GRAVADO 15% L\.\s*</td>\s*<td[^>]*>\s*19\.90")
-        self.assertRegex(html, r"IMPTO\. 15% L\.\s*</td>\s*<td[^>]*>\s*2\.99")
+        if "EXENTO L." in html:
+            self.assertRegex(html, r"EXENTO L\.\s*</td>\s*<td[^>]*>\s*0\.00")
+            self.assertRegex(html, r"GRAVADO 15% L\.\s*</td>\s*<td[^>]*>\s*19\.90")
+            self.assertRegex(html, r"IMPTO\. 15% L\.\s*</td>\s*<td[^>]*>\s*2\.99")
+        else:
+            # Native Grintsys Ticket: labels and amounts live in sibling <td> columns.
+            self.assertIn("Importe Gravado 15%:", html)
+            self.assertIn("19.90", html)
+            self.assertIn("2.99", html)

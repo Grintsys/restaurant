@@ -93,7 +93,7 @@ Se generó `docs/db-export.json` desde la base de datos real del sitio `developm
 | Configuración de Dependabot | #92 | Mezclado |
 | Playwright 1.55.1 (alerta CVE-2025-59288) | #93 | Mezclado |
 | Actualización a Playwright 1.65.2 propuesta por Dependabot | #91 | Cerrado: exige Node 20 |
-| Paridad fiscal con impuesto incluido y descuento de inventario por receta | #88, #89 | Abiertos, de Grintsys; no se tocan |
+| Paridad fiscal con impuesto incluido y descuento de inventario por receta | #88, #89 | Abiertos, pendientes de validación de Grintsys; no se mezclan hasta entonces |
 
 ## 5. Pruebas ejecutadas y verificación
 

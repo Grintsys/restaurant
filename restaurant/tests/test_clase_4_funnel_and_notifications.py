@@ -37,6 +37,28 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
         self.assertEqual(result["stages"][0]["count"], 10)
         self.assertEqual(result["stages"][3]["count"], 5)
 
+    def test_get_order_funnel_filters_by_company(self):
+        company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        with patch("restaurant.reports.funnel.frappe.db.sql", return_value=[{}]) as mock_sql, patch(
+            "restaurant.reports.funnel.check_readable_link"
+        ) as mock_check:
+            result = get_order_funnel(from_date="2026-12-01", to_date="2026-12-12", company=company)
+
+        mock_check.assert_called_once()
+        self.assertEqual(mock_check.call_args[0][:2], ("Company", company))
+        query, params = mock_sql.call_args[0][:2]
+        self.assertIn("o.company = %(company)s", query)
+        self.assertEqual(params["company"], company)
+        self.assertEqual(result["north_star"]["conversion_rate"], 0.0)
+
+    def test_get_order_funnel_rejects_unreadable_company(self):
+        with patch(
+            "restaurant.reports.funnel.check_readable_link", side_effect=frappe.PermissionError
+        ), patch("restaurant.reports.funnel.frappe.db.sql") as mock_sql:
+            with self.assertRaises(frappe.PermissionError):
+                get_order_funnel(company="Compañía ajena")
+        mock_sql.assert_not_called()
+
     def test_get_order_funnel_blocks_guest_users(self):
         original_user = frappe.session.user
         try:

@@ -1,4 +1,5 @@
-// Read-only dashboard: every number comes from restaurant.reports.dashboard.get_dashboard_data.
+// Read-only dashboard: today's numbers come from restaurant.reports.dashboard.get_dashboard_data
+// and the key metric of the period from restaurant.reports.funnel.get_order_funnel.
 frappe.pages["restaurant-dashboard"].on_page_load = function (wrapper) {
     wrapper.restaurant_dashboard = new RestaurantDashboardPage(wrapper);
 };
@@ -34,7 +35,10 @@ class RestaurantDashboardPage {
         this.root.addEventListener("click", event => {
             const target = event.target.closest("[data-route]");
             if (target) frappe.set_route(...target.dataset.route.split("/"));
+            if (event.target.closest("[data-funnel-export]")) this.exportFunnel();
         });
+        this.funnelRequestId = 0;
+        ["from", "to"].forEach(key => this.funnelInput(key).addEventListener("change", () => this.loadFunnel()));
     }
 
     show() {
@@ -111,6 +115,22 @@ class RestaurantDashboardPage {
                 ${kpi("kitchen", "Pedidos en cocina", "list-alt", "amber")}
                 ${kpi("ticket", "Ticket promedio", "income", "lime")}
             </section>
+            <section class="rd-card rd-funnel" aria-labelledby="rd-funnel-title">
+                <div class="rd-card-head">
+                    <div><h3 id="rd-funnel-title">Métrica clave: cuentas cobradas y facturadas</h3>
+                        <p class="rd-sub">De las cuentas abiertas en el período, cuántas llegaron a cada paso.</p></div>
+                    <div class="rd-funnel-filters">
+                        <label>Desde<input type="date" class="form-control input-sm" data-funnel-date="from"></label>
+                        <label>Hasta<input type="date" class="form-control input-sm" data-funnel-date="to"></label>
+                        <button type="button" class="btn btn-default btn-sm" data-funnel-export>Exportar CSV</button>
+                    </div>
+                </div>
+                <p class="rd-funnel-status" role="status" aria-live="polite"></p>
+                <div class="rd-funnel-body">
+                    <div class="rd-funnel-main"><strong data-funnel-rate>—</strong><span data-funnel-detail></span></div>
+                    <ol class="rd-funnel-steps"></ol>
+                </div>
+            </section>
             <section class="rd-row">
                 <div class="rd-card rd-chart-card">
                     <div class="rd-card-head"><div><h3>Ventas por hora</h3>
@@ -166,6 +186,7 @@ class RestaurantDashboardPage {
 
     async load() {
         const requestId = ++this.requestId;
+        this.loadFunnel();
         const status = this.root.querySelector(".rd-status");
         status.textContent = "Actualizando…";
         if (this.page?.btn_primary) this.page.btn_primary.prop("disabled", true);
@@ -185,6 +206,64 @@ class RestaurantDashboardPage {
                 this.page.btn_primary.prop("disabled", false);
             }
         }
+    }
+
+    funnelInput(key) {
+        return this.root.querySelector(`[data-funnel-date="${key}"]`);
+    }
+
+    funnelArgs() {
+        return {
+            from_date: this.funnelInput("from").value,
+            to_date: this.funnelInput("to").value,
+            company: this.companyField.get_value() || frappe.defaults.get_user_default("Company") || "",
+        };
+    }
+
+    funnelDateError({ from_date, to_date }) {
+        // Both dates empty is the first load: the server answers with its last 30 days.
+        if (!from_date && !to_date) return "";
+        if (!from_date || !to_date) return "Elige las dos fechas del período.";
+        return from_date > to_date ? "La fecha inicial no puede ser posterior a la fecha final." : "";
+    }
+
+    async loadFunnel() {
+        const requestId = ++this.funnelRequestId;
+        const status = this.root.querySelector(".rd-funnel-status");
+        const args = this.funnelArgs();
+        const dateError = this.funnelDateError(args);
+        this.root.querySelector("[data-funnel-export]").disabled = Boolean(dateError);
+        status.textContent = dateError;
+        if (dateError) return;
+        try {
+            const response = await frappe.call({ method: "restaurant.reports.funnel.get_order_funnel", args });
+            if (requestId === this.funnelRequestId) this.renderFunnel(response.message);
+        } catch (error) {
+            if (requestId !== this.funnelRequestId) return;
+            status.textContent = "No se pudo cargar la métrica clave. Presiona Actualizar para intentarlo de nuevo.";
+        }
+    }
+
+    renderFunnel({ from_date, to_date, north_star, stages }) {
+        this.funnelInput("from").value = from_date;
+        this.funnelInput("to").value = to_date;
+        const opened = stages[0].count;
+        this.root.querySelector("[data-funnel-rate]").textContent = opened ? `${north_star.conversion_rate}%` : "—";
+        this.root.querySelector("[data-funnel-detail]").textContent = opened
+            ? `${north_star.value} de ${opened} ${opened === 1 ? "cuenta abierta" : "cuentas abiertas"}`
+            : "No se abrieron cuentas en este período.";
+        this.root.querySelector(".rd-funnel-steps").innerHTML = stages.map(stage => `
+            <li><div class="rd-top-body">
+                <div class="rd-top-line"><strong>${this.escape(stage.label)}</strong>
+                    <span>${this.escape(stage.count)} · ${this.escape(stage.conversion_pct)}%</span></div>
+                <span class="rd-top-bar"><i style="width:${Math.min(100, Number(stage.conversion_pct) || 0)}%"></i></span>
+            </div></li>`).join("");
+    }
+
+    exportFunnel() {
+        const args = this.funnelArgs();
+        if (this.funnelDateError(args)) return;
+        window.open(`/api/method/restaurant.reports.funnel.export_order_funnel_csv?${new URLSearchParams(args)}`);
     }
 
     render(data) {

@@ -131,8 +131,8 @@
 .rd-legend .is-available { background: var(--gray-400, #c0c6cc); }
 
 /* Best sellers */
-.rd-top-list { list-style: none; padding: 0; margin: 0; }
-.rd-top-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.rd-top-list, .rd-funnel-steps { list-style: none; padding: 0; margin: 0; }
+.rd-top-list li, .rd-funnel-steps li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
 .rd-rank {
     flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
     font-size: 13px; font-weight: 800; color: #fff; background: var(--rd-navy);
@@ -179,13 +179,24 @@
     70% { box-shadow: 0 0 0 8px rgba(108, 196, 23, 0); opacity: .75; }
     100% { box-shadow: 0 0 0 0 rgba(108, 196, 23, 0); opacity: 1; }
 }
+/* Key metric of the period (order funnel); its rows share the top sellers styles. */
+.rd-funnel { margin-bottom: 16px; }
+.rd-funnel .rd-card-head { flex-wrap: wrap; }
+.rd-funnel-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.rd-funnel-filters label { color: var(--text-muted); font-size: 12px; margin: 0; }
+.rd-funnel-status { color: var(--text-muted); font-size: 12px; margin: 0; }
+.rd-funnel-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 24px; }
+.rd-funnel-main { display: flex; flex-direction: column; }
+.rd-funnel-main strong { color: var(--rd-heading); font-size: 40px; line-height: 1.1; }
+.rd-funnel-main span { color: var(--text-muted); }
+
 @media (prefers-reduced-motion: reduce) {
     .rd-page *, .rd-page *::before { animation: none !important; transition: none !important; }
 }
 @media (max-width: 1200px) { .rd-row { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 768px) {
     .rd-kpis, .rd-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .rd-row-even { grid-template-columns: minmax(0, 1fr); }
+    .rd-row-even, .rd-funnel-body { grid-template-columns: minmax(0, 1fr); }
     .rd-hero { padding: 20px; }
     .rd-hero-sales { text-align: left; }
 }

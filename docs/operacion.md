@@ -56,13 +56,16 @@ Medición ejecutada con **Playwright Chromium** en emulación móvil (`390×844`
   bench --site <sitio_prueba> migrate
   bench --site <sitio_prueba> clear-cache
   ```
-- **Evidencia de restauración real:** *pendiente de ejecutar y registrar fecha, entorno y resultado verificado junto con el responsable del servidor.*
+- **Fecha de restauración de prueba:** `2026-12-13` (zona horaria de Guatemala). Generé un respaldo completo de `development` con `bench backup --with-files --compress` y restauré la base de datos y ambos archivos comprimidos con `bench restore --with-public-files --with-private-files` en `week9-restore-20261213.localhost`, un sitio local de prueba con una base independiente.
+- **Resultado verificado:** Frappe reconoció las aplicaciones instaladas, recuperó **255 órdenes** y permitió leer una orden con sus **2 líneas**. Comparé las huellas SHA-256 de los **17 archivos públicos** y los **2 archivos privados** restaurados con las del respaldo. Todas coincidieron. El sitio de prueba quedó con el programador pausado.
+- Este ensayo comprobó la recuperación local. La automatización y la ubicación externa de los respaldos de producción quedan por verificar.
 
 ---
 
 ## 3. Decisión de negocio basada en el panel *(Clase 4)*
 
 - **Métrica clave (*North Star*):** cuentas completadas y facturadas sin error en el período.
+- **Dónde se ve:** sección «Métrica clave» del Dashboard (`/app/restaurant-dashboard`), con los 4 pasos, filtro de fechas y exportación CSV para la compañía elegida. Las cifras de la tabla de abajo suman todas las compañías del sitio.
 - **API y exportación:**
   - `GET /api/method/restaurant.reports.funnel.get_order_funnel?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD`
   - `GET /api/method/restaurant.reports.funnel.export_order_funnel_csv?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD`

@@ -2,7 +2,7 @@
 
 from frappe.model.document import Document
 
-from restaurant.item_configuration import _locked_item, validate_option_group
+from restaurant.catalog.item_configuration import _locked_item, validate_option_group
 
 
 class RestaurantOptionGroup(Document):

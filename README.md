@@ -81,7 +81,7 @@ bench --site development install-app restaurant
 # 3. Ejecutar migraciones para sincronizar Workspace, Custom HTML Block y Fixtures
 bench --site development migrate
 
-# 4. Compilar recursos y limpiar caché
+# 4. Compilar recursos (obligatorio: el POS se carga desde un bundle) y limpiar caché
 bench build --app restaurant
 bench --site development clear-cache
 ```
@@ -102,8 +102,11 @@ cd /workspace/development/frappe-bench
 bench get-app --branch feature/modulo-restaurante https://github.com/Grintsys/restaurant.git
 bench --site development install-app restaurant
 bench --site development migrate
+bench build --app restaurant
 bench --site development clear-cache
 ```
+
+Después de instalar en un sitio nuevo, activa el perfil de Restaurante en Stock Settings (ver «Ajustes obligatorios en un sitio nuevo», más abajo).
 
 #### Paso C: Actualizar el Fork de Grintsys cuando existan nuevos commits en `SOLFAHSA/restaurant`
 Puede realizarse desde la interfaz web de GitHub pulsando **Sync fork ➔ Update branch**, o desde la terminal del repositorio clonado:
@@ -125,8 +128,28 @@ git push origin feature/modulo-restaurante
 # Aplicar cambios en el sitio de pruebas de Frappe
 cd /workspace/development/frappe-bench
 bench --site development migrate
+bench build --app restaurant
 bench --site development clear-cache
 ```
+
+### 4. Ajustes obligatorios en un sitio nuevo
+
+**Perfil de Restaurante en Stock Settings.** El ERPNext de Grintsys oculta la pestaña **Restaurante** del Producto (`Item`) hasta que se activa su perfil. Sin este paso no se pueden configurar recetas, opciones ni el color del platillo.
+
+1. Abre **Configuración de inventario** (`/app/stock-settings`).
+2. En la pestaña **Item Profile Settings**, sección **Active Item Profiles**, marca **Enable Restaurant Profile (Restaurante)** (campo `enable_restaurant_profile`).
+3. Pulsa **Guardar**.
+
+Hazlo desde el formulario: al guardar, ERPNext crea los ajustes de propiedad (`Property Setter`) que muestran los campos `restaurant_tab`, `restaurant_recipe_enabled`, `restaurant_options_enabled`, `restaurant_color` y `restaurant_configuration` del Producto. Cambiar el valor directo en la base de datos no los crea. El sitio temporal del CI lo activa en `restaurant/tests/e2e_seed.py`.
+
+**`bench build` en cada despliegue.** La pantalla del POS se carga desde los bundles `restaurant_pos.bundle.js` y `restaurant_pos.bundle.css`, que se compilan en `restaurant/public/dist` (carpeta generada, fuera de Git). Después de cada `git pull`, `bench update` o cambio del POS, ejecuta:
+
+```bash
+bench build --app restaurant
+bench --site development clear-cache
+```
+
+Si se omite, el POS sigue mostrando la versión anterior o no abre porque no encuentra el bundle. Consulta la [decisión 006](docs/decisiones/006-pos-en-partes-con-bundle-de-esbuild.md).
 
 ---
 
@@ -156,18 +179,7 @@ Usa el entorno virtual del Bench con Python 3.11.x. Ejecuta un solo servidor por
 
 ## Cambio de identificador de una instalación existente
 
-El identificador de app, paquete Python y módulo es ahora `restaurant` / `Restaurant`.
-Para un sitio que ya tenía instalada la app con el nombre anterior, respalda su base de datos antes de actualizar el código. No desinstales la app: la desinstalación puede eliminar datos.
-
-1. Instala el paquete editable desde el directorio del Bench:
-   `env/bin/python -m pip install --no-deps -e apps/restaurant`.
-2. Retira la distribución anterior: `env/bin/python -m pip uninstall leaf_restaurant`.
-3. En `sites/apps.txt` sustituye el identificador anterior por `restaurant`, conservando el resto de apps. Si existe `sites/apps.json`, cambia también su clave anterior a `restaurant`, preservando sus metadatos.
-4. Ejecuta `env/bin/python -m restaurant.migrate_app_name --site development`.
-5. Ejecuta `bench --site development migrate`, `bench build --app restaurant` y `bench --site development clear-cache`.
-6. Reinicia el servidor web y los workers que estuvieran en ejecución.
-
-El procedimiento de registro es idempotente, conserva el orden de las apps instaladas y renombra el módulo mediante la API nativa de Frappe. La ruta anterior de bienvenida redirige a `/restaurant-welcome`.
+El identificador de app, paquete Python y módulo es `restaurant` / `Restaurant`. La migración desde el nombre anterior (`leaf_restaurant`) ya se aplicó en todos los sitios del proyecto, así que el script de una sola vez se retiró del código. Si aparece un sitio con el nombre anterior, respalda su base de datos, **no desinstales la app** y recupera el procedimiento desde el historial: `git show ff27ff4:README.md` y `git show ff27ff4:restaurant/migrate_app_name.py`.
 
 ## Meseros y sucursales
 

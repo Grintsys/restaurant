@@ -28,18 +28,12 @@ from restaurant.pos_auth import (
 
 from restaurant.pos_context import (  # noqa: F401
     _require_pos_user,
-    _require_manager_user,
-    _enforce_pin_rate_limit,
-    _record_pin_failure,
-    _clear_pin_failures,
     _get_active_user_branch,
     _get_default_company,
     _get_default_customer,
     _get_default_pos_profile,
     _get_active_opening_shift,
     _get_order_company,
-    _check_order_company,
-    _authorize_sensitive_operation,
 )
 from restaurant.cash.shift import (  # noqa: F401
     open_pos_shift,
@@ -57,39 +51,27 @@ from restaurant.pos_settings.config import (  # noqa: F401
     get_self_order_config,
 )
 from restaurant.pos_settings.stations import (  # noqa: F401
-    _resolve_command_map,
-    _row_stations,
     get_command_stations,
-    get_command_configs,
     get_order_presets,
 )
 from restaurant.catalog.taxes import (  # noqa: F401
-    _load_item_tax_template_rates,
-    _get_item_tax_rates,
     is_tax_template_inclusive,
     resolve_sales_tax_template,
 )
 from restaurant.catalog.menu import (  # noqa: F401
-    DEFAULT_CATEGORY_COLORS,
-    DEFAULT_ITEM_COLORS,
-    _expand_item_groups,
     _get_catalog_for_pos,
 )
 from restaurant.orders.validation import (  # noqa: F401
     validate_order,
-    sync_table_status_for_order,
 )
 from restaurant.orders.serialization import (  # noqa: F401
     build_order_serialization_context,
-    _BatchOrderObj,
     _load_orders_batch,
     _serialize_order,
     _get_areas_with_live_tables,
 )
 from restaurant.orders.service import (  # noqa: F401
-    _get_next_order_sequence_number,
     save_pos_order,
-    _dispatch_station_print_jobs,
     send_order_to_kitchen,
     get_precuenta_data,
     authorize_reprint_command,
@@ -102,7 +84,6 @@ from restaurant.orders.changes import (  # noqa: F401
     split_order,
     get_order_operation_context,
     preview_split_order,
-    _sync_kds_after_order_change,
     cancel_sent_order_item,
     clear_pos_order,
     cancel_pos_order,
@@ -110,20 +91,14 @@ from restaurant.orders.changes import (  # noqa: F401
 )
 from restaurant.checkout.accounts import (  # noqa: F401
     _resolve_sar_fiscal_info,
-    _resolve_payment_account,
-    _resolve_service_income_account,
 )
 from restaurant.checkout.stock import (  # noqa: F401
-    _invoice_has_stock_items,
     validate_restaurant_invoice_stock,
 )
 from restaurant.checkout.discounts import (  # noqa: F401
     DiscountApprovalRequired,
-    _approve_checkout_discounts,
 )
 from restaurant.checkout.invoice import (  # noqa: F401
-    _sync_order_totals_from_invoice,
-    _set_doc_field,
     pay_and_invoice_order,
 )
 from restaurant.checkout.extras import (  # noqa: F401
@@ -255,7 +230,9 @@ def get_pos_bootstrap(area_name=None):
     active_price_list = (
         default_profile.selling_price_list if default_profile else "Venta estándar"
     )
-    categories, items = _get_catalog_for_pos(active_price_list, allowed_categories=allowed_cats, company=company)
+    categories, items = _get_catalog_for_pos(
+        active_price_list, allowed_categories=allowed_cats, company=company, branch=active_branch
+    )
     areas = _get_areas_with_live_tables(branch=active_branch, company=company)
 
     waiter_filters = {"designation": "Mesero", "status": "Active"}
@@ -399,8 +376,7 @@ def get_pos_bootstrap(area_name=None):
         "price_lists": price_lists,
         "modes_of_payment": modes_of_payment,
         "orders": orders,
-        "command_stations": get_command_stations(),
-        "command_configs": get_command_configs(),
+        "command_stations": get_command_stations(active_branch),
         "presets": get_order_presets(),
         "idle_wallpaper": get_pos_idle_settings(),
         "rounding_method": frappe.get_system_settings("rounding_method") or "Banker's Rounding (legacy)",

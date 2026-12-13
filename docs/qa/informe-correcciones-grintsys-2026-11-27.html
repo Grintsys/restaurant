@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe de correcciones Grintsys</title>
+<style>
+  body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10.5pt; color: #1f2933; line-height: 1.45; margin: 0; }
+  h1 { font-size: 17pt; margin: 0 0 4px; color: #14532d; }
+  h2 { font-size: 12.5pt; margin: 18px 0 6px; color: #14532d; border-bottom: 1.5px solid #bbd7c3; padding-bottom: 3px; }
+  .meta { color: #52606d; font-size: 9.5pt; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 9.5pt; }
+  th, td { border: 1px solid #cbd2d9; padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: #eef5f0; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; background: #f3f4f6; padding: 0 3px; }
+  pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; background: #f3f4f6; padding: 8px; border: 1px solid #e4e7eb; white-space: pre-wrap; }
+  .ok { color: #166534; font-weight: bold; }
+  .warn { color: #9a3412; font-weight: bold; }
+  .box { border: 1px solid #bbd7c3; background: #f6fbf7; padding: 8px 10px; margin: 8px 0; }
+  ul { margin: 4px 0 4px 18px; padding: 0; }
+  ol { margin: 4px 0 4px 26px; padding: 0; }
+  li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<h1>Informe de correcciones solicitadas por Grintsys</h1>
+<div class="meta">
+  Módulo Restaurante (LEAF ERP v14) · Repositorio <code>SOLFAHSA/restaurant</code> · Rama <code>fiscal/propinas-pasivo-y-plantillas</code><br>
+  Elaborado por: Manuel Padilla · Fecha: 27/11/2026 · Revisión base auditada: <code>eb9e103</code>
+</div>
+
+<div class="box">
+<b>Resumen.</b> Se corrigieron los puntos 0 a 4 del prompt de revisión de Grintsys y se agregó la prueba que simula el escenario de la empresa GRINTSYS (punto 5.2).
+<ul>
+  <li>Los cambios quedaron en&nbsp;<b>4 commits locales</b>.</li>
+  <li>La suite completa terminó con&nbsp;<span class="ok">278 pruebas correctas</span> y <span class="warn">13 fallas</span>.</li>
+  <li>Las 13 fallas ya existían antes de estos cambios y corresponden a&nbsp;<b>defectos del núcleo de ERPNext <code>version-14</code></b>, no del módulo Restaurante.</li>
+  <li>El push y la fusión (punto 5.3) quedan pendientes de aprobación.</li>
+</ul>
+</div>
+
+<h2>Formato inicial del orquestador</h2>
+<pre>ALCANCE: Crítico (impuestos) + pruebas
+NIVEL DE CAMBIO ARQUITECTÓNICO: Nivel 3 (Custom App). No se modificó ERPNext.
+CAMINO NATIVO ERPNext IDENTIFICADO: plantilla de venta de la empresa (Sales Taxes and Charges Template)
+  + plantilla de impuesto de cada producto (Item Tax Template: ISV15%, ISV18%, EXENTO).
+AGENTES ACTIVADOS: functional-analyst-accountant, erpnext-logic-mapper, erpnext-core-behavior-researcher,
+  backend-implementer-frappe, frappe-unit-test-engineer, qa-functional-accounting-auditor,
+  repo-structure-git-guardian.
+IMPACTO EN DATOS EXISTENTES: No. No se modifican facturas, plantillas ni productos existentes.
+IMPACTO CONTABLE / INVENTARIO / FISCAL: el Restaurante reutiliza las plantillas y la cuenta de ISV
+  ya configuradas en la empresa; ERPNext sigue calculando y contabilizando el impuesto.</pre>
+
+<h2>Punto 0. Verificación de agentes de desarrollo (VERIFIED)</h2>
+<p>En la raíz del workspace <code>frappe_docker14/.agents/rules/</code> están los&nbsp;<b>16 archivos</b> de reglas:</p>
+<p style="font-size:9pt">
+<code>00-orchestrator-global-rule.md</code>, <code>backend-implementer-frappe.md</code>, <code>ci-release-verification-engineer.md</code>,
+<code>data-integrity-auditor.md</code>, <code>docker-compose-platform-engineer.md</code>, <code>erpnext-core-behavior-researcher.md</code>,
+<code>erpnext-logic-mapper.md</code>, <code>frappe-test-engineer.md</code>, <code>frappe-unit-test-engineer.md</code>,
+<code>frontend-wizard-js.md</code>, <code>functional-analyst-accountant.md</code>, <code>migration-patch-specialist.md</code>,
+<code>qa-functional-accounting-auditor.md</code>, <code>repo-structure-git-guardian.md</code>,
+<code>supply-chain-security-reviewer.md</code>, <code>upgrade-compatibility-reviewer.md</code>.
+</p>
+<ul>
+  <li>La skill <code>.agents/skills/leaf-qa-guardian/SKILL.md</code> está presente.</li>
+  <li>Las sesiones de desarrollo se abren en la raíz <code>frappe_docker14</code>, por lo que estas reglas se aplican.</li>
+  <li><code>apps/restaurant/AGENTS.md</code> remite a esas reglas. Existe solo en la copia local: está excluido del repositorio.</li>
+</ul>
+
+<h2>Correcciones realizadas</h2>
+<table>
+  <tr><th style="width:9%">Punto</th><th>Corrección</th><th style="width:13%">Commit</th></tr>
+  <tr><td>1</td><td>
+   &nbsp;<b>Respeto de la configuración fiscal existente</b> (<code>restaurant/tax_configuration.py</code>):
+    <ul>
+      <li><code>_account</code> usa la&nbsp;<b>cuenta única</b> de la plantilla de venta activa (por ejemplo <code>VAT</code>) cuando no hay una fila por tasa.</li>
+      <li>Se&nbsp;<b>excluyen las plantillas de impuesto de solo compra</b> (ISC15%, ISC18%).</li>
+      <li>Se&nbsp;<b>prefieren las plantillas de venta de la empresa</b> (ISV15%, ISV18%, EXENTO). Las plantillas "Restaurante ISV…" ya no se crean si existe una plantilla válida.</li>
+      <li>La tasa debe venir de la propia plantilla del producto.</li>
+    </ul>
+  </td><td><code>ddd2d4d</code></td></tr>
+  <tr><td>2</td><td><code>make_order</code> (pruebas) envía el&nbsp;<b>precio del producto</b> (<code>standard_rate</code>) y usa 100 solo si el producto no tiene precio. Corrige el caso <code>allow_rate_change = 1</code> (300 en lugar de 333).</td><td><code>351f268</code></td></tr>
+  <tr><td>3</td><td>
+   &nbsp;<b>Grupo raíz resuelto por estructura, no por nombre en inglés.</b>
+    <ul>
+      <li>Funciona con "Todos los grupos de artículos" en sitios en español.</li>
+      <li>Se eliminaron "All Item Groups", "All Customer Groups" y "All Territories" cableados en 2 archivos de código y 5 de pruebas.</li>
+    </ul>
+  </td><td><code>01eadc7</code></td></tr>
+  <tr><td>4</td><td>
+    <code>test_sar_ticket.py</code> actualizado:
+    <ul>
+      <li>Valida el formato&nbsp;<b>"Ticket Restaurant"</b>.</li>
+      <li><code>custom_registro_sag</code> se valida solo si el sitio lo tiene.</li>
+      <li>Las pruebas fijan su propia plantilla de precio neto dentro del savepoint.</li>
+    </ul>
+  </td><td><code>b7c30d9</code></td></tr>
+  <tr><td>5.2</td><td>
+    Prueba nueva del&nbsp;<b>escenario GRINTSYS</b>:
+    <ul>
+      <li>Cuenta VAT única al 0% con ISV incluido.</li>
+      <li>Plantilla de compra ISC18% creada primero.</li>
+      <li>Plantillas de venta ISV15%, ISV18% y EXENTO.</li>
+      <li>Perfil POS con <code>allow_rate_change = 1</code>.</li>
+    </ul>
+    Resultado: factura de L 333.00 con ISV 15% = 15.00 e ISV 18% = 18.00, sin crear plantillas nuevas.
+  </td><td><code>ddd2d4d</code></td></tr>
+</table>
+
+<p><b>Observación sobre el punto 1.</b> Los campos <i>Venta</i> y <i>Compra</i> se agregaron a la plantilla de impuesto después de que existían plantillas antiguas, y esas plantillas tienen ambos campos en 0.</p>
+<ul>
+  <li><b>Si se filtrara solo por "Venta = 1":</b> esos sitios se quedarían sin plantillas.</li>
+  <li><b>Criterio aplicado:</b> se excluyen únicamente las plantillas de solo compra (Compra = 1 y Venta = 0).</li>
+</ul>
+
+<h2>Pruebas ejecutadas y evidencia</h2>
+<pre>bench --site test_restaurant run-tests --app restaurant --skip-before-tests --skip-test-records
+Ran 291 tests in 514 s  ->  278 correctas, 13 fallas, 10 omitidas</pre>
+<table>
+  <tr><th>Archivo de prueba</th><th>Resultado</th></tr>
+  <tr><td><code>test_fiscal_tip_isolation.py</code> (incluye escenario GRINTSYS)</td><td class="ok">17 de 17 correctas (VERIFIED)</td></tr>
+  <tr><td><code>test_invoice_stock.py</code></td><td class="ok">7 de 7 correctas (VERIFIED)</td></tr>
+  <tr><td><code>test_sar_ticket.py</code></td><td>3 correctas, 1 omitida (no existe la factura histórica en el sitio de prueba), <span class="warn">2 fallas del núcleo (H1)</span></td></tr>
+  <tr><td><code>test_fiscal_numbering.py</code></td><td><span class="warn">11 fallas del núcleo (H2, H3)</span></td></tr>
+</table>
+
+<h2>Defectos del núcleo de ERPNext <code>version-14</code> para reportar a Grintsys</h2>
+<p>Las pruebas no se desactivaron: detectan comportamientos del núcleo que conviene corregir en <code>Grintsys/erpnext14</code>.</p>
+<table>
+  <tr><th style="width:7%">ID</th><th>Defecto</th><th style="width:34%">Evidencia</th></tr>
+  <tr><td>H1</td><td><b>ISV duplicado</b> en el ticket cuando el mismo producto aparece en dos líneas. El impuesto se agrupa por código de producto y se suma una vez por línea.</td><td><code>sales_invoice.py:342-369</code>. ISV 9.21 en lugar de 4.61; 3.65 en lugar de 2.99.</td></tr>
+  <tr><td>H2</td><td>Error interno al activar un CAI pendiente sin un CAI activo.</td><td><code>UnboundLocalError</code> en <code>sales_invoice.py:589</code> (2 pruebas).</td></tr>
+  <tr><td>H3</td><td>
+    Controles del CAI incompletos:
+    <ul>
+      <li>no se rechaza un borrador con CAI vencido al validar;</li>
+      <li>se aceptan dos CAI activos;</li>
+      <li>el primer folio no inicia en el número autorizado;</li>
+      <li>los mensajes están en inglés.</li>
+    </ul>
+  </td><td>9 pruebas de <code>test_fiscal_numbering.py</code>.</td></tr>
+  <tr><td>H4</td><td>La plantilla ISV18% registra el impuesto en la cuenta "Débito Fiscal ISV 15%".</td><td>Plantilla del sitio de desarrollo. <i>Requiere validación contable y tributaria local.</i></td></tr>
+  <tr><td>H5</td><td>Si "Honduras Tax" ya existía, la instalación no corrige "ISV incluido en el precio".</td><td><code>tax_category.py:126-137</code>.</td></tr>
+</table>
+
+<h2>Pendientes y decisiones requeridas</h2>
+<ol>
+  <li>
+   &nbsp;<b>Push y fusión (punto 5.3).</b> Requieren aprobación. Fusionar esta rama en <code>feature/modulo-restaurante</code> incorpora también:
+    <ul>
+      <li>el tablero (<code>dashboard/tablero-restaurante</code>);</li>
+      <li>los pagos mixtos (<code>pagos/pago-mixto</code>), todavía en validación;</li>
+      <li>el KDS en tiempo real;</li>
+      <li>la documentación de la semana 7.</li>
+    </ul>
+    Se propone definir el orden de integración.
+  </li>
+  <li><b>Combos (PR #42).</b> Se fusionó en la rama <code>pos/separar-por-funcionalidad</code> y no en la principal. Falta un PR de esa rama hacia <code>feature/modulo-restaurante</code>.</li>
+  <li><b>Directiva de impuestos.</b> Se corrigió el código existente según el prompt. Como siguiente paso se propone eliminar <code>tax_configuration.py</code> y que la vista previa de la orden use el cálculo de una factura nativa en memoria (PROPOSED).</li>
+  <li><b>Configuración del sitio de desarrollo.</b>
+    <ul>
+      <li>Habilitar ISV15% e ISV18%.</li>
+      <li>Asignar la plantilla de impuestos a los perfiles POS.</li>
+      <li>Quitar las plantillas de los grupos de productos, para que cada producto muestre su impuesto en su ficha.</li>
+      <li>Confirmar si los precios del menú incluyen el ISV. <i>Requiere validación tributaria local.</i></li>
+    </ul>
+  </li>
+</ol>
+
+<h2>Cierre del orquestador</h2>
+<pre>CAMBIOS REALIZADOS: puntos 0-4 y prueba del escenario GRINTSYS (punto 5.2).
+ARCHIVOS MODIFICADOS: restaurant/tax_configuration.py, restaurant/item_configuration.py,
+  restaurant/orders/service.py, restaurant/tests/fixtures.py, test_checkout_acceptance.py,
+  test_fiscal_tip_isolation.py, test_invoice_stock.py, test_sar_ticket.py,
+  test_multibranch_concurrency.py, test_qa_comprehensive_audit.py,
+  test_rbac_security_regression.py, test_waiter_permissions_and_cancellations.py
+DATOS AFECTADOS: ninguno (las pruebas trabajan dentro de savepoints).
+PRUEBAS EJECUTADAS: 291; 278 correctas; 13 fallas del núcleo ERPNext v14 (VERIFIED).
+RIESGOS PENDIENTES: defectos H1-H5 del núcleo; fusión de ramas por aprobar.
+DICTAMEN FINAL: APROBADO CON OBSERVACIONES</pre>
+
+<p style="font-size:9pt;color:#52606d">Uso de IA: Claude Code (Opus 5.5) aplicó las correcciones a partir del prompt de revisión de Grintsys, ejecutó las pruebas y redactó este informe. Manuel Padilla revisó y aprobó cada punto.</p>
+</body>
+</html>

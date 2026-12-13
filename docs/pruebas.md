@@ -26,7 +26,9 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | Qué no puede fallar | Nivel | Pruebas |
 | :--- | :--- | :--- |
 | El mesero no cobra, no da descuentos y no ve funciones administrativas | Integración | `test_rbac_security_regression` (6), `test_waiter_permissions_and_cancellations` (5) |
-| Desbloqueo con PIN del mesero; autorización de supervisor con bitácora; el cajero necesita supervisor para anular | Integración | `test_pos_auth` (6) |
+| Desbloqueo con PIN del mesero; autorización de supervisor con bitácora; el cajero necesita supervisor para anular | Integración | `test_pos_auth` (8) |
+| Una autorización de supervisor no se guarda sin su registro en la bitácora; los intentos rechazados se conservan aunque la petición se revierta (decisión 005) | Integración | `test_audit_log_policy` (4) |
+| Reimprimir comandas exige supervisor en el servidor, con un permiso de un solo uso | Integración | `test_kds` (1 de 34) |
 | Una empresa o sucursal no ve ni modifica las órdenes de otra; dos usuarios no se pisan los cambios de una misma cuenta | Integración | `test_order_company_isolation` (9)*, `test_multibranch_concurrency` (4) |
 | El mesero ve precios de venta del menú, nunca precios de compra | Integración | `test_pos_catalog_prices` (2) |
 | El tablero solo lo abren administradores y gerentes; el ticket promedio se calcula bien | Integración | `test_dashboard` (4) |
@@ -37,7 +39,8 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 
 | Qué no puede fallar | Nivel | Pruebas |
 | :--- | :--- | :--- |
-| Estados de cocina: pendiente → en preparación → listo → entregado, por estación | Integración | `test_kds` (28), `test_restaurant_preparation_display` (4) |
+| Estados de cocina: pendiente → en preparación → listo → entregado, por estación | Integración | `test_kds` (34), `test_restaurant_preparation_display` (4) |
+| La cuenta nueva se abre con el tipo de orden marcado «Por defecto»; uno deshabilitado o inexistente no se usa | Integración y unitaria (JavaScript) | `test_default_order_preset` (4), `restaurant/tests/ui/order_presets.cjs` (2) |
 | Configuración de platillos, opciones y combos | Integración | `test_item_configuration` (29) |
 | Áreas, mesas y comandas | Integración | `test_restaurant_area` (11), `test_restaurant_area_list` (7), `test_restaurant_table` (4), `test_restaurant_command` (15) |
 | Arranque del POS con perfil, turno y configuración correctos | Integración | `test_pos_startup` (8) |
@@ -54,12 +57,15 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | La pantalla continúa al cobro después de la precuenta sin recargar | Unitaria (JavaScript) | `restaurant/tests/ui/precuenta_state.cjs` (4) |
 | El cajero cobra una cuenta y obtiene su factura SAR **desde el navegador** | **Extremo a extremo** | `e2e/tests/flujo-central.spec.js` |
 | El mesero **no ve** el botón de cobrar **desde el navegador** | **Extremo a extremo** | `e2e/tests/permiso-mesero.spec.js` |
+| La cocina marca un pedido y avanza de etapa **desde el navegador** | **Extremo a extremo** | `e2e/tests/cocina.spec.js` |
+| El cajero cierra la caja y el POS avisa las diferencias **desde el navegador** | **Extremo a extremo** | `e2e/tests/cierre-caja.spec.js` |
+| El supervisor consulta y descarga los reportes; el mesero no entra **desde el navegador** | **Extremo a extremo** | `e2e/tests/reportes.spec.js` |
 
 ## 3. Niveles de prueba y pirámide
 
 | Nivel | Qué prueba | Herramienta | Cantidad hoy |
 | :--- | :--- | :--- | :--- |
-| Unitaria | Una regla aislada, en milisegundos | Node (`node:test`) para la lógica de pantalla | 4 |
+| Unitaria | Una regla aislada, en milisegundos | Node (`node:test`) para la lógica de pantalla; el pipeline las corre desde el 10/12/2026 | 6 |
 | Integración | El caso de uso con la base de datos de prueba: orden, factura nativa, contabilidad e inventario | `FrappeTestCase` | 274 |
 | Extremo a extremo | La app completa en un navegador, como un usuario | Playwright 1.49.1 (`e2e/`) | 2 (ver `e2e/README.md`) |
 

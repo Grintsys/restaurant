@@ -8,3 +8,22 @@ Restaurant Option Group,Grupo de opciones del restaurante
 Restaurant Dish Option,Opción del platillo
 Restaurant Command,Comanda
 Restaurant Command Group,Grupo de comanda
+Restaurant Audit Log,Bitácora de auditoría del restaurante
+Restaurant Cash Count,Arqueo de caja
+Restaurant Cash Count Denomination,Denominación del arqueo de caja
+Restaurant Cash Count Method,Método de pago del arqueo de caja
+Restaurant Cash Count Movement,Movimiento del arqueo de caja
+Restaurant Cash Count Payment Detail,Detalle de pago del arqueo de caja
+Restaurant Cash Denomination,Denominación de efectivo
+Restaurant Order,Cuenta del restaurante
+Restaurant Order Item,Producto de la cuenta
+Restaurant Order Preset,Ajuste de pedido
+Restaurant Preparation Display,Pantalla de preparación
+Restaurant Preparation Display Stage,Etapa de la pantalla de preparación
+Restaurant Preparation Measurement,Medición de preparación
+Restaurant Preparation POS,Punto de venta de la pantalla de preparación
+Restaurant Preparation Stage,Etapa de preparación
+Restaurant Preparation Ticket,Ticket de preparación
+Restaurant Settings,Configuración del restaurante
+Restaurant Settings Category,Categoría de la configuración del restaurante
+Restaurant Settings Payment,Método de pago de la configuración del restaurante

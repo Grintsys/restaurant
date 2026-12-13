@@ -9,6 +9,12 @@
 - **Base inspeccionada:** sitio local `development`; Frappe 14.96.21, ERPNext 14.74.4 y Python 3.11.15.
 - **Referencia de código anterior a este documento:** `cdc440bc80130acb126c706299872149e66a2151`, rama `feature/modulo-restaurante`.
 
+> **Nota del 11/12/2026.** Este documento es la entrega de la semana 3 y describe el modelo al corte del 1 de noviembre. Lo conservo como evidencia de esa semana. Después del corte cambió:
+>
+> - Ya están implementadas la atención de mesas, las cuentas (`Restaurant Order`), las comandas, el KDS y el cobro con `Sales Invoice`. Lo que aquí aparece como PROPOSED en las secciones 4.3 y 4.4 se construyó con otros nombres y campos.
+> - El 09/12/2026 quité la impresora de las áreas (campo `printer`, enlace a `Network Printer Settings`). Desde entonces cada comanda (`Restaurant Command`) define su propia impresión: en la computadora, en una impresora de red por IP o solo en pantalla, por sucursal (PR #105).
+> - El modelo vigente, tomado de la base real, está en [`db-export.json`](db-export.json), y la organización del código en [`arquitectura.md`](arquitectura.md).
+
 ## 1. Propósito y alcance
 
 Este documento describe el modelo de datos del producto Restaurante: configuración,
@@ -40,8 +46,8 @@ Workspace reutilizan catálogos nativos. La ruta de la Page es
 **ANALYZED — Límite actual:** la app no implementa todavía mesas, sesiones de
 atención, pedidos gastronómicos, comandas o KDS. No tiene extensiones activas que
 relacionen restaurante con `Sales Order`, `Sales Invoice` o `Stock Entry`.
-Las opciones guardadas `visible_in_pos`, `allow_open_accounts` y `printer` son
-configuración; por sí solas no activan esas integraciones.
+La opción guardada `allow_open_accounts` es configuración; por sí sola no
+activa esas integraciones. (El campo `printer` del área se eliminó el 09/12/2026.)
 
 **PROPOSED — Producto completo:** las entidades y enlaces de atención y cocina
 permitirían orquestar operaciones nativas. El diseño no acredita un flujo de
@@ -118,7 +124,7 @@ restaurante la utilice de extremo a extremo.
 | N02 | `Branch` / `tabBranch` | Sucursal. | Enlace obligatorio de área y semilla; HU-02. |
 | N03 | `Employee` / `tabEmployee` | Personal. | Mesero opcional en área; HU-06. |
 | N04 | `Designation` / `tabDesignation` | Cargo del empleado. | Cargo Mesero reutilizado; HU-06. |
-| N05 | `Network Printer Settings` / `tabNetwork Printer Settings` | Impresora de red. | Enlace opcional en área; impresión no integrada. |
+| N05 | `Network Printer Settings` / `tabNetwork Printer Settings` | Impresora de red. | Ya no se usa: el enlace del área se eliminó el 09/12/2026 y cada comanda guarda su propia impresora. |
 | N06 | `Item Group` / `tabItem Group` | Categorías y subcategorías. | Acceso nativo y semilla; HU-03. |
 | N07 | `Item` / `tabItem` | Platos, bebidas e insumos. | Acceso nativo y semilla; HU-04. |
 | N08 | `UOM` / `tabUOM` | Unidades de medida. | Catálogo y semilla; HU-04/HU-13. |
@@ -184,7 +190,6 @@ erDiagram
     DESIGNATION o|--o{ EMPLOYEE : designation
     BRANCH ||--o{ RESTAURANT_AREA : branch
     EMPLOYEE o|--o{ RESTAURANT_AREA : waiter
-    NETWORK_PRINTER_SETTINGS o|--o{ RESTAURANT_AREA : printer
 
     COMPANY {
         varchar name PK
@@ -206,12 +211,6 @@ erDiagram
         varchar designation FK
         varchar status
     }
-    NETWORK_PRINTER_SETTINGS {
-        varchar name PK
-        varchar server_ip
-        int port
-        varchar printer_name
-    }
     RESTAURANT_AREA {
         varchar name PK
         varchar area_name UK
@@ -219,7 +218,6 @@ erDiagram
         int capacity
         varchar status
         varchar waiter FK
-        varchar printer FK
     }
 ```
 
@@ -647,11 +645,9 @@ proceso nativo de Frappe. `allow_rename = 1` está habilitado.
 | `display_order` | Int / `int(11) NOT NULL` | Valor válido | Entero 0–2147483647; default 0. |
 | `capacity` | Int / `int(11) NOT NULL` | Sí, servidor | Entero 1–2147483647. SQL default 0 no cumple la regla de negocio. |
 | `status` | Select / `varchar(140)` NULL | Sí, servidor | Activa o Inactiva; default Activa. |
-| `visible_in_pos` | Check / `int(1) NOT NULL` | Valor válido | 0 o 1; default 1. Preferencia guardada, integración POS pendiente. |
 | `description` | Small Text / `text` NULL | No | Hasta 500 caracteres en servidor. |
 | `image` | Attach Image / `text` NULL | No | URL local de un File existente y autorizado; no es Link ni FK SQL. JPG/JPEG, PNG, GIF, WEBP o AVIF; se rechazan rutas externas o inválidas. |
 | `icon` | Select / `varchar(140)` NULL | Sí, servidor | Terraza, Salón, Barra, Jardín; default Terraza. |
-| `printer` | Link / `varchar(140)` NULL | No | Network Printer Settings.name; debe existir y ser accesible. No envía impresiones por sí mismo. |
 | `waiter` | Link / `varchar(140)` NULL | No | Employee.name; activo, cargo exacto Mesero, misma sucursal y permiso requerido. |
 | `allow_open_accounts` | Check / `int(1) NOT NULL` | Valor válido | 0 o 1; default 1. Apertura de cuentas aún no implementada. |
 | `color` | Color / `varchar(140)` NULL | Valor válido | Formato hexadecimal #RRGGBB; default #22C55E. |
@@ -717,7 +713,7 @@ Cargo del empleado. El valor Mesero se compara en servidor; no requiere duplicar
 
 #### N05 — Network Printer Settings
 
-Configuración de impresora. printer_name es Select, no una relación con otro DocType.
+Configuración de impresora. printer_name es Select, no una relación con otro DocType. Desde el 09/12/2026 el Restaurante ya no la usa.
 
 | Campo | Tipo Frappe / SQL físico | Req. | Referencia o condición |
 | --- | --- | --- | --- |
@@ -1226,7 +1222,7 @@ un único propietario por fila.
 
 | Entidad / relación | Comportamiento actual o política de diseño | Estado |
 | --- | --- | --- |
-| Branch, Employee o impresora usados por un área | La comprobación nativa de Links normalmente bloquea borrar documentos referenciados. No hay RESTRICT SQL en esas columnas. | ANALYZED. |
+| Branch o Employee usados por un área | La comprobación nativa de Links normalmente bloquea borrar documentos referenciados. No hay RESTRICT SQL en esas columnas. | ANALYZED. |
 | Área sin referencias entrantes | Puede borrarse con permisos y validaciones nativas. No existe on_trash propio que imponga borrado lógico. | ANALYZED. |
 | Área con uso histórico futuro | Preferir Inactiva y bloquear eliminación mediante relaciones futuras de mesas/sesiones. | PROPOSED. |
 | Hijos de orden/factura/pago/receta/stock | El borrado autorizado del padre procesa sus hijos en aplicación; no eliminar filas de negocio por SQL directo. | ANALYZED. |
@@ -1388,7 +1384,7 @@ Rutas relativas al Bench, **fuentes externas a este repositorio**:
 | apps/frappe/frappe/utils/data.py — now_datetime, get_system_timezone | Política de fecha/hora y zona del sistema. |
 | apps/erpnext/erpnext/stock/doctype/item_price/item_price.py | Vigencias y combinación nativa de duplicados. |
 | JSON en apps/erpnext/erpnext/{setup,stock,selling,accounts,manufacturing}/doctype/ | Campos, tipos, reqd y relaciones nativas. |
-| apps/frappe/frappe/printing/doctype/network_printer_settings/ | Impresora enlazada desde el área. |
+| apps/frappe/frappe/printing/doctype/network_printer_settings/ | Impresora enlazada desde el área hasta el 09/12/2026. |
 | Metadatos y esquema SQL de development, lectura del 1 de noviembre de 2026 | Tipos reales, nulabilidad, claves, disponibilidad y zona. |
 
 **Referencia académica:** instructivo facilitado por el estudiante, *Módulo 3:

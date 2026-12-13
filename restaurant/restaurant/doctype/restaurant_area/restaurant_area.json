@@ -16,12 +16,10 @@
   "display_order",
   "capacity",
   "status",
-  "visible_in_pos",
   "description",
   "image",
   "icon",
   "operational_settings",
-  "printer",
   "waiter",
   "allow_open_accounts",
   "color",
@@ -79,12 +77,6 @@
    "in_standard_filter": 1
   },
   {
-   "fieldname": "visible_in_pos",
-   "fieldtype": "Check",
-   "label": "Visible en POS",
-   "default": "1"
-  },
-  {
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Descripción"
@@ -92,7 +84,7 @@
   {
    "fieldname": "image",
    "fieldtype": "Attach Image",
-   "label": "Imagen representativa"
+   "label": "Imagen del piso"
   },
   {
    "fieldname": "icon",
@@ -108,14 +100,9 @@
    "label": "Configuración operativa"
   },
   {
-   "fieldname": "printer",
-   "fieldtype": "Link",
-   "label": "Impresora asignada",
-   "options": "Network Printer Settings"
-  },
-  {
    "fieldname": "waiter",
    "fieldtype": "Link",
+   "ignore_user_permissions": 1,
    "label": "Mesero responsable",
    "options": "Employee"
   },
@@ -140,7 +127,7 @@
    "fieldname": "floor_background",
    "fieldtype": "Select",
    "label": "Fondo del piso",
-   "options": "Madera cálida\nCerámica clara\nMadera gris\nCésped",
+   "options": "Madera cálida\nCerámica clara\nMadera gris\nCésped\nConcreto pulido\nAdoquín\nPiso oscuro\nLiso neutro\nImagen propia",
    "default": "Madera cálida",
    "reqd": 1
   },

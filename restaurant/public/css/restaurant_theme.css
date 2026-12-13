@@ -84,7 +84,6 @@ body.restaurant-theme-context .ra-button-primary:hover {
     background-color: var(--restaurant-green-dark);
     border-color: var(--restaurant-green-dark);
 }
-body.restaurant-theme-context .ra-icon-tile,
 body.restaurant-theme-context .ra-icon-badge,
 body.restaurant-theme-context .ra-location-card .ra-list-icon {
     color: var(--restaurant-icon-green);
@@ -114,14 +113,6 @@ body.restaurant-theme-context .page-form .filter-icon.active {
 /* Keep accents consistent on the app's own area and floor-plan screens. */
 body.restaurant-theme-context .ra-app .frappe-control input[type="checkbox"]:checked {
     background-color: var(--restaurant-green) !important;
-}
-body.restaurant-theme-context .restaurant-theme-dialog .ra-icon-option,
-body.restaurant-theme-context .rtm-back-btn {
-    color: var(--restaurant-icon-green);
-}
-body.restaurant-theme-context .rtm-back-btn:hover {
-    background-color: var(--restaurant-soft-green);
-    border-color: var(--restaurant-green-line);
 }
 body.restaurant-theme-context .rtm-Slider-box input[type="range"] {
     accent-color: var(--restaurant-green);

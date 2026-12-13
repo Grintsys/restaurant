@@ -27,7 +27,7 @@ from restaurant.pos_context import (
 def transfer_order_table(order_name, target_table=None, target_order=None, expected_modified=None,
                          target_modified=None, split_items=None, new_order_name=None):
     """Transfer an open order to another table, merge into target order, or create a new order."""
-    from restaurant.order_operations import transfer_account
+    from restaurant.orders.order_operations import transfer_account
     return transfer_account(
         order_name,
         target_table=target_table,
@@ -42,7 +42,7 @@ def transfer_order_table(order_name, target_table=None, target_order=None, expec
 @frappe.whitelist(methods=["POST"])
 def split_order(order_name, split_items, new_order_name=None, expected_modified=None):
     """Split selected quantities from an open Restaurant Order into a second open account."""
-    from restaurant.order_operations import split_account
+    from restaurant.orders.order_operations import split_account
     return split_account(
         order_name,
         split_items,
@@ -54,14 +54,14 @@ def split_order(order_name, split_items, new_order_name=None, expected_modified=
 @frappe.whitelist()
 def get_order_operation_context(order_name):
     """Read permitted open destinations and split feasibility."""
-    from restaurant.order_operations import get_order_operation_context as _get_ctx
+    from restaurant.orders.order_operations import get_order_operation_context as _get_ctx
     return _get_ctx(order_name)
 
 
 @frappe.whitelist(methods=["POST"])
 def preview_split_order(order_name, split_items, expected_modified=None):
     """Calculate the financial impact of a proposed account split."""
-    from restaurant.order_operations import preview_split
+    from restaurant.orders.order_operations import preview_split
     return preview_split(order_name, split_items, expected_modified=expected_modified)
 
 
@@ -71,7 +71,7 @@ def _sync_kds_after_order_change(doc):
     The realtime notice is already published by the order's on_update hook after commit.
     """
     try:
-        from restaurant.kds import _sync_legacy_status
+        from restaurant.kitchen.kds import _sync_legacy_status
         _sync_legacy_status(doc)
     except Exception:
         frappe.log_error(frappe.get_traceback(), "KDS Sync After Order Change")

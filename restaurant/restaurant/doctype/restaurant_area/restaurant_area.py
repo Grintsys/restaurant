@@ -3,7 +3,7 @@
 
 from frappe.model.document import Document
 
-from restaurant.location import validate_area
+from restaurant.tables.location import validate_area
 
 
 class RestaurantArea(Document):

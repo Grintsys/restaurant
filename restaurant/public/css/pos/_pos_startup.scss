@@ -1,0 +1,37 @@
+/* Restaurant POS styles, part of restaurant_pos.bundle.scss: startup failure card. */
+/* Keep startup failures visible while preserving the existing POS palette. */
+.rpos-startup {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.rpos-startup-card {
+    width: 100%;
+    max-width: 520px;
+    padding: 28px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+}
+
+.rpos-startup-card h1 {
+    color: #0f172a;
+    font-size: 22px;
+    margin: 0 0 12px;
+}
+
+.rpos-startup-card p {
+    color: #475569;
+    line-height: 1.6;
+    margin: 0 0 24px;
+}
+
+.rpos-startup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}

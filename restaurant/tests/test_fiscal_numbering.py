@@ -17,13 +17,20 @@ class TestRestaurantFiscalNumbering(FrappeTestCase):
         self.sale = test_invoice_stock.TestRestaurantInvoiceStock()
         self.addCleanup(self.sale.doCleanups)
         self.sale.setUp()
-        serial = uuid4().int % 10000
-        self.series_key = f"{900 + serial // 100:03d}-{900 + serial % 100:03d}-01-"
-        self.series = f"{self.series_key}.########"
-        self.assertFalse(frappe.db.exists("CAI", {"prefix": self.series}))
+        self.series_key, self.series = self.free_test_series()
         self.assertIsNone(self.current_number())
         frappe.db.set_value("POS Profile", self.sale.profile, "prefix", self.series)
         self.item = self.sale.make_item("FISCAL", is_stock_item=0)
+
+    @staticmethod
+    def free_test_series():
+        """A random 9XX-9XX-01- series with no CAI yet; authorizations left by earlier runs are skipped."""
+        for _attempt in range(50):
+            serial = uuid4().int % 10000
+            key = f"{900 + serial // 100:03d}-{900 + serial % 100:03d}-01-"
+            if not frappe.db.exists("CAI", {"prefix": f"{key}.########"}):
+                return key, f"{key}.########"
+        raise AssertionError("No free test SAR series: too many test CAI records left on this site")
 
     def make_cai(self, lower, upper, *, days_left=10, status=None):
         label = f"QA-FISCAL-{uuid4().hex[:12]}"

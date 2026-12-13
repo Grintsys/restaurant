@@ -1,4 +1,4 @@
-"""Combo components leave the warehouse through the native Sales Invoice and come back on cancel."""
+"""Combo choices and extras leave the warehouse through the native Sales Invoice and come back on cancel."""
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -36,8 +36,8 @@ class TestComboStock(FrappeTestCase):
             ],
         }).insert(ignore_permissions=True)
 
-    def order_combo(self, qty=1, chosen=(("Bebidas", "Refresco"), ("Platos", "Hamburguesa")), tampered=None):
-        options = [{"group_name": group, "option_label": label, "effect": "Incluir en combo", **(tampered or {})}
+    def order_combo(self, qty=1, chosen=(("Bebidas", "Refresco"), ("Platos", "Hamburguesa")), tampered=None, effect="Incluir en combo"):
+        options = [{"group_name": group, "option_label": label, "effect": effect, **(tampered or {})}
                    for group, label in chosen]
         return self.sale.make_order({
             "item_code": self.combo, "qty": qty, "selected_options": options,
@@ -91,3 +91,43 @@ class TestComboStock(FrappeTestCase):
         self.assertEqual(invoice.update_stock, 0)
         self.assertEqual(self.sale.invoice_ledger(invoice), [])
         self.assertEqual([row.item_code for row in invoice.items], [self.combo])
+
+    def test_extra_leaves_the_warehouse_and_returns_on_cancel(self):
+        # The dish has no recipe: an extra moves its own item anyway.
+        self.make_group("Extras", [("Pepperoni", self.drink, 2)], effect="Agregar componente")
+        self.sale.receive_stock(self.drink, 10)
+        order = self.order_combo(qty=3, chosen=(("Extras", "Pepperoni"),), effect="Agregar componente")
+
+        invoice = self.sale.pay(order)
+        self.assertEqual(self.sale.invoice_ledger(invoice), [
+            {"item_code": self.drink, "warehouse": self.sale.warehouse, "actual_qty": -6},
+        ])
+        extra = next(row for row in invoice.items if row.item_code == self.drink)
+        self.assertEqual((flt(extra.qty), flt(extra.rate), flt(extra.amount)), (6, 0, 0))
+        self.assertTrue(extra.description.startswith("Extra de"))
+        self.assertEqual(flt(invoice.grand_total, 2), flt(order["grand_total"], 2))
+
+        invoice.cancel()
+        self.assertEqual(self.sale.stock_qty(self.drink), 10)
+
+    def test_renamed_extra_still_moves_stock_and_keeps_its_price_on_open_orders(self):
+        self.make_group("Extras", [("Pepperoni", self.drink, 1)], effect="Agregar componente")
+        group = frappe.get_doc("Restaurant Option Group", {"main_item": self.combo, "group_name": "Extras"})
+        option = group.options[0]
+        option.additional_amount = 3
+        group.save(ignore_permissions=True)
+        self.sale.receive_stock(self.drink, 4)
+        order = self.sale.make_order({
+            "item_code": self.combo, "qty": 1,
+            "selected_options": [{"option_id": option.name, "group_name": "Extras", "option_label": "Pepperoni"}],
+        })
+
+        option.option_label = "Peperoni"
+        group.save(ignore_permissions=True)
+
+        invoice = self.sale.pay(order)
+        self.assertEqual(self.sale.invoice_ledger(invoice), [
+            {"item_code": self.drink, "warehouse": self.sale.warehouse, "actual_qty": -1},
+        ])
+        self.assertEqual(flt(frappe.db.get_value("Restaurant Order Item", {"parent": order["name"]}, "options_rate")), 3)
+        self.assertEqual(flt(invoice.grand_total, 2), flt(order["grand_total"], 2))

@@ -51,18 +51,25 @@ def _resolve_payment_account(mode_of_payment, company):
     return account
 
 
-def _resolve_service_income_account(company):
-    """Return the income account used to record suggested service / tips."""
-    for candidate in ("Servicios", "Ventas"):
-        acc = frappe.db.get_value(
-            "Account",
-            {"company": company, "name": ["like", f"%{candidate}%"], "root_type": "Income", "is_group": 0},
-            "name",
-        )
-        if acc:
-            return acc
-    return frappe.db.get_value(
-        "Account",
-        {"company": company, "root_type": "Income", "is_group": 0},
-        "name",
-    )
+def _resolve_tip_account(prof_doc):
+    """Income account configured on the POS Profile for the suggested service / tip; never guessed."""
+    account = cstr(prof_doc.get("restaurant_tip_account")).strip()
+    if not account:
+        frappe.throw(_(
+            "Configura la cuenta de servicio sugerido / propina en el Perfil de Punto de Venta {0} "
+            "antes de cobrar una propina."
+        ).format(prof_doc.name))
+    return account
+
+
+def validate_pos_profile_tip_account(doc, method=None):
+    """POS Profile validate hook: the tip account must be a ledger Income account of the profile company."""
+    account = cstr(doc.get("restaurant_tip_account")).strip()
+    if not account:
+        return
+    details = frappe.db.get_value("Account", account, ["company", "root_type", "is_group"], as_dict=True)
+    if not details or details.company != doc.company or details.root_type != "Income" or cint(details.is_group):
+        frappe.throw(_(
+            "La cuenta de servicio sugerido / propina debe ser una cuenta de ingreso de la empresa {0} "
+            "y no puede ser una cuenta de grupo."
+        ).format(doc.company))

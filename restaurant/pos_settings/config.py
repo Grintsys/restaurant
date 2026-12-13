@@ -12,13 +12,22 @@ from restaurant.pos_context import (
     _require_manager_user,
     _require_pos_user,
 )
+from restaurant.pos_settings.stations import get_default_preset, set_default_preset
+
+
+def get_profile_preferences(pos_profile):
+    """POS preferences saved for one profile (rpos_cfg_<profile>); {} when missing or unreadable."""
+    try:
+        preferences = frappe.parse_json(frappe.db.get_default(f"rpos_cfg_{pos_profile}") or "{}")
+    except ValueError:
+        return {}
+    return dict(preferences) if isinstance(preferences, dict) else {}
 
 
 def _get_effective_rpos_config(pos_profile=None):
     """Merge Restaurant Settings single doc with per-profile defaults."""
     cfg = {
         "pos_profile": pos_profile or "",
-        "default_preset": "Comer en el local",
         "enable_self_order": 0,
         "self_order_channels": "Ambos canales",
         "enable_mobile_self_order": 0,
@@ -55,7 +64,7 @@ def _get_effective_rpos_config(pos_profile=None):
         try:
             rs = frappe.get_single("Restaurant Settings")
             for key in (
-                "default_preset", "enable_self_order", "self_order_channels",
+                "enable_self_order", "self_order_channels",
                 "enable_mobile_self_order", "enable_kiosk_self_order",
                 "auto_validate_orders", "tips_enabled", "enable_rounded_total",
                 "show_product_images", "show_category_images", "group_by_category",
@@ -79,18 +88,12 @@ def _get_effective_rpos_config(pos_profile=None):
                     r.item_group for r in rs.allowed_categories if r.item_group
                 ]
         except Exception:
-            pass
+            frappe.log_error("Restaurant: reading Restaurant Settings for the POS failed")
 
     if pos_profile:
-        raw_pref = frappe.db.get_default(f"rpos_cfg_{pos_profile}")
-        if raw_pref:
-            try:
-                pref = json.loads(raw_pref) if isinstance(raw_pref, str) else dict(raw_pref)
-                for k, v in pref.items():
-                    if k != "enabled_payments" and v is not None:
-                        cfg[k] = v
-            except Exception:
-                pass
+        for k, v in get_profile_preferences(pos_profile).items():
+            if k != "enabled_payments" and v is not None:
+                cfg[k] = v
         if frappe.db.exists("POS Profile", pos_profile):
             prof_doc = frappe.get_doc("POS Profile", pos_profile)
             cfg["show_product_images"] = 0 if cint(prof_doc.hide_images) else cint(cfg.get("show_product_images", 1))
@@ -119,7 +122,7 @@ def get_pos_idle_settings():
                 "show_clock": cint(bool(settings.idle_wallpaper_show_clock)),
             }
         except Exception:
-            pass
+            frappe.log_error("Restaurant: reading POS idle settings failed")
 
     raw_enabled = frappe.db.get_default("rpos_idle_wallpaper_enabled")
     raw_timeout = frappe.db.get_default("rpos_idle_wallpaper_timeout_seconds")
@@ -144,6 +147,11 @@ def get_pos_idle_settings():
 def save_pos_idle_settings(enabled=1, timeout_seconds=120, background_url=None, logo_url=None, show_clock=1):
     """Persist POS inactivity wallpaper settings in global defaults."""
     _require_manager_user()
+    return store_idle_settings(enabled, timeout_seconds, background_url, logo_url, show_clock)
+
+
+def store_idle_settings(enabled=1, timeout_seconds=120, background_url=None, logo_url=None, show_clock=1):
+    """Write the inactivity wallpaper defaults; callers check permissions. None keeps an image unchanged."""
     clean_enabled = 1 if cint(enabled) else 0
     clean_show_clock = 1 if cint(show_clock) else 0
     clean_timeout = max(5, min(7200, cint(timeout_seconds or 120)))
@@ -166,7 +174,7 @@ def save_pos_idle_settings(enabled=1, timeout_seconds=120, background_url=None, 
 
 @frappe.whitelist()
 def get_restaurant_pos_config(pos_profile=None):
-    """Retrieve full configuration matching the Odoo-style restaurant POS settings screen."""
+    """Return the full configuration shown on the restaurant POS settings screen."""
     _require_pos_user()
     company = _get_default_company()
     all_profiles = frappe.get_all(
@@ -192,7 +200,7 @@ def get_restaurant_pos_config(pos_profile=None):
             "enabled_areas": [],
             "presets": [],
             "enabled_presets": [],
-            "default_preset": "Comer en el local",
+            "default_preset": get_default_preset(),
             "payments": [],
             "all_payment_methods": [],
             "enable_rounded_total": 0,
@@ -259,14 +267,7 @@ def get_restaurant_pos_config(pos_profile=None):
     for p in presets:
         p["disabled"] = 0 if cint(p.get("enabled", 1)) else 1
 
-    pref_key = f"rpos_cfg_{pos_profile}"
-    raw_pref = frappe.db.get_default(pref_key)
-    pref = {}
-    if raw_pref:
-        try:
-            pref = json.loads(raw_pref) if isinstance(raw_pref, str) else raw_pref
-        except Exception:
-            pref = {}
+    pref = get_profile_preferences(pos_profile)
 
     idle_settings = get_pos_idle_settings()
 
@@ -282,7 +283,7 @@ def get_restaurant_pos_config(pos_profile=None):
         "enabled_areas": pref.get("enabled_areas", [a.name for a in areas if not a.get("disabled")]),
         "presets": presets,
         "enabled_presets": pref.get("enabled_presets", [p.preset_name for p in presets if not p.get("disabled")]),
-        "default_preset": pref.get("default_preset", "Comer en el local"),
+        "default_preset": get_default_preset(),
         "payments": payments,
         "all_payment_methods": all_payment_methods,
         "enable_rounded_total": 0 if cint(prof_doc.disable_rounded_total) else 1,
@@ -307,12 +308,36 @@ def get_restaurant_pos_config(pos_profile=None):
     }
 
 
+def set_profile_payments(prof_doc, modes, default_mode=None):
+    """Set the native POS Profile payments to `modes`, keeping each existing row's own settings.
+
+    Rows of modes that stay keep allow_in_returns; the default is `default_mode`, else the current
+    default when it stays, else the first mode. An empty list leaves the table unchanged.
+    """
+    wanted = []
+    for mode in modes or []:
+        if mode and mode not in wanted and frappe.db.exists("Mode of Payment", mode):
+            wanted.append(mode)
+    if not wanted:
+        return
+    current = {row.mode_of_payment: row for row in (prof_doc.payments or [])}
+    if default_mode not in wanted:
+        default_mode = next((mode for mode in wanted if cint(getattr(current.get(mode), "default", 0))), wanted[0])
+    prof_doc.set("payments", [
+        {
+            "mode_of_payment": mode,
+            "default": int(mode == default_mode),
+            "allow_in_returns": cint(getattr(current.get(mode), "allow_in_returns", 0)),
+        }
+        for mode in wanted
+    ])
+
+
 @frappe.whitelist(methods=["POST"])
 def save_restaurant_pos_config(pos_profile, config):
-    """Save full configuration matching the Odoo-style restaurant POS settings screen."""
+    """Save the full configuration edited on the restaurant POS settings screen."""
     _require_manager_user()
-    if isinstance(config, str):
-        config = json.loads(config)
+    config = frappe.parse_json(config)
 
     if not pos_profile or not frappe.db.exists("POS Profile", pos_profile):
         frappe.throw(_("El Perfil de Punto de Venta especificado no existe."))
@@ -331,26 +356,18 @@ def save_restaurant_pos_config(pos_profile, config):
 
     # Payments table
     incoming_payments = config.get("payments") or []
-    if incoming_payments:
-        clean_methods = []
-        for p in incoming_payments:
-            m = p if isinstance(p, str) else p.get("mode_of_payment")
-            if m and frappe.db.exists("Mode of Payment", m) and m not in clean_methods:
-                clean_methods.append(m)
-
-        if clean_methods:
-            prof_doc.set("payments", [])
-            for idx, m in enumerate(clean_methods):
-                prof_doc.append("payments", {
-                    "mode_of_payment": m,
-                    "default": 1 if idx == 0 else 0,
-                })
+    modes = [p if isinstance(p, str) else p.get("mode_of_payment") for p in incoming_payments]
+    set_profile_payments(prof_doc, modes)
 
     prof_doc.save(ignore_permissions=True)
 
     # 2. Persist extended profile configuration
     pref_key = f"rpos_cfg_{pos_profile}"
-    profile_preferences = {key: value for key, value in config.items() if key not in ("payments", "enabled_payments")}
+    # The default preset lives on Restaurant Order Preset.is_default, never in the profile preferences.
+    set_default_preset(config.get("default_preset"))
+    profile_preferences = {
+        key: value for key, value in config.items() if key not in ("payments", "enabled_payments", "default_preset")
+    }
     frappe.db.set_default(pref_key, json.dumps(profile_preferences))
 
     # 3. Synchronize global wallpaper settings if provided
@@ -380,5 +397,5 @@ def get_self_order_config(pos_profile=None):
         "channels": cfg.get("self_order_channels") or "Ambos canales",
         "mobile_enabled": mobile_ok,
         "kiosk_enabled": kiosk_ok,
-        "default_preset": cfg.get("default_preset") or "Comer en el local",
+        "default_preset": get_default_preset(),
     }

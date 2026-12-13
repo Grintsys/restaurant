@@ -35,6 +35,7 @@ class TestCashReconciliationReport(TestCase):
             patch.object(report, "_", side_effect=lambda message: message),
             patch.object(frappe, "only_for"),
             patch.object(frappe, "has_permission", return_value=True),
+            patch.object(sales_period, "check_readable_link"),
             patch.object(frappe, "get_list", return_value=closes) as get_list,
             patch.object(frappe, "get_all", return_value=methods) as get_all,
         ):
@@ -67,6 +68,7 @@ class TestOpenCashShifts(TestCase):
         with (
             patch.object(frappe, "only_for"),
             patch.object(frappe, "has_permission", return_value=True),
+            patch.object(sales_period, "check_readable_link"),
             patch.object(frappe, "get_roles", return_value=["System Manager"]),
             patch.object(frappe.utils, "get_fullname", return_value="Ana López"),
             patch.object(frappe, "get_list", return_value=shifts) as get_list,

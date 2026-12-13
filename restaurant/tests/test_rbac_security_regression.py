@@ -5,7 +5,8 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant import order_operations, pos
+from restaurant import pos
+from restaurant.orders import order_operations
 from restaurant.setup import ensure_link_permissions, ensure_restaurant_roles
 from restaurant.tests.fixtures import item_tax_rows
 
@@ -104,6 +105,44 @@ class TestRBACSecurityRegression(FrappeTestCase):
             self.assertFalse(frappe.has_permission(doctype, "write"), f"{doctype} must not be writable by Restaurant User")
             self.assertFalse(frappe.has_permission(doctype, "create"), f"{doctype} must not be creatable by Restaurant User")
             self.assertFalse(frappe.has_permission(doctype, "delete"), f"{doctype} must not be deletable by Restaurant User")
+
+    def test_manager_can_pick_pos_profile_and_currency(self):
+        # Given a supervisor who configures kitchen displays and cash denominations, and a waiter who does not,
+        # When each one looks up POS Profiles and Currencies,
+        # Then only the supervisor may select them, and neither may change them.
+        manager = self._make_user("qa-manager-pos", ["Restaurant Manager"])
+        waiter = self._make_user("qa-waiter-pos", ["Restaurant User"])
+        frappe.set_user(manager)
+        self.assertTrue(frappe.has_permission("POS Profile", "select"))
+        self.assertFalse(frappe.has_permission("POS Profile", "read"))
+        self.assertFalse(frappe.has_permission("POS Profile", "write"))
+        self.assertTrue(frappe.has_permission("Currency", "select"))
+        self.assertFalse(frappe.has_permission("Currency", "write"))
+        frappe.set_user(waiter)
+        self.assertFalse(frappe.has_permission("POS Profile", "select"))
+
+    def test_manager_can_pick_the_company_and_uom_in_the_reports(self):
+        # Given a supervisor who opens the Restaurant reports, which filter by company,
+        # When the supervisor picks the company,
+        # Then the supervisor may select it but not open or change it, and a waiter may not even select it.
+        manager = self._make_user("qa-manager-company", ["Restaurant Manager"])
+        waiter = self._make_user("qa-waiter-company", ["Restaurant User"])
+        from restaurant.restaurant.report.sales_period import get_sales_period
+
+        company = frappe.db.get_value("Company", {}, "name")
+        period = {"company": company, "from_date": frappe.utils.today(), "to_date": frappe.utils.today()}
+        frappe.set_user(manager)
+        self.assertTrue(frappe.has_permission("Company", "select"))
+        self.assertFalse(frappe.has_permission("Company", "read"))
+        self.assertFalse(frappe.has_permission("Company", "write"))
+        self.assertEqual(get_sales_period(period)[0].company, company)
+        # Frappe asks to select every Link column of a query report, such as the product sales' UOM.
+        self.assertTrue(frappe.has_permission("UOM", "select"))
+        self.assertFalse(frappe.has_permission("UOM", "write"))
+        frappe.set_user(waiter)
+        self.assertFalse(frappe.has_permission("Company", "select"))
+        with self.assertRaises(frappe.PermissionError):
+            get_sales_period(period)
 
     def test_inactive_table_rejected_on_order(self):
         _area, inactive_table = self._make_area_and_table("Inactiva")

@@ -6,7 +6,6 @@ company header, styled table and Excel formulas for the totals.
 """
 
 import importlib
-import json
 from io import BytesIO
 
 import frappe
@@ -57,7 +56,7 @@ def export_report(report_name, filters):
     if report_name not in REPORTS:
         frappe.throw(_("Este reporte no se puede exportar desde la página de Reportes."), frappe.PermissionError)
     frappe.permissions.can_export(frappe.get_cached_value("Report", report_name, "ref_doctype"), raise_exception=True)
-    filters = frappe._dict(json.loads(filters) if isinstance(filters, str) else filters)
+    filters = frappe._dict(frappe.parse_json(filters))
     # run() checks the report roles and the report permission on its reference doctype.
     data = run(report_name, filters, are_default_filters=False)
     content = build_workbook(report_name, filters, data, _report_details(report_name, filters))

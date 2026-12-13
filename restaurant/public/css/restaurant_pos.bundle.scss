@@ -1,0 +1,173 @@
+/* The Restaurant POS styles, one file per area, in their original cascade order. */
+@import "./pos/pos_base";
+@import "./pos/pos_views";
+@import "./pos/pos_modals";
+@import "./pos/pos_startup";
+@import "./pos/pos_order_operations";
+@import "./pos/pos_cash";
+@import "./pos/pos_menu";
+@import "./pos/pos_payment";
+@import "./pos/pos_info";
+
+.rpos-shell :is(button, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+    .rpos-pay-success-screen {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        padding: 16px;
+    }
+
+    .rpos-pay-success-body {
+        flex: 0 0 auto;
+        padding: 12px 0;
+    }
+
+    .rpos-pay-success-badge,
+    .rpos-pay-success-svg {
+        width: 80px;
+        height: 80px;
+    }
+
+    .rpos-pay-success-title {
+        font-size: clamp(26px, 6vw, 36px);
+    }
+
+    .rpos-pay-success-amount {
+        max-width: 100%;
+        font-size: clamp(32px, 9vw, 64px);
+        letter-spacing: -1px;
+        flex-wrap: wrap;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 760px) {
+    .rpos-topbar {
+        height: auto;
+        min-height: 58px;
+        padding: 8px;
+        flex-wrap: wrap;
+    }
+
+    .rpos-topbar-left,
+    .rpos-topbar-right {
+        width: 100%;
+        min-width: 0;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .rpos-nav-tabs {
+        max-width: 100%;
+    }
+
+    .rpos-nav-tab {
+        padding-inline: 10px;
+    }
+
+    .rpos-brand {
+        display: none;
+    }
+
+    .rpos-topbar-right .rpos-search-box {
+        flex: 1 1 140px;
+        width: auto;
+        min-width: 0;
+    }
+
+    .rpos-cashier-chip > span:last-child {
+        display: none;
+    }
+
+    .rpos-caja-body {
+        display: block;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+    }
+
+    .rpos-caja-body > .rpos-ticket-pane {
+        height: min(480px, calc(100dvh - 170px));
+        min-height: 280px;
+        min-width: 0;
+        overflow-y: auto;
+    }
+
+    .rpos-caja-body > .rpos-catalog-pane {
+        height: max(440px, calc(100dvh - 170px));
+        min-width: 0;
+    }
+
+    .rpos-controls-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .rpos-controls-grid .rpos-ctrl-btn {
+        min-width: 0;
+    }
+
+    .rpos-bottom-actions {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .rpos-orders-view {
+        grid-template-columns: minmax(0, 1fr);
+        overflow-y: auto;
+    }
+
+    .rpos-orders-view:not(.is-list-only) {
+        grid-template-rows: minmax(240px, 40dvh) minmax(480px, auto);
+    }
+
+    .rpos-pay-screen {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+    }
+
+    .rpos-pay-left {
+        overflow: visible;
+        justify-content: flex-start;
+    }
+
+    .rpos-pay-right {
+        overflow: visible;
+        min-height: 200px;
+    }
+}
+
+@media (min-width: 761px) and (max-height: 500px) {
+    .rpos-orders-view {
+        overflow-y: auto;
+        grid-template-rows: minmax(520px, auto);
+    }
+
+    .rpos-caja-body > .rpos-catalog-pane {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .rpos-caja-body > .rpos-catalog-pane .rpos-products-grid {
+        flex: none;
+        overflow: visible;
+    }
+
+    .rpos-caja-body > .rpos-ticket-pane {
+        overflow-y: auto;
+    }
+
+    .rpos-caja-body > .rpos-ticket-pane .rpos-ticket-lines {
+        flex: 0 0 120px;
+    }
+}

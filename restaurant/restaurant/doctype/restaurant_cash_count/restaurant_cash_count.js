@@ -40,7 +40,7 @@ frappe.ui.form.on("Restaurant Cash Count", {
 	load_shift_preview(frm) {
 		if (!frm.doc.pos_opening_shift) return;
 		frappe.call({
-			method: "restaurant.cash_count.get_cash_count_preview",
+			method: "restaurant.cash.cash_count.get_cash_count_preview",
 			args: { pos_opening_shift: frm.doc.pos_opening_shift },
 			freeze: true,
 			freeze_message: __("Consultando datos del turno..."),

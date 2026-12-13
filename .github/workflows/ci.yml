@@ -33,11 +33,16 @@ jobs:
           node-version: "18"
       - run: pip install ruff==0.8.4
 
-      - name: 3. Revisar estilo de Python (errores y código sin uso)
-        run: ruff check restaurant --select E9,F
+      - name: 3. Revisar estilo de Python (errores, código sin uso y código comentado)
+        run: ruff check restaurant --select E9,F,ERA001
 
+      # A *.bundle.js only imports other files; bench build (in the module test job) compiles it.
       - name: 3. Revisar sintaxis de JavaScript
-        run: find restaurant -name "*.js" -not -path "*/node_modules/*" -print0 | xargs -0 -n1 node --check
+        run: find restaurant -name "*.js" -not -name "*.bundle.js" -not -path "*/node_modules/*" -print0 | xargs -0 -n1 node --check
+
+      # Pure screen logic only; the other files in tests/ui drive a real browser with a login.
+      - name: 3. Correr las pruebas unitarias de la pantalla del POS
+        run: node --test restaurant/tests/ui/precuenta_state.cjs restaurant/tests/ui/order_presets.cjs restaurant/tests/ui/pos_messages.cjs restaurant/tests/ui/order_titles.cjs restaurant/tests/ui/ux_principles.cjs restaurant/tests/ui/accessibility_wcag.cjs
 
       - name: 3. Revisar que las pruebas de extremo a extremo se puedan cargar
         if: hashFiles('e2e/package-lock.json') != ''
@@ -94,34 +99,11 @@ jobs:
         with:
           path: restaurant
 
-      - name: 2. Instalar Python, Node y Bench con versiones fijas
-        uses: actions/setup-python@v7.1.0
-        with:
-          python-version: "3.11"
-      - uses: actions/setup-node@v4.1.0
-        with:
-          node-version: "18"
       - name: 2. Instalar Bench y crear el sitio de pruebas
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq mariadb-client libmariadb-dev
-          pip install frappe-bench==5.31.1
-          npm install -g yarn@1.22.22
-          bench init --skip-redis-config-generation --frappe-path https://github.com/Grintsys/frappe14 --frappe-branch version-14 --python "$(which python)" frappe-bench
-          cd frappe-bench
-          bench set-config -g db_host 127.0.0.1
-          bench set-config -g redis_cache redis://127.0.0.1:6379
-          bench set-config -g redis_queue redis://127.0.0.1:6379
-          bench set-config -g redis_socketio redis://127.0.0.1:6379
-          bench get-app --branch version-14 "https://x-access-token:${ERPNEXT_READ_TOKEN}@github.com/Grintsys/erpnext14.git"
-          # setup.py de POS Awesome importa frappe para leer su versión; sin aislamiento de
-          # compilación pip lo instala usando el frappe que ya está en el entorno del bench.
-          PIP_NO_BUILD_ISOLATION=0 bench get-app --branch version-14 https://github.com/Grintsys/POS-Awesome-14.git
-          bench get-app restaurant "$GITHUB_WORKSPACE/restaurant"
-          bench new-site test_restaurant --db-root-password "$CI_DB_ROOT_PASSWORD" --admin-password "$(openssl rand -hex 16)" --no-mariadb-socket
-          bench --site test_restaurant install-app erpnext posawesome restaurant
-          bench --site test_restaurant set-config allow_tests true
-          bench --site test_restaurant execute erpnext.setup.utils.before_tests
+        uses: ./restaurant/.github/actions/instalar-bench
+        with:
+          erpnext-read-token: ${{ secrets.ERPNEXT_READ_TOKEN }}
+          db-root-password: ${{ env.CI_DB_ROOT_PASSWORD }}
 
       - name: 4. Correr las pruebas del módulo
         working-directory: frappe-bench
@@ -145,3 +127,108 @@ jobs:
       - name: 5. Construir los recursos del módulo
         working-directory: frappe-bench
         run: bench build --app restaurant
+
+  navegador:
+    name: Pruebas de navegador
+    needs: [calidad, secretos]
+    if: needs.secretos.outputs.listos == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Ephemeral MariaDB password used only inside this disposable CI container.
+      CI_DB_ROOT_PASSWORD: ci-base-temporal
+      BENCH_DISABLE_UV: "1"
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: ci-base-temporal
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      redis:
+        image: redis:7.2
+        ports: ["6379:6379"]
+    steps:
+      - name: 1. Descargar el código
+        uses: actions/checkout@v7.0.1
+        with:
+          path: restaurant
+
+      - name: 2. Instalar Bench y crear el sitio de pruebas
+        uses: ./restaurant/.github/actions/instalar-bench
+        with:
+          erpnext-read-token: ${{ secrets.ERPNEXT_READ_TOKEN }}
+          db-root-password: ${{ env.CI_DB_ROOT_PASSWORD }}
+
+      # Required so restaurant_pos.bundle.js and restaurant_pos.bundle.css exist when the POS opens.
+      - name: 3. Construir los recursos del módulo
+        working-directory: frappe-bench
+        run: bench build --app restaurant
+
+      # Register the mask before any command uses the generated password so logs can never leak it.
+      - name: 4. Generar contraseña aleatoria para la corrida
+        run: |
+          E2E_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$E2E_PASSWORD"
+          echo "E2E_PASSWORD=$E2E_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: 4. Preparar los datos semilla en la base temporal
+        working-directory: frappe-bench
+        run: bench --site test_restaurant execute restaurant.tests.e2e_seed.seed
+
+      # Detach background processes from RUNNER_TRACKING_ID so GitHub Actions keeps them alive for Playwright.
+      - name: 5. Levantar el servidor de Frappe en segundo plano
+        working-directory: frappe-bench
+        run: |
+          bench use test_restaurant
+          bench --site test_restaurant set-config host_name "http://localhost:8000"
+          env -u RUNNER_TRACKING_ID nohup bench worker >"$RUNNER_TEMP/frappe-worker.log" 2>&1 </dev/null &
+          env -u RUNNER_TRACKING_ID nohup bench --site test_restaurant serve --port 8000 --noreload >"$RUNNER_TEMP/frappe-web.log" 2>&1 </dev/null &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/api/method/ping >/dev/null 2>&1; then
+              echo "Servidor Frappe activo en http://localhost:8000"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::El servidor de Frappe no respondió en http://localhost:8000/api/method/ping"
+          cat "$RUNNER_TEMP/frappe-web.log" || true
+          exit 1
+
+      - name: 6. Instalar Chromium y correr las pruebas de navegador
+        working-directory: restaurant/e2e
+        env:
+          E2E_BASE_URL: http://localhost:8000
+          E2E_CASHIER_USER: cajero.prueba@leaf.local
+          E2E_CASHIER_PASSWORD: ${{ env.E2E_PASSWORD }}
+          E2E_WAITER_USER: mesero.prueba@leaf.local
+          E2E_WAITER_PASSWORD: ${{ env.E2E_PASSWORD }}
+          E2E_ADMIN_USER: supervisor.prueba@leaf.local
+          E2E_ADMIN_PASSWORD: ${{ env.E2E_PASSWORD }}
+          E2E_CATALOG_USER: admin.catalogo@leaf.local
+          E2E_CATALOG_PASSWORD: ${{ env.E2E_PASSWORD }}
+          E2E_BRANCH: DEMO-REST Sucursal Centro
+          E2E_ITEM_GROUP: BISTRO
+          E2E_PRICE_LIST: Venta estándar
+          E2E_COMPANY_SUFFIX: ED
+          E2E_INGREDIENTS: TAJA-001,CJ-001
+          E2E_ITEM: BALEADA
+          E2E_ITEM_2: Cerveza Imperial 355 ml
+          E2E_OPENING_CASH: "0"
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          curl -fsS http://localhost:8000/api/method/ping
+          npx playwright test
+
+      - name: 7. Guardar el informe y capturas de Playwright como evidencia
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: reporte-pruebas-navegador
+          path: |
+            restaurant/e2e/playwright-report/
+            restaurant/e2e/test-results/
+          retention-days: 14

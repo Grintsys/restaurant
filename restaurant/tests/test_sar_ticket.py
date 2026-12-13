@@ -5,7 +5,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from restaurant.pos import _get_effective_rpos_config, pay_and_invoice_order
-from restaurant.sar_format import format_lempiras_in_words, get_sar_ticket_context
+from restaurant.checkout.sar_format import format_lempiras_in_words, get_sar_ticket_context
 from restaurant.tests.fixtures import (
     ensure_restaurant_test_baseline,
     get_test_sales_tax_template,

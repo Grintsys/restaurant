@@ -3,7 +3,7 @@
 
 from frappe.model.document import Document
 
-from restaurant.table_management import validate_table
+from restaurant.tables.table_management import validate_table
 
 
 class RestaurantTable(Document):

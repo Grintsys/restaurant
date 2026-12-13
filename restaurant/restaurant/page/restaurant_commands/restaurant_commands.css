@@ -1,9 +1,6 @@
-.rc-page { max-width: 1280px; margin: 0 auto; padding: 24px 8px; color: var(--text-color); }
-.rc-intro h2 { color: var(--restaurant-navy, #002456); font-size: 24px; margin: 0 0 8px; }
-.rc-intro p, .rc-note { color: var(--text-muted); }
-.rc-tools, .rc-picker-tools { display: flex; align-items: center; gap: 16px; margin: 24px 0 16px; }
+.rc-page { display: flex; flex-direction: column; min-height: calc(100vh - 200px); padding: 0 0 8px; color: var(--text-color); }
+.rc-tools, .rc-picker-tools { display: flex; align-items: center; gap: 16px; margin: 0 0 16px; }
 .rc-search { max-width: 380px; }
-.rc-status { color: var(--text-muted); }
 .rc-table-wrap { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg); }
 .rc-table { margin-bottom: 0; min-width: 640px; }
 .rc-table thead { background: var(--control-bg); }
@@ -14,10 +11,11 @@
 .rc-chip { padding: 3px 8px; border-radius: 6px; background: var(--control-bg); font-size: 12px; }
 .rc-state { display: inline-block; padding: 4px 10px; border-radius: 20px; background: var(--restaurant-soft-green, #effbe9); color: var(--restaurant-green-dark, #246700); font-size: 12px; }
 .rc-state.is-disabled { background: var(--control-bg); color: var(--text-muted); }
-.rc-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 16px; }
-.rc-note { margin-top: 24px; font-size: 12px; }
 .rc-empty { text-align: center; padding: 40px !important; color: var(--text-muted); }
-.rc-empty p { margin-top: 8px; font-size: 13px; }
+.rc-table-wrap > .no-result { min-height: 360px; }
+.rc-loading, .rc-error { padding: 40px; text-align: center; color: var(--text-muted); }
+.rc-paging { margin-top: auto; padding-top: 24px; }
+.rc-paging .list-paging-area { padding-top: 12px; }
 .rc-picker-tools { margin-top: 8px; }
 .rc-picker-tools input { flex: 1; }
 .rc-picker-tools [data-selected-count] { font-size: 12px; white-space: nowrap; color: var(--text-muted); }

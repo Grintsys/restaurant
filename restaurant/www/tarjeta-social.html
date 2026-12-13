@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tarjeta Open Graph — LEAF Restaurante</title>
+    <meta name="description" content="Vista previa de la tarjeta Open Graph (1200 × 630 px) de LEAF Restaurante para WhatsApp y redes sociales.">
+    <meta property="og:title" content="Módulo Restaurante — LEAF ERP">
+    <meta property="og:description" content="Salón, cocina KDS, caja y facturación SAR en tiempo real.">
+    <meta property="og:image" content="/assets/restaurant/images/restaurant-og.png">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_HN">
+    <link rel="icon" href="/assets/frappe/images/leaf.ico">
+    <link rel="manifest" href="/assets/restaurant/manifest.json?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/restaurant/images/apple-touch-icon-180.png?v=2">
+    <meta name="theme-color" content="#04254a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <style>
+        :root {
+            --navy: #04254a;
+            --green: #2f8500;
+            --green-dark: #236600;
+            --green-soft: #eaf5e4;
+            --green-border: #cde5c0;
+            --muted: #4b5563;
+            --muted-light: #64748b;
+            --line: #e4e9e4;
+            --surface: #ffffff;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: var(--navy);
+            background: #ffffff;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .log-shell {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: clip;
+        }
+
+        /* Header matching welcome & 404 */
+        .log-header {
+            background: rgba(255, 255, 255, 0.96);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .log-header-inner {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .log-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            flex-shrink: 0;
+        }
+
+        .log-brand img {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .log-brand-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.08;
+        }
+
+        .log-brand-title {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.01em;
+            color: var(--navy);
+        }
+
+        .log-brand-title span {
+            color: var(--green);
+            font-weight: 700;
+        }
+
+        .log-brand-sub {
+            font-size: 10.5px;
+            color: var(--muted-light);
+            margin-top: 2px;
+        }
+
+        .log-nav {
+            display: flex;
+            align-items: center;
+            gap: 28px;
+        }
+
+        .log-nav a {
+            text-decoration: none;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: #1f2937;
+            transition: color 0.16s ease;
+        }
+
+        .log-nav a:hover {
+            color: var(--green);
+        }
+
+        .log-header-cta {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 10px;
+            background: var(--navy);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .log-header-cta:hover {
+            background: #07366a;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 18px rgba(4, 37, 74, 0.22);
+        }
+
+        /* Main Canvas */
+        .log-main {
+            flex: 1;
+            padding: 44px 28px 56px;
+            background:
+                radial-gradient(circle at 86% 26%, rgba(163, 217, 119, 0.24) 0%, rgba(234, 245, 228, 0.16) 40%, rgba(255, 255, 255, 0) 70%),
+                linear-gradient(180deg, #f8fbf6 0%, #ffffff 60%);
+        }
+
+        .log-head {
+            text-align: center;
+            max-width: 720px;
+            margin: 0 auto 30px;
+        }
+
+        .log-pill {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: var(--green-soft);
+            border: 1px solid var(--green-border);
+            color: var(--green-dark);
+            font-size: 11.5px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            margin-bottom: 14px;
+        }
+
+        .log-head h1 {
+            margin: 0 0 10px;
+            font-size: clamp(28px, 3.6vw, 42px);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: var(--navy);
+        }
+
+        .log-head p {
+            margin: 0;
+            font-size: 16px;
+            color: var(--muted);
+        }
+
+        .log-card {
+            max-width: 1160px;
+            margin: 0 auto;
+            background: var(--surface);
+            border: 1px solid #dfe6df;
+            border-radius: 18px;
+            box-shadow: 0 24px 56px rgba(4, 37, 74, 0.09);
+            overflow: hidden;
+            animation: logFadeUp 0.5s ease both;
+        }
+
+        .log-card-top {
+            padding: 13px 20px;
+            border-bottom: 1px solid #edf1ed;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 12.5px;
+        }
+
+        .log-card-label {
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: var(--navy);
+        }
+
+        .log-card-size {
+            font-weight: 600;
+            color: var(--muted-light);
+        }
+
+        .log-preview {
+            padding: 12px;
+            background: #f8faf8;
+        }
+
+        .log-preview img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 12px;
+            border: 1px solid #e2e8e4;
+        }
+
+        .log-card-bottom {
+            padding: 14px 20px;
+            border-top: 1px solid #edf1ed;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .log-status {
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .log-status strong {
+            color: var(--navy);
+            font-weight: 700;
+        }
+
+        .log-download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 20px;
+            border-radius: 10px;
+            background: var(--green);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 8px 18px rgba(47, 133, 0, 0.24);
+            transition: background 0.18s ease, transform 0.18s ease;
+        }
+
+        .log-download-btn:hover {
+            background: var(--green-dark);
+            transform: translateY(-1px);
+        }
+
+        .log-download-btn svg {
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+        }
+
+        /* Footer matching welcome & 404 */
+        .log-footer {
+            border-top: 1px solid var(--line);
+            background: #ffffff;
+        }
+
+        .log-footer-inner {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 20px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            font-size: 13px;
+            color: var(--muted-light);
+        }
+
+        .log-footer-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .log-footer-brand img {
+            width: 18px;
+            height: 18px;
+            object-fit: contain;
+        }
+
+        .log-footer-brand strong {
+            color: var(--navy);
+        }
+
+        .log-footer-link {
+            color: var(--navy);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .log-footer-link:hover {
+            color: var(--green);
+            text-decoration: underline;
+        }
+
+        a:focus-visible {
+            outline: 3px solid #1d4ed8;
+            outline-offset: 2px;
+            border-radius: 8px;
+        }
+
+        @keyframes logFadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(14px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .log-card,
+            .log-download-btn,
+            .log-header-cta {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .log-header-inner {
+                padding: 12px 16px;
+                gap: 10px;
+            }
+
+            .log-nav {
+                display: none;
+            }
+
+            .log-brand img {
+                width: 28px;
+                height: 28px;
+            }
+
+            .log-brand-title {
+                font-size: 13.5px;
+            }
+
+            .log-brand-sub {
+                font-size: 9.5px;
+            }
+
+            .log-header-cta {
+                padding: 8px 14px;
+                font-size: 12.5px;
+            }
+
+            .log-main {
+                padding: 28px 14px 36px;
+            }
+
+            .log-card-top,
+            .log-card-bottom {
+                padding: 12px 14px;
+            }
+
+            .log-preview {
+                padding: 8px;
+            }
+
+            .log-download-btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .log-footer-inner {
+                padding: 16px;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+                font-size: 12.5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="log-shell">
+        <header class="log-header">
+            <div class="log-header-inner">
+                <a class="log-brand" href="/restaurant-welcome" aria-label="LEAF Restaurante — Inicio">
+                    <img src="/assets/restaurant/images/leaf-icon.png" width="128" height="128" alt="Logo LEAF">
+                    <span class="log-brand-text">
+                        <span class="log-brand-title">LEAF <span>RESTAURANTE</span></span>
+                        <span class="log-brand-sub">Desarrollado por Juan Manuel Padilla</span>
+                    </span>
+                </a>
+
+                <nav class="log-nav" aria-label="Navegación principal">
+                    <a href="/restaurant-welcome">Inicio</a>
+                    <a href="/privacidad">Privacidad</a>
+                </nav>
+
+                <a class="log-header-cta" href="/login">
+                    <span>Iniciar sesión</span>
+                    <span aria-hidden="true">→</span>
+                </a>
+            </div>
+        </header>
+
+        <main class="log-main" aria-labelledby="log-title">
+            <div class="log-head">
+                <span class="log-pill">LEAF ERP · JUAN MANUEL PADILLA</span>
+                <h1 id="log-title">Tu restaurante, listo para compartir.</h1>
+                <p>Vista previa de la tarjeta Open Graph para WhatsApp y redes sociales.</p>
+            </div>
+
+            <section class="log-card" aria-label="Vista previa de tarjeta Open Graph">
+                <div class="log-card-top">
+                    <span class="log-card-label">OPEN GRAPH · LEAF RESTAURANTE</span>
+                    <span class="log-card-size">1200 × 630 px</span>
+                </div>
+
+                <div class="log-preview">
+                    <img
+                        src="/assets/restaurant/images/restaurant-og.png"
+                        width="1200"
+                        height="630"
+                        alt="Tarjeta Open Graph de LEAF Restaurante mostrando Salón y mesas, Cocina KDS, Cobro fiscal SAR y Reportes en vivo"
+                    >
+                </div>
+
+                <div class="log-card-bottom">
+                    <span class="log-status"><strong>Imagen social estática</strong> · Lista para publicar</span>
+                    <a class="log-download-btn" href="/assets/restaurant/images/restaurant-og.png" download="restaurant-og.png">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Descargar PNG</span>
+                    </a>
+                </div>
+            </section>
+        </main>
+
+        <footer class="log-footer">
+            <div class="log-footer-inner">
+                <span class="log-footer-brand">
+                    <img src="/assets/restaurant/images/leaf-icon.png" width="18" height="18" alt="">
+                    <span>Desarrollado con <strong>LEAF ERP · Juan Manuel Padilla</strong></span>
+                </span>
+                <a class="log-footer-link" href="/privacidad">Política de privacidad</a>
+                <span>Módulo Restaurante</span>
+            </div>
+        </footer>
+    </div>
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("/sw.js").catch(function () {});
+        }
+    </script>
+</body>
+</html>

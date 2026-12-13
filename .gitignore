@@ -5,3 +5,5 @@
 tags
 restaurant/docs/current
 node_modules/
+# Compiled bundles; bench build makes them.
+restaurant/public/dist

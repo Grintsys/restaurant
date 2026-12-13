@@ -45,7 +45,7 @@
     padding: 0 15px;
     border-radius: 6px;
     border: 1px solid #4b941b;
-    background: #55a61c;
+    background: #3f7b15;
     color: #ffffff;
     font-size: 13.5px;
     font-weight: 700;
@@ -61,12 +61,6 @@
     font-size: 17px;
     font-weight: 600;
     color: #111827;
-}
-
-.rkds-hub-topbar-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
 }
 
 .rkds-hub-container {
@@ -185,14 +179,14 @@
 
 /* LEAF Green button */
 .rkds-hub-btn.is-leaf-green {
-    background: #55a61c;
+    background: #3f7b15;
     border: 1px solid #4b941b;
     color: #ffffff;
     box-shadow: 0 2px 8px rgba(85, 166, 28, 0.25);
 }
 
 .rkds-hub-btn.is-leaf-green:hover {
-    background: #4b941b;
+    background: #356811;
 }
 
 /* Grintsys Blue button */
@@ -222,83 +216,6 @@
     gap: 20px;
     font-size: 14.5px;
     color: #374151;
-}
-
-/* ==========================================================================
-   Configuration Sheet & Stages Table Views (White Background)
-   ========================================================================== */
-
-.rkds-config-sheet {
-    width: 100%;
-    max-width: 1040px;
-    background: #ffffff;
-    border: 1px solid #d1d5db;
-    border-radius: 10px;
-    padding: 28px 32px;
-    color: #111827;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-}
-
-.rkds-config-name-block {
-    margin-bottom: 24px;
-}
-
-.rkds-config-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 36px;
-}
-
-.rkds-config-col {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-.rkds-stages-table-wrap {
-    flex: 1 1 auto;
-    background: #ffffff;
-    padding: 0;
-    overflow-y: auto;
-}
-
-.rkds-stages-table {
-    width: 100%;
-    border-collapse: collapse;
-    color: #111827;
-    font-size: 13.5px;
-}
-
-.rkds-stages-table th {
-    text-align: left;
-    padding: 12px 16px;
-    background: #f9fafb;
-    border-bottom: 1px solid #e5e7eb;
-    color: #374151;
-    font-weight: 700;
-}
-
-.rkds-stages-table td {
-    padding: 12px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #ffffff;
-}
-
-.rkds-stages-table tbody tr {
-    cursor: pointer;
-}
-
-.rkds-stages-table tbody tr:hover td {
-    background: #f9fafb;
-}
-
-.rkds-stage-color-dot {
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    border: 1px solid rgba(15, 23, 42, 0.15);
-    vertical-align: middle;
 }
 
 /* ==========================================================================
@@ -388,7 +305,7 @@
 
 /* LEAF Green button/badge for "Lista" */
 .rkds-customer-badge.is-ready {
-    background: #55a61c;
+    background: #3f7b15;
 }
 
 .rkds-customer-watermark {
@@ -399,6 +316,46 @@
     font-weight: 800;
     color: #55a61c;
     letter-spacing: 0.5px;
+}
+
+@media (max-width: 600px) {
+    .rkds-customer-status-screen {
+        display: block;
+        overflow-y: auto;
+    }
+
+    .rkds-customer-status-back {
+        position: sticky;
+        display: block;
+        top: 8px;
+        margin: 8px 8px 0 auto;
+    }
+
+    .rkds-customer-col {
+        padding: 16px;
+        gap: 12px;
+        overflow: visible;
+    }
+
+    .rkds-customer-heading {
+        font-size: 28px;
+    }
+
+    .rkds-customer-badges {
+        gap: 8px;
+    }
+
+    .rkds-customer-badge {
+        min-width: 0;
+        width: 100%;
+        font-size: 23px;
+    }
+
+    .rkds-customer-watermark {
+        position: static;
+        text-align: right;
+        padding: 12px;
+    }
 }
 
 /* ==========================================================================
@@ -673,7 +630,7 @@
     gap: 12px;
 }
 
-/* Ticket Card (Viñeta) */
+/* Ticket card */
 .rkds-card {
     zoom: var(--rkds-card-zoom, 1);
     width: 262px;
@@ -911,19 +868,47 @@
     outline-offset: 2px;
 }
 
+.rkds-shell :is(button, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
 .rkds-stage-tab.is-active {
     border-color: var(--rkds-stage-color, #55a61c);
 }
 
-.rkds-config-sheet .frappe-control {
-    margin-bottom: 18px;
-}
-
-.rkds-config-sheet .control-label {
-    font-weight: 600;
-}
-
 @media (max-width: 700px) {
+    .rkds-card {
+        width: 100%;
+    }
+
+    .rkds-topbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "tools" "stages" "actions";
+        gap: 8px;
+    }
+
+    .rkds-topbar-left {
+        grid-area: tools;
+    }
+
+    .rkds-stage-tabs {
+        grid-area: stages;
+        width: 100%;
+    }
+
+    .rkds-topbar-right {
+        grid-area: actions;
+        justify-content: flex-start;
+    }
+
+    .rkds-topbar-right .rkds-top-btn {
+        height: auto;
+        min-height: 36px;
+        white-space: normal;
+    }
+
     .rkds-hub-topbar,
     .rkds-topbar {
         height: auto;
@@ -933,7 +918,6 @@
     }
 
     .rkds-hub-topbar-left,
-    .rkds-hub-topbar-actions,
     .rkds-topbar-right,
     .rkds-stage-tabs {
         flex-wrap: wrap;
@@ -960,19 +944,6 @@
         flex-wrap: wrap;
         gap: 16px;
     }
-
-    .rkds-config-sheet {
-        padding: 20px;
-    }
-
-    .rkds-config-grid {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 16px;
-    }
-
-    .rkds-stages-table-wrap {
-        overflow: auto;
-    }
 }
 
 /* ==========================================================================
@@ -991,9 +962,6 @@
 [data-theme="dark"] .rkds-sidebar,
 [data-theme="dark"] .rkds-card,
 [data-theme="dark"] .rkds-hub-card,
-[data-theme="dark"] .rkds-config-sheet,
-[data-theme="dark"] .rkds-stages-table-wrap,
-[data-theme="dark"] .rkds-stages-table td,
 [data-theme="dark"] .rkds-customer-status-screen,
 [data-theme="dark"] .rkds-customer-col.is-almost-ready {
     background: var(--fg-color);
@@ -1002,7 +970,6 @@
 }
 
 [data-theme="dark"] .rkds-card-header,
-[data-theme="dark"] .rkds-stages-table th,
 [data-theme="dark"] .rkds-customer-col.is-ready-now,
 [data-theme="dark"] .rkds-side-clear {
     background: var(--control-bg);
@@ -1028,8 +995,7 @@
 [data-theme="dark"] .rkds-stage-tab.is-active,
 [data-theme="dark"] .rkds-item-row.is-clickable:hover,
 [data-theme="dark"] .rkds-side-item:hover,
-[data-theme="dark"] .rkds-side-title.is-filter:hover,
-[data-theme="dark"] .rkds-stages-table tbody tr:hover td {
+[data-theme="dark"] .rkds-side-title.is-filter:hover {
     background: var(--fg-hover-color);
 }
 
@@ -1054,7 +1020,7 @@
 
 [data-theme="dark"] .rkds-side-item.is-active,
 [data-theme="dark"] .rkds-side-title.is-active {
-    background: #55a61c;
+    background: #3f7b15;
     color: #ffffff !important;
 }
 

@@ -5,7 +5,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils.password import set_encrypted_password
 
 from restaurant import pos, pos_auth
-from restaurant.setup import ensure_employee_pos_fields, ensure_restaurant_roles
+from restaurant.setup import ensure_restaurant_roles
 from restaurant.tests.fixtures import ensure_restaurant_test_baseline
 
 
@@ -15,7 +15,6 @@ class TestRestaurantPOSAuth(FrappeTestCase):
         ensure_restaurant_test_baseline()
         frappe.set_user("Administrator")
         ensure_restaurant_roles()
-        ensure_employee_pos_fields()
 
     def tearDown(self):
         frappe.set_user("Administrator")
@@ -109,6 +108,45 @@ class TestRestaurantPOSAuth(FrappeTestCase):
             {"user": waiter_user, "subject": ["like", "%Vaciar orden%"]},
         )
         self.assertTrue(audit_exists)
+
+    def _assert_supervisor_lockout(self, waiter_user, supervisor_user, fail_key, valid_pin, wrong_message):
+        """Five wrong PINs are rejected and audited; the sixth try is locked even with the right PIN."""
+        frappe.set_user(waiter_user)
+        frappe.cache().delete_value(fail_key)
+        try:
+            for _ in range(pos_auth.MAX_SUPERVISOR_PIN_ATTEMPTS):
+                frappe.local.cache = {}
+                with self.assertRaisesRegex(frappe.PermissionError, wrong_message):
+                    pos_auth.verify_supervisor_authorization(supervisor_user, "0000", "Prueba bloqueo", reason="Prueba")
+            frappe.local.cache = {}
+            with self.assertRaisesRegex(frappe.PermissionError, "Demasiados intentos"):
+                pos_auth.verify_supervisor_authorization(supervisor_user, valid_pin, "Prueba bloqueo", reason="Prueba")
+            self.assertTrue(frappe.db.exists(
+                "Activity Log", {"user": waiter_user, "subject": ["like", "%Intento fallido de Prueba bloqueo%"]},
+            ))
+            self.assertTrue(frappe.db.exists(
+                "Activity Log", {"user": waiter_user, "subject": ["like", "%Bloqueo por intentos fallidos (Prueba bloqueo)%"]},
+            ))
+        finally:
+            frappe.cache().delete_value(fail_key)
+
+    def test_selected_supervisor_is_locked_after_max_wrong_pins(self):
+        waiter_user = self._make_user("test_mesero_lock@example.com", "MeseroLock", ["Restaurant User"])
+        sup_user = self._make_user("test_sup_lock@example.com", "SupervisorLock", ["Restaurant Manager"])
+        self._make_waiter("SupervisorLockEmp", pin="4826", user_id=sup_user)
+        self._assert_supervisor_lockout(
+            waiter_user, sup_user, f"rpos_sup_fail:{waiter_user}:{sup_user}", "4826",
+            "PIN o clave de supervisor incorrecta",
+        )
+
+    def test_pin_only_supervisor_is_locked_after_max_wrong_pins(self):
+        waiter_user = self._make_user("test_mesero_lockpin@example.com", "MeseroLockPin", ["Restaurant User"])
+        sup_user = self._make_user("test_sup_lockpin@example.com", "SupervisorLockPin", ["Restaurant Manager"])
+        self._make_waiter("SupervisorLockPinEmp", pin="7351", user_id=sup_user)
+        self._assert_supervisor_lockout(
+            waiter_user, None, f"rpos_sup_fail:{waiter_user}:_pin_", "7351",
+            "PIN o código de supervisor incorrecto",
+        )
 
     def test_linked_employee_waiter_isolation(self):
         u1 = self._make_user("test_mesero1@example.com", "MeseroUno", ["Restaurant User"])

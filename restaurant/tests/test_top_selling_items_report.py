@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import frappe
 
-from restaurant.restaurant.report import sales
+from restaurant.restaurant.report import sales, sales_period
 from restaurant.restaurant.report.ventas_por_producto import ventas_por_producto as report
 
 
@@ -60,6 +60,7 @@ class TestTopSellingItemsReport(TestCase):
             line("Bebida", -1, -10, 10, parent="RETURN"),
             line("Platillo", 2, 100, 50),
             line("Componente", 2, 0, 0, "Incluido en el combo Platillo"),
+            line("Componente", 1, 0, 0, "Extra de Platillo"),
             line("Promoción", 1, 0, 0),
         ]
         filters = {
@@ -69,6 +70,7 @@ class TestTopSellingItemsReport(TestCase):
         with (
             patch.object(report, "_", side_effect=lambda message: message),
             patch.object(frappe, "has_permission", return_value=True),
+            patch.object(sales_period, "check_readable_link"),
             patch.object(frappe, "get_cached_value", return_value="HNL"),
             patch.object(report, "get_invoice_returns", return_value={"SALE": False, "RETURN": True}),
             patch.object(frappe, "get_all", return_value=lines) as get_all,

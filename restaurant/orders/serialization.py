@@ -12,6 +12,7 @@ from restaurant.pos_auth import (
     is_waiter_only,
 )
 from restaurant.pos_context import _get_active_user_branch, _get_order_company
+from restaurant.pos_settings.stations import _row_stations
 
 
 def build_order_serialization_context(docs):
@@ -145,7 +146,7 @@ def _serialize_order(doc, serial_ctx=None):
             "options_summary": row.options_summary or "",
             "selected_options": selected_options,
             "note": row.note or "",
-            "command_station": row.command_station or "Cocina General",
+            "command_station": ", ".join(_row_stations(row)),
             "kds_status": row.kds_status or "Pendiente",
             "is_cancelled": cint(getattr(row, "is_cancelled", 0)) or row.kds_status == "Cancelado",
             "cancelled_qty": flt(getattr(row, "cancelled_qty", 0)),
@@ -234,7 +235,8 @@ def _serialize_order(doc, serial_ctx=None):
 
 def _get_areas_with_live_tables(branch=None, company=None):
     """Return active Restaurant Areas with floor map elements and live table order status."""
-    from restaurant.table_management import parse_area_layout
+    from restaurant.tables.table_management import parse_area_layout
+    from restaurant.tables.location import get_area_occupancy_level
 
     if not frappe.has_permission("Restaurant Area", "read"):
         return []
@@ -255,6 +257,7 @@ def _get_areas_with_live_tables(branch=None, company=None):
             "color",
             "icon",
             "floor_background",
+            "image",
             "layout_json",
             "display_order",
         ],
@@ -279,6 +282,7 @@ def _get_areas_with_live_tables(branch=None, company=None):
             "customer_name",
             "grand_total",
             "guests",
+            "restaurant_area",
             "creation",
         ],
         order_by="creation asc",
@@ -337,8 +341,20 @@ def _get_areas_with_live_tables(branch=None, company=None):
                 "active_order": live,
             })
 
+    table_area = {
+        table["name"]: area_name
+        for area_name, tables in tables_by_area.items()
+        for table in tables
+    }
+    guests_by_area = {}
+    for order in open_orders:
+        order_area = order.restaurant_area or table_area.get(order.restaurant_table)
+        if order_area:
+            guests_by_area[order_area] = guests_by_area.get(order_area, 0) + max(cint(order.guests), 1)
+
     result = []
     for area in areas:
+        occupied_guests = guests_by_area.get(area.name, 0)
         result.append({
             "name": area.name,
             "area_name": area.area_name,
@@ -347,7 +363,10 @@ def _get_areas_with_live_tables(branch=None, company=None):
             "color": area.color or "#22C55E",
             "icon": area.icon or "utensils",
             "floor_background": area.floor_background or "Madera cálida",
+            "floor_image": area.image or "",
             "elements": parse_area_layout(area.layout_json),
             "tables": tables_by_area.get(area.name, []),
+            "occupied_guests": occupied_guests,
+            "occupancy_level": get_area_occupancy_level(occupied_guests, area.capacity),
         })
     return result

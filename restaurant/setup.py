@@ -12,35 +12,13 @@ def ensure_restaurant_roles():
             }).insert()
 
 
-def ensure_employee_pos_fields():
-    """Ensure encrypted POS PIN custom field exists on Employee for waiters and supervisors."""
-    if not frappe.db.exists("DocType", "Custom Field"):
-        return
-    custom_fields = [
-        {
-            "name": "Employee-restaurant_pos_section",
-            "dt": "Employee",
-            "fieldname": "restaurant_pos_section",
-            "fieldtype": "Section Break",
-            "label": "Acceso POS Restaurante",
-            "insert_after": "user_id",
-            "collapsible": 0,
-        },
-        {
-            "name": "Employee-restaurant_pos_pin",
-            "dt": "Employee",
-            "fieldname": "restaurant_pos_pin",
-            "fieldtype": "Password",
-            "label": "PIN / Clave POS Restaurante",
-            "description": "Clave numérica o PIN cifrado para desbloquear cuentas de mesero o autorizar acciones como supervisor.",
-            "insert_after": "restaurant_pos_section",
-        },
-    ]
-    for cf in custom_fields:
-        if not frappe.db.exists("Custom Field", cf["name"]):
-            doc = frappe.get_doc({"doctype": "Custom Field", **cf})
-            doc.insert(ignore_permissions=True)
-    frappe.clear_cache(doctype="Employee")
+# Link targets each role may pick in a field without opening the record.
+# Supervisors also pick POS Profiles for kitchen displays, the Currency of cash denominations
+# and, in the Restaurant reports, the Company filter and the UOM column of product sales.
+LINK_SELECT_DOCTYPES = {
+    "Restaurant Manager": ("Branch", "Employee", "Item Group", "POS Profile", "Currency", "Company", "UOM"),
+    "Restaurant User": ("Branch", "Employee", "Item Group"),
+}
 
 
 def ensure_link_permissions():
@@ -48,9 +26,8 @@ def ensure_link_permissions():
     from frappe.permissions import add_permission, rights
 
     ensure_restaurant_roles()
-    ensure_employee_pos_fields()
-    for role_name in ("Restaurant Manager", "Restaurant User"):
-        for doctype in ("Branch", "Employee", "Item Group"):
+    for role_name, doctypes in LINK_SELECT_DOCTYPES.items():
+        for doctype in doctypes:
             filters = {
                 "parent": doctype, "role": role_name, "permlevel": 0, "if_owner": 0,
             }
@@ -67,31 +44,13 @@ def ensure_link_permissions():
                 frappe.clear_cache(doctype=doctype)
     ensure_cashier_permissions()
     ensure_restaurant_operational_permissions()
-    ensure_pos_profile_branch_field()
     ensure_cash_denominations()
-    ensure_sar_print_and_fields()
-    backfill_historical_branches()
+    ensure_exact_sar_rounding()
     ensure_restaurant_role_profiles()
     ensure_waiter_module_profile()
+    from restaurant.website_seo import ensure_website_seo_settings
 
-
-def ensure_pos_profile_branch_field():
-    """Ensure POS Profile has an explicit Link field to Branch for multi-branch scoping."""
-    if not frappe.db.exists("DocType", "Custom Field") or not frappe.db.exists("DocType", "POS Profile"):
-        return
-    if not frappe.db.exists("Custom Field", "POS Profile-branch"):
-        frappe.get_doc({
-            "doctype": "Custom Field",
-            "name": "POS Profile-branch",
-            "dt": "POS Profile",
-            "fieldname": "branch",
-            "fieldtype": "Link",
-            "options": "Branch",
-            "label": "Sucursal",
-            "insert_after": "company",
-            "search_index": 1,
-        }).insert(ignore_permissions=True)
-        frappe.clear_cache(doctype="POS Profile")
+    ensure_website_seo_settings()
 
 
 def ensure_restaurant_operational_permissions():
@@ -137,9 +96,6 @@ def ensure_restaurant_operational_permissions():
                 **grants,
             }).insert(ignore_permissions=True)
         frappe.clear_cache(doctype=doctype)
-    ensure_sar_print_and_fields()
-    ensure_cash_denominations()
-    sync_restaurant_dashboard_block()
 
 
 def ensure_cashier_permissions():
@@ -317,21 +273,13 @@ def ensure_cash_denominations():
     """Seed default Honduras HNL bill and coin denominations idempotently."""
     if not frappe.db.exists("DocType", "Restaurant Cash Denomination"):
         return
-    defaults = (
-        ("Billetes L 500", "Billete", 500.0, 10),
-        ("Billetes L 200", "Billete", 200.0, 20),
-        ("Billetes L 100", "Billete", 100.0, 30),
-        ("Billetes L 50", "Billete", 50.0, 40),
-        ("Billetes L 20", "Billete", 20.0, 50),
-        ("Billetes L 10", "Billete", 10.0, 60),
-        ("Billetes L 5", "Billete", 5.0, 70),
-        ("Billetes L 2", "Billete", 2.0, 80),
-        ("Billetes L 1", "Billete", 1.0, 90),
-        ("Moneda L 0.50", "Moneda", 0.50, 100),
-        ("Moneda L 0.20", "Moneda", 0.20, 110),
-        ("Moneda L 0.10", "Moneda", 0.10, 120),
-        ("Moneda L 0.05", "Moneda", 0.05, 130),
-    )
+    # One list for the seed and the cash count fallback; sort order follows it (10, 20, ...).
+    from restaurant.cash.cash_count import DEFAULT_HNL_DENOMINATIONS, HNL_COIN_DENOMINATIONS
+
+    defaults = [
+        (label, dtype, val, (index + 1) * 10)
+        for index, (dtype, val, label) in enumerate(DEFAULT_HNL_DENOMINATIONS + HNL_COIN_DENOMINATIONS)
+    ]
     for label, dtype, val, order in defaults:
         if frappe.db.exists("Restaurant Cash Denomination", {"denomination_label": label}):
             continue
@@ -346,133 +294,8 @@ def ensure_cash_denominations():
         }).insert(ignore_permissions=True)
 
 
-def sync_restaurant_dashboard_block(bootinfo=None):
-    """Keep the Restaurant Dashboard Custom HTML Block in sync with the versioned fixture."""
-    import json
-    import os
-
-    if not frappe.db.exists("DocType", "Custom HTML Block"):
-        return
-    fixture_path = os.path.join(
-        os.path.dirname(__file__), "fixtures", "custom_html_block.json"
-    )
-    if not os.path.exists(fixture_path):
-        return
-    try:
-        with open(fixture_path, encoding="utf-8") as f:
-            rows = json.load(f)
-        updated_any = False
-        for row in rows:
-            block_name = row.get("name")
-            if not block_name or not frappe.db.exists("Custom HTML Block", block_name):
-                continue
-            target_html = row.get("html") or ""
-            target_script = row.get("script") or ""
-            target_style = row.get("style") or ""
-            current = frappe.db.get_value(
-                "Custom HTML Block",
-                block_name,
-                ["html", "script", "style"],
-                as_dict=True,
-            ) or {}
-            if (
-                (current.get("html") or "") == target_html
-                and (current.get("script") or "") == target_script
-                and (current.get("style") or "") == target_style
-            ):
-                continue
-            frappe.db.set_value(
-                "Custom HTML Block",
-                block_name,
-                {
-                    "html": target_html,
-                    "script": target_script,
-                    "style": target_style,
-                },
-                update_modified=False,
-            )
-            updated_any = True
-        if updated_any:
-            frappe.clear_cache(doctype="Custom HTML Block")
-    except Exception:
-        pass
-
-
-def ensure_sar_print_and_fields():
-    """Ensure Sales Invoice restaurant traceability fields and exact SAR centavos defaults exist."""
-    if frappe.db.exists("DocType", "Custom Field") and frappe.db.exists("DocType", "Sales Invoice"):
-        si_meta = frappe.get_meta("Sales Invoice")
-        anchor = "posa_notes" if si_meta.has_field("posa_notes") else "remarks"
-        cf_defs = [
-            {
-                "name": "Sales Invoice-restaurant_section",
-                "dt": "Sales Invoice",
-                "fieldname": "restaurant_section",
-                "fieldtype": "Section Break",
-                "label": "Restaurante LEAF",
-                "insert_after": anchor,
-                "collapsible": 1,
-            },
-            {
-                "name": "Sales Invoice-restaurant_order",
-                "dt": "Sales Invoice",
-                "fieldname": "restaurant_order",
-                "fieldtype": "Link",
-                "label": "Orden de Restaurante",
-                "options": "Restaurant Order",
-                "insert_after": "restaurant_section",
-                "read_only": 1,
-                "no_copy": 1,
-            },
-            {
-                "name": "Sales Invoice-restaurant_order_number",
-                "dt": "Sales Invoice",
-                "fieldname": "restaurant_order_number",
-                "fieldtype": "Data",
-                "label": "Número de Orden",
-                "insert_after": "restaurant_order",
-                "read_only": 1,
-                "no_copy": 1,
-            },
-            {
-                "name": "Sales Invoice-restaurant_table_label",
-                "dt": "Sales Invoice",
-                "fieldname": "restaurant_table_label",
-                "fieldtype": "Data",
-                "label": "Mesa",
-                "insert_after": "restaurant_order_number",
-                "read_only": 1,
-                "no_copy": 1,
-            },
-            {
-                "name": "Sales Invoice-restaurant_service_type",
-                "dt": "Sales Invoice",
-                "fieldname": "restaurant_service_type",
-                "fieldtype": "Data",
-                "label": "Modalidad de Servicio",
-                "insert_after": "restaurant_table_label",
-                "read_only": 1,
-                "no_copy": 1,
-            },
-            {
-                "name": "Sales Invoice-restaurant_waiter_name",
-                "dt": "Sales Invoice",
-                "fieldname": "restaurant_waiter_name",
-                "fieldtype": "Data",
-                "label": "Atendido por",
-                "insert_after": "restaurant_service_type",
-                "read_only": 1,
-                "no_copy": 1,
-            },
-        ]
-        changed = False
-        for cf in cf_defs:
-            if not frappe.db.exists("Custom Field", cf["name"]):
-                frappe.get_doc({"doctype": "Custom Field", **cf}).insert(ignore_permissions=True)
-                changed = True
-        if changed:
-            frappe.clear_cache(doctype="Sales Invoice")
-
+def ensure_exact_sar_rounding():
+    """Keep exact SAR centavos: the restaurant rounded total stays disabled."""
     # Disable automatic whole-unit rounding for exact Honduras SAR Lempiras with centavos.
     if frappe.db.exists("DocType", "Restaurant Settings"):
         try:
@@ -480,54 +303,4 @@ def ensure_sar_print_and_fields():
             if current_val in (1, "1"):
                 frappe.db.set_value("Restaurant Settings", None, "enable_rounded_total", 0)
         except Exception:
-            pass
-
-
-def backfill_historical_branches():
-    """Backfill Branch on historical Restaurant Orders and Cash Counts after schema migration."""
-    try:
-        if frappe.db.has_column("Restaurant Order", "branch"):
-            if frappe.db.has_column("Restaurant Table", "branch"):
-                frappe.db.sql(
-                    """
-                    UPDATE `tabRestaurant Order` ord
-                    INNER JOIN `tabRestaurant Table` tbl ON tbl.name = ord.restaurant_table
-                    SET ord.branch = tbl.branch
-                    WHERE (ord.branch IS NULL OR ord.branch = '')
-                      AND tbl.branch IS NOT NULL AND tbl.branch != ''
-                    """
-                )
-            if frappe.db.has_column("Restaurant Area", "branch"):
-                frappe.db.sql(
-                    """
-                    UPDATE `tabRestaurant Order` ord
-                    INNER JOIN `tabRestaurant Area` area ON area.name = ord.restaurant_area
-                    SET ord.branch = area.branch
-                    WHERE (ord.branch IS NULL OR ord.branch = '')
-                      AND area.branch IS NOT NULL AND area.branch != ''
-                    """
-                )
-            if frappe.db.has_column("POS Profile", "branch"):
-                frappe.db.sql(
-                    """
-                    UPDATE `tabRestaurant Order` ord
-                    INNER JOIN `tabPOS Profile` prof ON prof.name = ord.pos_profile
-                    SET ord.branch = prof.branch
-                    WHERE (ord.branch IS NULL OR ord.branch = '')
-                      AND prof.branch IS NOT NULL AND prof.branch != ''
-                    """
-                )
-        if frappe.db.has_column("Restaurant Cash Count", "branch") and frappe.db.has_column("POS Profile", "branch"):
-            frappe.db.sql(
-                """
-                UPDATE `tabRestaurant Cash Count` rcc
-                INNER JOIN `tabPOS Profile` prof ON prof.name = rcc.pos_profile
-                SET rcc.branch = prof.branch
-                WHERE (rcc.branch IS NULL OR rcc.branch = '')
-                  AND prof.branch IS NOT NULL AND prof.branch != ''
-                """
-            )
-    except Exception:
-        pass
-
-
+            frappe.log_error("Restaurant: disabling rounded total failed")

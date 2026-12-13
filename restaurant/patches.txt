@@ -2,3 +2,11 @@
 
 [post_model_sync]
 restaurant.patches.v14_0.activate_restaurant_recipes
+restaurant.patches.v14_0.simplify_command_print_modes
+restaurant.patches.v14_0.mark_restaurant_pos_items
+restaurant.patches.v14_0.set_pos_profile_tip_account
+restaurant.patches.v14_0.backfill_historical_branches
+restaurant.patches.v14_0.delete_restaurant_gift_card
+restaurant.patches.v14_0.translate_default_kds_stages
+restaurant.patches.v14_0.delete_waiter_modality_report
+restaurant.patches.v14_0.default_preset_single_source

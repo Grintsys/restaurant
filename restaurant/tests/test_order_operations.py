@@ -7,7 +7,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant import kds, pos
+from restaurant import pos
+from restaurant.kitchen import kds
 from restaurant.tests import test_kds as preparation_fixtures
 from restaurant.tests.fixtures import existing_invoice_name
 
@@ -490,7 +491,7 @@ class TestOrderOperations(FrappeTestCase):
         source = self.rich_order()
         self.mark(source, 0)
         before = self.operation_snapshot([source])
-        with patch("restaurant.order_kds.remap_order_kds", side_effect=RuntimeError("Injected KDS failure")):
+        with patch("restaurant.kitchen.order_kds.remap_order_kds", side_effect=RuntimeError("Injected KDS failure")):
             with self.assertRaises(RuntimeError):
                 pos.split_order(
                     source.name, self.selection(source, qty=0.5), expected_modified=self.token(source)
@@ -503,7 +504,7 @@ class TestOrderOperations(FrappeTestCase):
         self.mark(source, 0)
         self.mark(target, 0)
         before = self.operation_snapshot([source, target])
-        with patch("restaurant.order_kds.remap_order_kds", side_effect=RuntimeError("Injected KDS failure")):
+        with patch("restaurant.kitchen.order_kds.remap_order_kds", side_effect=RuntimeError("Injected KDS failure")):
             with self.assertRaises(RuntimeError):
                 pos.transfer_order_table(
                     source.name, target_order=target.name, split_items=self.selection(source, qty=0.5),

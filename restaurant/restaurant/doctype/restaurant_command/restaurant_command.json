@@ -13,12 +13,14 @@
   "enabled",
   "printer_section",
   "print_mode",
-  "network_printer",
   "auto_print_on_send",
   "col_break_printer",
+  "printer_name",
   "printer_ip",
   "printer_port",
   "paper_width_mm",
+  "print_logo",
+  "print_recipe",
   "groups_section",
   "groups"
  ],
@@ -49,50 +51,76 @@
   {
    "fieldname": "printer_section",
    "fieldtype": "Section Break",
-   "label": "Configuración de Impresora de Estación"
+   "label": "Impresora de la estación"
   },
   {
    "fieldname": "print_mode",
    "fieldtype": "Select",
-   "label": "Modo de impresión",
-   "options": "Impresora del navegador (Ticket térmico)\nImpresora de red directa (ESC/POS IP:Puerto)\nNetwork Printer Settings (Frappe Nativo)\nSolo KDS (Sin impresión automática)",
-   "default": "Impresora del navegador (Ticket térmico)",
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "network_printer",
-   "fieldtype": "Link",
-   "label": "Impresora de red Frappe (Network Printer Settings)",
-   "options": "Network Printer Settings"
+   "label": "¿Dónde se imprime?",
+   "options": "Impresora de esta computadora\nImpresora de red (IP)\nSolo pantalla de cocina (sin imprimir)",
+   "default": "Impresora de esta computadora",
+   "in_list_view": 1,
+   "reqd": 1,
+   "description": "Esta computadora: al enviar se abre su ventana de impresión con las impresoras instaladas. Red: el servidor envía el ticket a la IP de la impresora térmica."
   },
   {
    "fieldname": "auto_print_on_send",
    "fieldtype": "Check",
    "label": "Imprimir automáticamente al pulsar Enviar en el POS",
-   "default": "1"
+   "default": "1",
+   "depends_on": "eval:doc.print_mode!='Solo pantalla de cocina (sin imprimir)'"
   },
   {
    "fieldname": "col_break_printer",
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "printer_name",
+   "fieldtype": "Data",
+   "label": "Nombre de la impresora",
+   "length": 140,
+   "depends_on": "eval:doc.print_mode=='Impresora de red (IP)'",
+   "description": "Para identificarla, por ejemplo: Epson cocina."
+  },
+  {
    "fieldname": "printer_ip",
    "fieldtype": "Data",
-   "label": "IP de la impresora térmica (ESC/POS)",
-   "description": "Ej. 192.168.1.200 (para envío directo por socket TCP)."
+   "label": "Dirección IP de la impresora",
+   "description": "IP fija de la impresora en la red del local, por ejemplo 192.168.1.200.",
+   "depends_on": "eval:doc.print_mode=='Impresora de red (IP)'",
+   "mandatory_depends_on": "eval:doc.print_mode=='Impresora de red (IP)'"
   },
   {
    "fieldname": "printer_port",
    "fieldtype": "Int",
-   "label": "Puerto TCP de la impresora",
-   "default": "9100"
+   "label": "Puerto de la impresora",
+   "default": "9100",
+   "description": "Casi todas las impresoras de tickets usan 9100.",
+   "depends_on": "eval:doc.print_mode=='Impresora de red (IP)'"
   },
   {
    "fieldname": "paper_width_mm",
    "fieldtype": "Select",
    "label": "Ancho de papel térmico",
    "options": "80mm\n58mm",
-   "default": "80mm"
+   "default": "80mm",
+   "depends_on": "eval:doc.print_mode!='Solo pantalla de cocina (sin imprimir)'"
+  },
+  {
+   "fieldname": "print_logo",
+   "fieldtype": "Check",
+   "label": "Imprimir el logo de la empresa",
+   "default": "0",
+   "description": "Usa el logo cargado en la ficha de la empresa. Conviene un logo pequeño y de buen contraste: las impresoras térmicas solo imprimen en negro.",
+   "depends_on": "eval:doc.print_mode!='Solo pantalla de cocina (sin imprimir)'"
+  },
+  {
+   "fieldname": "print_recipe",
+   "fieldtype": "Check",
+   "label": "Imprimir los componentes de la receta",
+   "default": "0",
+   "description": "Debajo de cada platillo con receta activa se imprimen sus componentes, con la cantidad multiplicada por lo pedido.",
+   "depends_on": "eval:doc.print_mode!='Solo pantalla de cocina (sin imprimir)'"
   },
   {
    "fieldname": "groups_section",

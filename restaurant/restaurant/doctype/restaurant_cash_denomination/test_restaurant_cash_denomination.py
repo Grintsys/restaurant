@@ -3,7 +3,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.cash_count import _get_default_denominations
+from restaurant.cash.cash_count import _get_default_denominations
 from restaurant.setup import ensure_cash_denominations
 
 

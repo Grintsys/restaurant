@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>No encontramos esta página — LEAF Restaurante</title>
+    <meta name="description" content="La página solicitada no existe o ha cambiado en LEAF Restaurante.">
+    <meta property="og:title" content="Error 404 — LEAF Restaurante">
+    <meta property="og:description" content="¡Esta página ya no está en el menú! Vuelve al inicio de LEAF Restaurante.">
+    <meta property="og:image" content="/assets/restaurant/images/restaurant-og.png">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_HN">
+    <link rel="icon" href="/assets/frappe/images/leaf.ico">
+    <link rel="manifest" href="/assets/restaurant/manifest.json?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/restaurant/images/apple-touch-icon-180.png?v=2">
+    <meta name="theme-color" content="#04254a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <style>
+        :root {
+            --navy: #04254a;
+            --green: #2f8500;
+            --green-dark: #236600;
+            --green-soft: #eaf5e4;
+            --green-border: #cde5c0;
+            --muted: #4b5563;
+            --muted-light: #64748b;
+            --line: #e4e9e4;
+            --surface: #ffffff;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: var(--navy);
+            background: #ffffff;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .l404-shell {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: clip;
+        }
+
+        /* Header matching restaurant-welcome.html */
+        .l404-header {
+            background: rgba(255, 255, 255, 0.96);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .l404-header-inner {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .l404-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            flex-shrink: 0;
+        }
+
+        .l404-brand img {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .l404-brand-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.08;
+        }
+
+        .l404-brand-title {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.01em;
+            color: var(--navy);
+        }
+
+        .l404-brand-title span {
+            color: var(--green);
+            font-weight: 700;
+        }
+
+        .l404-brand-sub {
+            font-size: 10.5px;
+            color: var(--muted-light);
+            margin-top: 2px;
+        }
+
+        .l404-nav {
+            display: flex;
+            align-items: center;
+            gap: 28px;
+        }
+
+        .l404-nav a {
+            text-decoration: none;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: #1f2937;
+            transition: color 0.16s ease;
+        }
+
+        .l404-nav a:hover {
+            color: var(--green);
+        }
+
+        .l404-header-cta {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 10px;
+            background: var(--navy);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .l404-header-cta:hover {
+            background: #07366a;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 18px rgba(4, 37, 74, 0.22);
+        }
+
+        /* Main Canvas */
+        .l404-main {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 52px 28px;
+            background:
+                radial-gradient(circle at 86% 50%, rgba(163, 217, 119, 0.24) 0%, rgba(234, 245, 228, 0.16) 40%, rgba(255, 255, 255, 0) 72%),
+                linear-gradient(180deg, #ffffff 0%, #fbfdfb 100%);
+        }
+
+        .l404-card {
+            width: 100%;
+            max-width: 1080px;
+            background: var(--surface);
+            border: 1px solid #e1e8df;
+            border-top: 4px solid var(--green);
+            border-radius: 18px;
+            padding: 46px 48px;
+            box-shadow: 0 24px 56px rgba(4, 37, 74, 0.08);
+            display: grid;
+            grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+            gap: 44px;
+            align-items: center;
+            animation: l404FadeUp 0.5s ease both;
+        }
+
+        .l404-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: var(--green-soft);
+            border: 1px solid var(--green-border);
+            color: var(--green-dark);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            margin-bottom: 16px;
+        }
+
+        .l404-badge svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        .l404-eyebrow {
+            font-size: 11.5px;
+            font-weight: 800;
+            letter-spacing: 0.09em;
+            color: var(--muted-light);
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .l404-title {
+            margin: 0 0 16px;
+            font-size: clamp(32px, 4vw, 48px);
+            font-weight: 800;
+            line-height: 1.08;
+            letter-spacing: -0.03em;
+            color: var(--navy);
+        }
+
+        .l404-title span {
+            color: var(--green);
+            display: block;
+        }
+
+        .l404-desc {
+            margin: 0 0 28px;
+            max-width: 420px;
+            font-size: 16px;
+            line-height: 1.58;
+            color: var(--muted);
+        }
+
+        .l404-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .l404-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 22px;
+            border-radius: 10px;
+            font-size: 14.5px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+        }
+
+        .l404-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .l404-btn svg {
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+        }
+
+        .l404-btn-green {
+            background: var(--green);
+            color: #ffffff;
+            box-shadow: 0 8px 18px rgba(47, 133, 0, 0.24);
+        }
+
+        .l404-btn-green:hover {
+            background: var(--green-dark);
+        }
+
+        .l404-btn-outline {
+            background: #ffffff;
+            color: var(--navy);
+            border: 1px solid #cbd5e1;
+        }
+
+        .l404-btn-outline:hover {
+            border-color: var(--navy);
+            background: #f8fafc;
+        }
+
+        .l404-note {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--muted-light);
+        }
+
+        .l404-note svg {
+            width: 14px;
+            height: 14px;
+            color: var(--green);
+            flex-shrink: 0;
+        }
+
+        /* Plate Photo Card */
+        .l404-visual {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid #e7ece3;
+            background: #fbf8f1;
+            box-shadow: 0 12px 28px rgba(4, 37, 74, 0.06);
+        }
+
+        .l404-visual img {
+            width: 100%;
+            height: auto;
+            display: block;
+            transition: transform 0.5s ease;
+        }
+
+        .l404-visual:hover img {
+            transform: scale(1.02);
+        }
+
+        .l404-visual-pill {
+            position: absolute;
+            left: 14px;
+            right: 14px;
+            bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(226, 232, 224, 0.9);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--navy);
+            box-shadow: 0 6px 16px rgba(4, 37, 74, 0.08);
+        }
+
+        .l404-visual-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            flex-shrink: 0;
+        }
+
+        /* Footer matching restaurant-welcome.html */
+        .l404-footer {
+            border-top: 1px solid var(--line);
+            background: #ffffff;
+        }
+
+        .l404-footer-inner {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 20px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            font-size: 13px;
+            color: var(--muted-light);
+        }
+
+        .l404-footer-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .l404-footer-brand img {
+            width: 18px;
+            height: 18px;
+            object-fit: contain;
+        }
+
+        .l404-footer-brand strong {
+            color: var(--navy);
+        }
+
+        .l404-footer-link {
+            color: var(--navy);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .l404-footer-link:hover {
+            color: var(--green);
+            text-decoration: underline;
+        }
+
+        a:focus-visible {
+            outline: 3px solid #1d4ed8;
+            outline-offset: 2px;
+            border-radius: 8px;
+        }
+
+        @keyframes l404FadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(14px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .l404-card,
+            .l404-visual img,
+            .l404-btn,
+            .l404-header-cta {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+
+        @media (max-width: 920px) {
+            .l404-card {
+                grid-template-columns: minmax(0, 1fr);
+                padding: 32px 26px;
+                gap: 28px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .l404-header-inner {
+                padding: 12px 16px;
+                gap: 10px;
+            }
+
+            .l404-nav {
+                display: none;
+            }
+
+            .l404-brand img {
+                width: 28px;
+                height: 28px;
+            }
+
+            .l404-brand-title {
+                font-size: 13.5px;
+            }
+
+            .l404-brand-sub {
+                font-size: 9.5px;
+            }
+
+            .l404-header-cta {
+                padding: 8px 14px;
+                font-size: 12.5px;
+            }
+
+            .l404-main {
+                padding: 20px 14px 28px;
+            }
+
+            .l404-card {
+                padding: 24px 18px 20px;
+                border-radius: 14px;
+                gap: 22px;
+            }
+
+            .l404-title {
+                font-size: 30px;
+            }
+
+            .l404-desc {
+                font-size: 14.5px;
+                margin-bottom: 22px;
+            }
+
+            .l404-actions {
+                flex-direction: column;
+            }
+
+            .l404-btn {
+                width: 100%;
+            }
+
+            .l404-visual-pill {
+                left: 10px;
+                right: 10px;
+                bottom: 10px;
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+
+            .l404-footer-inner {
+                padding: 16px;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+                font-size: 12.5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="l404-shell">
+        <header class="l404-header">
+            <div class="l404-header-inner">
+                <a class="l404-brand" href="/restaurant-welcome" aria-label="LEAF Restaurante — Inicio">
+                    <img src="/assets/restaurant/images/leaf-icon.png" width="128" height="128" alt="Logo LEAF">
+                    <span class="l404-brand-text">
+                        <span class="l404-brand-title">LEAF <span>RESTAURANTE</span></span>
+                        <span class="l404-brand-sub">Desarrollado por Juan Manuel Padilla</span>
+                    </span>
+                </a>
+
+                <nav class="l404-nav" aria-label="Navegación principal">
+                    <a href="/restaurant-welcome">Inicio</a>
+                    <a href="/privacidad">Privacidad</a>
+                </nav>
+
+                <a class="l404-header-cta" href="/login">
+                    <span>Iniciar sesión</span>
+                    <span aria-hidden="true">→</span>
+                </a>
+            </div>
+        </header>
+
+        <main class="l404-main" aria-labelledby="l404-title">
+            <section class="l404-card">
+                <div>
+                    <span class="l404-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <span>ERROR 404</span>
+                    </span>
+                    <div class="l404-eyebrow">Fuera del menú</div>
+                    <h1 class="l404-title" id="l404-title">
+                        No encontramos
+                        <span>esta página.</span>
+                    </h1>
+                    <p class="l404-desc">
+                        ¡Esta página ya no está en el menú! Es posible que el enlace haya cambiado o que la página no esté disponible.
+                    </p>
+                    <div class="l404-actions">
+                        <a class="l404-btn l404-btn-green" href="/restaurant-welcome">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 10.5L12 3l9 7.5"></path>
+                                <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path>
+                            </svg>
+                            <span>Volver al inicio</span>
+                        </a>
+                        <a class="l404-btn l404-btn-outline" href="/login">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                                <polyline points="10 17 15 12 10 7"></polyline>
+                                <line x1="15" y1="12" x2="3" y2="12"></line>
+                            </svg>
+                            <span>Iniciar sesión</span>
+                        </a>
+                    </div>
+                    <div class="l404-note">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span>Puedes continuar con tu operación desde el inicio.</span>
+                    </div>
+                </div>
+
+                <div class="l404-visual">
+                    <img
+                        src="/assets/restaurant/images/restaurant-404.jpg"
+                        width="960"
+                        height="540"
+                        alt="Número 404 con un plato vacío en el centro, una rama de perejil, tenedor, cuchara y servilleta"
+                    >
+                    <div class="l404-visual-pill">
+                        <span class="l404-visual-dot" aria-hidden="true"></span>
+                        <span>LEAF Restaurante · Estamos para ayudarte</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="l404-footer">
+            <div class="l404-footer-inner">
+                <span class="l404-footer-brand">
+                    <img src="/assets/restaurant/images/leaf-icon.png" width="18" height="18" alt="">
+                    <span>Desarrollado con <strong>LEAF ERP · Juan Manuel Padilla</strong></span>
+                </span>
+                <a class="l404-footer-link" href="/privacidad">Política de privacidad</a>
+                <span>Módulo Restaurante</span>
+            </div>
+        </footer>
+    </div>
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("/sw.js").catch(function () {});
+        }
+    </script>
+</body>
+</html>

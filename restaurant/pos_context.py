@@ -109,6 +109,16 @@ def _get_default_pos_profile(company=None):
     return profiles[0] if profiles else None
 
 
+def _resolve_shift_name(pos_opening_shift, missing_message):
+    """The given POS Opening Shift, or the user's open one; throws missing_message when neither exists."""
+    if not pos_opening_shift:
+        active = _get_active_opening_shift(frappe.session.user)
+        pos_opening_shift = active["name"] if active else None
+    if not pos_opening_shift or not frappe.db.exists("POS Opening Shift", pos_opening_shift):
+        frappe.throw(missing_message)
+    return pos_opening_shift
+
+
 def _get_active_opening_shift(user=None):
     user = user or frappe.session.user
     if not frappe.db.exists("DocType", "POS Opening Shift"):

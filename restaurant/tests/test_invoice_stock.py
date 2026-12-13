@@ -9,7 +9,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt, now_datetime
 
 from restaurant import pos
-from restaurant.tests.fixtures import ensure_restaurant_test_baseline, item_tax_rows
+from restaurant.tests.fixtures import ensure_restaurant_test_baseline, get_test_tip_account, item_tax_rows
 
 
 class TestRestaurantInvoiceStock(FrappeTestCase):
@@ -39,6 +39,7 @@ class TestRestaurantInvoiceStock(FrappeTestCase):
         profile.name = f"QA Stock POS {self.suffix}"
         profile.warehouse = self.warehouse
         profile.update_stock = 1
+        profile.restaurant_tip_account = profile.get("restaurant_tip_account") or get_test_tip_account(self.company)
         profile.applicable_for_users = []
         profile.insert(ignore_permissions=True, set_name=profile.name)
         self.profile = profile.name

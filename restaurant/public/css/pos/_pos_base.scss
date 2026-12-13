@@ -1,0 +1,239 @@
+/* Restaurant POS styles, part of restaurant_pos.bundle.scss: screen shell and top bar. */
+/* Scoped styles for the unified LEAF Restaurant POS (/app/restaurant-pos) */
+.rpos-shell {
+    position: fixed;
+    inset: 0;
+    z-index: 1030;
+    display: flex;
+    flex-direction: column;
+    background: #f8fafc;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    overflow: hidden;
+}
+
+/* Top Navigation Bar */
+.rpos-topbar {
+    height: 58px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.rpos-topbar-left,
+.rpos-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.rpos-nav-tabs {
+    display: inline-flex;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.rpos-nav-tab {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid transparent;
+    border-right: 1px solid #e2e8f0;
+    padding: 8px 18px;
+    height: 42px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rpos-nav-tab:last-child {
+    border-right: 1px solid transparent;
+}
+
+.rpos-nav-tab:hover {
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.rpos-nav-tab.is-active {
+    background: #e2f2ef;
+    color: #0f172a;
+    border: 1.5px solid #0d9488;
+    border-radius: 5px;
+    font-weight: 600;
+}
+
+.rpos-service-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: #d0ebff;
+    color: #0f172a;
+    border: 1px solid #38bdf8;
+    cursor: pointer;
+}
+
+.rpos-service-pill[data-service="Para llevar"] {
+    background: #fef9c3;
+    color: #854d0e;
+    border-color: #facc15;
+}
+
+.rpos-service-pill[data-service="Entrega"] {
+    background: #ffedd5;
+    color: #9a3412;
+    border-color: #fb923c;
+}
+
+.rpos-btn-new-order {
+    background: #1898e8;
+    color: #ffffff;
+    border: 1px solid #0c7fc7;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rpos-btn-new-order:hover {
+    background: #0c7fc7;
+}
+
+.rpos-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #0f172a;
+}
+
+.rpos-brand-leaf {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.rpos-brand-leaf svg,
+.rpos-brand-logo-img {
+    width: 28px;
+    height: 28px;
+    max-height: 28px;
+    object-fit: contain;
+    display: block;
+}
+
+.rpos-brand-title {
+    font-family: "Plus Jakarta Sans", "Montserrat", "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.045em;
+    color: #0f172a;
+    line-height: 1;
+}
+
+.rpos-search-box {
+    position: relative;
+    width: 230px;
+}
+
+.rpos-search-box input {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    color: #0f172a;
+    padding: 6px 12px 6px 30px;
+    font-size: 13px;
+}
+
+.rpos-search-box input:focus {
+    outline: none;
+    border-color: #0d9488;
+}
+
+.rpos-search-icon {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+    font-size: 13px;
+    pointer-events: none;
+}
+
+.rpos-cashier-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: #1e293b;
+    cursor: pointer;
+}
+
+.rpos-cashier-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: #334155;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rpos-icon-btn {
+    background: #ffffff;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+.rpos-icon-btn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.rpos-icon-btn.is-borderless {
+    border-color: transparent;
+    background: transparent;
+}
+
+.rpos-icon-btn.is-borderless:hover {
+    background: #f1f5f9;
+    border-color: #e2e8f0;
+}
+

@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from restaurant.cash_count import (
+from restaurant.cash.cash_count import (
     close_linked_pos_shift_from_count,
     recalculate_cash_count_doc,
 )

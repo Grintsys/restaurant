@@ -29,30 +29,18 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
             throw error;
         }
         await page.screenshot({path: path.join(output, "01-pantallas.png"), fullPage: true});
+        // The ⋮ button opens the native form of the screen, where its stages are configured.
         await page.locator('[data-kds-action="open-config"]').first().click();
-        await page.locator('[data-config-control="display_name"] input').waitFor({state: "visible"});
-        assert.equal(await page.locator('[data-config-control="stages"] .tb-selected-value').count(), 3);
-        const originalAutoClear = await page.locator('[data-config-control="auto_clear"] input[data-fieldname="auto_clear"]').isChecked();
-        await page.locator('[data-config-control="auto_clear"] input[data-fieldname="auto_clear"]').check();
-        await page.locator('[data-config-control="auto_clear_minutes"] input').waitFor({state: "visible"});
+        await page.waitForURL(/\/app\/restaurant-preparation-display\/.+/);
+        await page.locator('.frappe-control[data-fieldname="stages"] .grid-body .grid-row').nth(2).waitFor({state: "visible"});
         await page.screenshot({path: path.join(output, "02-configuracion.png"), fullPage: true});
-        // Restore the original checkbox and save unchanged configuration through Desk.
-        await page.locator('[data-config-control="auto_clear"] input[data-fieldname="auto_clear"]').setChecked(originalAutoClear);
-        await page.locator('[data-kds-action="save-display"]').click();
+        await page.goto("/app/restaurant-kds");
         await page.locator(".rkds-hub-card").first().waitFor({state: "visible"});
-        await page.locator('[data-kds-action="open-config"]').first().click();
-        assert.equal(await page.locator('[data-config-control="auto_clear"] input[data-fieldname="auto_clear"]').isChecked(), originalAutoClear);
-        await page.locator('[data-kds-action="open-stages-list"]').click();
-        await page.locator('[data-kds-action="new-stage"]').click();
-        await page.locator('.modal:visible input[data-fieldname="stage_name"]').waitFor({state: "visible"});
-        await page.screenshot({path: path.join(output, "03-etapa.png"), fullPage: true});
-        await page.locator(".modal:visible .modal-header .btn-modal-close").click();
-        await page.locator('[data-kds-action="open-hub"]').click();
 
         // Exercise rendering and clicks without writing any real order.
         const fixture = await page.evaluate(() => {
             const monitor = frappe.pages["restaurant-kds"].restaurant_kds;
-            return {display: monitor.currentDisplay(), displays: monitor.displays, stages_catalog: monitor.stagesCatalog};
+            return {display: monitor.currentDisplay(), displays: monitor.displays};
         });
         const stages = fixture.display.stages;
         let index = 0;
@@ -62,7 +50,7 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         let secondDismissed = false;
         let secondMarks = 0;
         const marks = [];
-        await page.route("**/api/method/restaurant.kds.*", async route => {
+        await page.route("**/api/method/restaurant.kitchen.kds.*", async route => {
             const method = new URL(route.request().url()).pathname.split(".").pop();
             if (method === "get_kds_state") {
                 const order = {name: "QA-ORDER", ticket_name: "QA-TICKET", order_name: "Mesa 7", table_label: "7", guests: 2, service_type: "Comer en el local", stage_index: index, stages,

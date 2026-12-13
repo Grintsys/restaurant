@@ -10,7 +10,9 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import now_datetime, today
 
-from restaurant import kds, pos, pos_context
+from restaurant import pos, pos_context
+from restaurant.kitchen import kds
+from restaurant.tests.fixtures import make_preparation_stage
 
 
 def modules_using(function):
@@ -211,7 +213,7 @@ class TestOrderCompanyIsolation(FrappeTestCase):
     def test_kds_hides_and_protects_other_company_orders(self):
         suffix = uuid4().hex[:6]
         stages = [
-            kds.save_stage({"stage_name": f"{label} {suffix}", "color": color, "alert_minutes": mins})["name"]
+            make_preparation_stage(f"{label} {suffix}", color, mins)
             for label, color, mins in (
                 ("QA Prep", "#9CA3AF", 10),
                 ("QA Listo", "#3B82F6", 5),

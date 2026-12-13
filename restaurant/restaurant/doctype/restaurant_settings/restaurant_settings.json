@@ -85,7 +85,7 @@
    "read_only": 1
   },
   {
-   "description": "Modalidad de servicio predeterminada al abrir una nueva cuenta.",
+   "description": "Modalidad con la que se abre una cuenta nueva. Es la misma casilla «Por defecto» de Ajuste de pedido: al guardar aquí se marca allí.",
    "fieldname": "default_preset",
    "fieldtype": "Link",
    "label": "Modalidad de Servicio Predeterminada",
@@ -374,7 +374,7 @@
   }
  ],
  "issingle": 1,
- "modified": "2026-11-12 20:30:00.000000",
+ "modified": "2026-12-10 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant",
  "name": "Restaurant Settings",

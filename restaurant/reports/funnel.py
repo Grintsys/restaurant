@@ -8,6 +8,8 @@ import frappe
 from frappe.utils import getdate, nowdate
 from werkzeug.wrappers import Response
 
+from restaurant.utils import check_readable_link
+
 ALLOWED_ROLES = ("System Manager", "Restaurant Manager")
 
 
@@ -35,7 +37,7 @@ def _safe_csv_cell(value):
     return text
 
 
-def _build_funnel_query_params(start_date, end_date, branch=None):
+def _build_funnel_query_params(start_date, end_date, branch=None, company=None):
     conditions = [
         "DATE(o.creation) BETWEEN %(from_date)s AND %(to_date)s",
         "COALESCE(o.status, '') != 'Cancelada'",
@@ -47,15 +49,20 @@ def _build_funnel_query_params(start_date, end_date, branch=None):
     if branch:
         conditions.append("o.branch = %(branch)s")
         params["branch"] = branch
+    if company:
+        conditions.append("o.company = %(company)s")
+        params["company"] = company
     return " AND ".join(conditions), params
 
 
 @frappe.whitelist()
-def get_order_funnel(from_date=None, to_date=None, branch=None):
+def get_order_funnel(from_date=None, to_date=None, branch=None, company=None):
     """Return real database counts and conversion rates across the 4 order stages."""
     _check_access()
+    if company:
+        check_readable_link("Company", company, "No tienes permiso para ver esa compañía.")
     start_date, end_date = _normalize_date_range(from_date, to_date)
-    where_sql, params = _build_funnel_query_params(start_date, end_date, branch)
+    where_sql, params = _build_funnel_query_params(start_date, end_date, branch, company)
 
     row = frappe.db.sql(
         f"""
@@ -116,9 +123,9 @@ def get_order_funnel(from_date=None, to_date=None, branch=None):
 
 
 @frappe.whitelist()
-def export_order_funnel_csv(from_date=None, to_date=None, branch=None):
+def export_order_funnel_csv(from_date=None, to_date=None, branch=None, company=None):
     """Download the order funnel report as a UTF-8 CSV file."""
-    data = get_order_funnel(from_date=from_date, to_date=to_date, branch=branch)
+    data = get_order_funnel(from_date=from_date, to_date=to_date, branch=branch, company=company)
 
     output = io.StringIO()
     writer = csv.writer(output)

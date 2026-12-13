@@ -98,10 +98,20 @@ doc_events = {
         "on_update": "restaurant.kitchen.kds.publish_kds_realtime_update",
         "on_trash": "restaurant.kitchen.kds.publish_kds_realtime_update",
     },
+    "Restaurant Cash Count": {
+        "on_submit": "restaurant.integrations.notifications.on_cash_count_submit",
+    },
     "Sales Invoice": {
         "on_cancel": "restaurant.checkout.invoice_events.reopen_order_after_invoice_cancel",
         "validate": [
             "restaurant.pos.validate_restaurant_invoice_stock",
         ],
     },
+}
+
+# Retry pending external Telegram alerts without blocking primary transactions.
+scheduler_events = {
+    "hourly": [
+        "restaurant.integrations.notifications.retry_pending_notifications",
+    ],
 }

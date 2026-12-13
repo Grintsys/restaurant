@@ -62,4 +62,35 @@ Medición ejecutada con **Playwright Chromium** en emulación móvil (`390×844`
 
 ## 3. Decisión de negocio basada en el panel *(Clase 4)*
 
-*Pendiente de completar al cerrar la Clase 4 (métrica clave y embudo de órdenes con filtro de fechas y exportación CSV/Excel).*
+- **Métrica clave (*North Star*):** cuentas completadas y facturadas sin error en el período.
+- **API y exportación:**
+  - `GET /api/method/restaurant.reports.funnel.get_order_funnel?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD`
+  - `GET /api/method/restaurant.reports.funnel.export_order_funnel_csv?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD`
+  - Implementación: [restaurant/reports/funnel.py](../restaurant/reports/funnel.py).
+  - **Control de acceso en servidor:** permitido únicamente a `System Manager` y `Restaurant Manager` (`403` para invitados y meseros).
+- **Medición real en `development` (2026-11-13 al 2026-12-12):**
+
+| Etapa | Cantidad | Conversión sobre cuentas abiertas |
+| :--- | :---: | :---: |
+| 1. Cuentas abiertas | **162** | 100.0 % |
+| 2. Enviadas a cocina (KDS) | **96** | 59.3 % |
+| 3. Preparación completada | **63** | 38.9 % |
+| 4. Cobradas y facturadas SAR | **106** | **65.4 %** |
+
+- **Decisión concreta de negocio:** se detectan **33 órdenes enviadas a cocina (34.4 % de las 96 enviadas al KDS)** sin cierre de etapa registrado en el KDS, mientras que existen `106` facturas emitidas (incluyendo venta directa). La gerencia decide **reforzar en turnos pico el marcado obligatorio de etapas (*Listo / Entregado*) en el KDS** y separar en el seguimiento operativo las ventas de salón frente a venta directa, para medir con precisión los tiempos de preparación y evitar cuellos de botella.
+
+---
+
+## 4. Notificación automática e integración externa resiliente *(Clase 4)*
+
+- **Servicio externo real:** Telegram Bot API (`https://api.telegram.org`).
+- **Implementación:** [restaurant/integrations/notifications.py](../restaurant/integrations/notifications.py).
+- **Disparo automático en servidor:** `doc_events["Restaurant Cash Count"]["on_submit"]` en [hooks.py](../restaurant/hooks.py) envía una alerta en español únicamente cuando existe descuadre real (`abs(total_difference) > 0.009`), sin datos personales ni sensibles:
+  > `"Alerta de caja LEAF: descuadre de {currency} {diff:,.2f} en {branch_label} (arqueo {doc.name})."`
+- **Secretos:** se leen exclusivamente de `site_config.json` (`telegram_bot_token`, `telegram_chat_id`), nunca en código ni en Git.
+- **Resiliencia:**
+  - `timeout = 5` segundos en la petición HTTP.
+  - El envío del arqueo **nunca falla ni se cuelga** si Telegram tarda, responde error o no está configurado.
+  - Los envíos fallidos o sin credenciales se registran con estado **`[TELEGRAM_PENDIENTE]`** en el historial nativo (`Comment`) del arqueo.
+  - `scheduler_events["hourly"]` ejecuta `retry_pending_notifications` hasta `MAX_RETRIES = 3` intentos, ocultando siempre el token en cualquier log (`[REDACTED]`).
+

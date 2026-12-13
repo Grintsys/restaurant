@@ -1,6 +1,6 @@
 from frappe.model.document import Document
 
-from restaurant.commands import validate_command
+from restaurant.pos_settings.commands import validate_command
 
 
 class RestaurantCommand(Document):

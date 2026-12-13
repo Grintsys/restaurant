@@ -1746,7 +1746,7 @@
         const title = __(name);
         const period = __("{0} a {1}", [frappe.datetime.str_to_user(filters.from_date), frappe.datetime.str_to_user(filters.to_date)]);
         const logo = branding.logo
-            ? `<img class="rp-logo" src="${escape(encodeURI(branding.logo))}" alt="">`
+            ? `<img class="rp-logo" src="${escape(encodeURI(branding.logo))}" alt="Logo de la empresa">`
             : `<div class="rp-company-name">${escape(filters.company)}</div>`;
         const header = branding.letterHead
             ? `<div class="rp-letter-head">${branding.letterHead}</div>`

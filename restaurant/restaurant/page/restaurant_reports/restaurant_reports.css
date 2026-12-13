@@ -502,8 +502,8 @@
 }
 .restaurant-reports .rr-fill-card.is-navy { background: linear-gradient(135deg, #0b3a7a, #002456); }
 .restaurant-reports .rr-fill-card.is-green { background: linear-gradient(135deg, #3f9b0b, #246700); }
-.restaurant-reports .rr-fill-card.is-blue { background: linear-gradient(135deg, #22a6d9, #0b6fa8); }
-.restaurant-reports .rr-fill-card.is-teal { background: linear-gradient(135deg, #14b8a6, #0f766e); }
+.restaurant-reports .rr-fill-card.is-blue { background: linear-gradient(135deg, #0369a1, #075985); }
+.restaurant-reports .rr-fill-card.is-teal { background: linear-gradient(135deg, #0f766e, #115e59); }
 .restaurant-reports .rr-fill-card.is-amber { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #3b2300; }
 .restaurant-reports .rr-fill-card-icon {
     display: grid;
@@ -556,7 +556,7 @@
 }
 .restaurant-reports .rr-cash-legend li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--rr-dot); }
 .restaurant-reports .rr-cash-legend small { color: var(--rr-muted); text-align: right; }
-.restaurant-reports :is(.rr-cash-legend li, .rr-badge).is-green { --rr-dot: #2f8500; --rr-badge: #e7f6dd; --rr-badge-text: #246700; }
+.restaurant-reports :is(.rr-cash-legend li, .rr-badge).is-green { --rr-dot: #2f8500; --rr-badge: #e7f6dd; --rr-badge-text: #1f5900; }
 .restaurant-reports :is(.rr-cash-legend li, .rr-badge).is-red { --rr-dot: #dc2626; --rr-badge: #fde2e2; --rr-badge-text: #b91c1c; }
 .restaurant-reports :is(.rr-cash-legend li, .rr-badge).is-blue { --rr-dot: #2b7de9; --rr-badge: #e2eefd; --rr-badge-text: #1d5fbf; }
 .restaurant-reports :is(.rr-cash-legend li, .rr-badge).is-grey { --rr-dot: #94a3b8; --rr-badge: #eef1f5; --rr-badge-text: #475569; }
@@ -810,4 +810,15 @@
     .restaurant-reports .rr-sidebar { display: flex; flex-wrap: wrap; }
     .restaurant-reports .rr-filters,
     .restaurant-reports [data-report-view]:not([data-report-view="products"]) .rr-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .restaurant-reports .rr-payments-results .rr-fill-cards { grid-template-columns: minmax(0, 1fr); }
+    .restaurant-reports .rr-cash-legend li { white-space: normal; }
+    .restaurant-reports .rr-color-bars li { grid-template-columns: 32px minmax(0, 1fr) 44px; }
+    .restaurant-reports .rr-filters,
+    .restaurant-reports [data-report-view]:not([data-report-view="products"]) .rr-filters { grid-template-columns: minmax(0, 1fr); }
+}
+.restaurant-reports :is(button, input, select, textarea, a):focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
 }

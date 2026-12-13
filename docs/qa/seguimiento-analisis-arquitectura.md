@@ -13,7 +13,7 @@ Fecha de trabajo: 20/11/2026. Sitio: development. La aplicación orquesta las ó
 | R7. Impuestos SAR | La precuenta usa tasas de las filas de Item Tax Template. Integración nativa aplicada. Se corrigió la premisa de precios inclusivos y se crearon plantillas nativas para precios netos. Se retiró la adaptación fiscal de validate. Las pruebas nuevas cubren ISV mixto, exoneración y descuentos. Ver [detalle fiscal](migracion-fiscal-nativa.md). |
 | Cierre y arqueo | Se retiró la conciliación alternativa. El flujo exige el documento de cierre de POS Awesome. |
 | Location | Se dejaron de exportar dos campos sin consumidores operativos. Las columnas de development estaban vacías y se preservaron. |
-| Reportes | Ventas por Mesero y Modalidad consulta Sales Invoice respetando los permisos. Se comparó con las ventas históricas y se registró el reporte en Desk. El reporte por área necesita guardar ese dato en la factura para que un traslado posterior no cambie la clasificación histórica. Quedan pendientes propinas, cancelaciones y tiempos KDS. |
+| Reportes | Ventas por Mesero y Modalidad consulta Sales Invoice respetando los permisos (retirado el 10/12/2026 por duplicar «Ventas por mesero y cajero» y «Ventas por modalidad» sin filtro de sucursal, #116). Se comparó con las ventas históricas y se registró el reporte en Desk. El reporte por área necesita guardar ese dato en la factura para que un traslado posterior no cambie la clasificación histórica. Quedan pendientes propinas, cancelaciones y tiempos KDS. |
 | Precios y promociones | PROPOSED. Verificar Pricing Rule con modificadores, precio inclusivo, clientes y descuentos antes de sustituir el cálculo del POS. El precio histórico de una orden no debe cambiar al consultarla o reimprimirla. |
 | Refactor | Las reversiones y los certificados tienen módulos propios. Quedan pendientes la separación de los módulos grandes y la revisión individual de permisos elevados. Conviene mantener los contratos de endpoints mientras se mueven responsabilidades y comprobar sus consumidores. |
 | Reglas LEAF | Sincronizadas las copias de exportación con 16 reglas y verificación en CI. El especialista adicional figura como auxiliar, en consonancia con el catálogo de 15 perfiles oficiales. |
@@ -31,7 +31,7 @@ VERIFIED en una conexión nueva: las huellas de 76 órdenes, 28 facturas del sit
 ## Superficie de cambios
 
 - Restaurante: `restaurant/pos.py`, `restaurant/cash_count.py`, `restaurant/hooks.py`, `restaurant/invoice_events.py`, `restaurant/gift_certificates.py`, `restaurant/fixtures/custom_field.json` y el controlador de `Restaurant Gift Card`.
-- Interfaz y reportes: página `restaurant_pos.js` y paquete `restaurant/restaurant/report/ventas_por_mesero_y_modalidad`.
+- Interfaz y reportes: página `restaurant_pos.js` y paquete `restaurant/restaurant/report/ventas_por_mesero_y_modalidad` (retirado el 10/12/2026, #116).
 - Pruebas: `test_checkout_acceptance.py`, `test_phase1_known_defects.py`, `test_item_configuration.py`, `test_kds.py`, `test_order_operations.py`, `test_qa_comprehensive_audit.py` y `tests/ui/precuenta_state.cjs`.
 - Infraestructura: catálogo, manifiesto, orquestación, README y pares exportados del orquestador y perfil auxiliar. Verificador en `scripts/check_leaf_agent_export.py` y flujo en `.github/workflows/leaf-agent-export.yml`.
 

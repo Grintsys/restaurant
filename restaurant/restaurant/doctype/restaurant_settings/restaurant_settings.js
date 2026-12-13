@@ -72,7 +72,7 @@ function syncProfileSettings(frm, posProfile, onlyPayments) {
             if (!onlyPayments && data.config && Object.keys(data.config).length) {
                 const cfg = data.config;
                 const scalarFields = [
-                    "default_preset", "enable_self_order", "self_order_channels",
+                    "enable_self_order", "self_order_channels",
                     "enable_mobile_self_order", "enable_kiosk_self_order",
                     "auto_validate_orders", "tips_enabled", "enable_rounded_total",
                     "show_product_images", "show_category_images", "group_by_category",

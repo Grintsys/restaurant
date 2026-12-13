@@ -2,7 +2,7 @@
 const { test, expect } = require("@playwright/test");
 const { addProduct, itemName, login, openPos } = require("./helpers");
 
-test("Dado un cajero con turno abierto, cuando cobra una cuenta en efectivo, entonces ve la factura SAR emitida", async ({ page }) => {
+test("Dado un cajero, cuando abre su turno si hace falta y cobra una cuenta en efectivo, entonces ve la factura SAR emitida", async ({ page }) => {
     await login(page, "CASHIER");
     await openPos(page);
 

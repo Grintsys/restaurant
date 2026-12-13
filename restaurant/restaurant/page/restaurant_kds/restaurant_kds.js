@@ -66,7 +66,7 @@ class LeafRestaurantKDS {
         const routeOptions = frappe.route_options || {};
         frappe.route_options = null;
         const allowedViews = this.isKdsManager()
-            ? ["hub", "preparation", "status-screen", "config", "stages-list"]
+            ? ["hub", "preparation", "status-screen"]
             : ["hub", "preparation", "status-screen"];
         if (routeOptions.view && allowedViews.includes(routeOptions.view)) {
             this.viewMode = routeOptions.view;
@@ -201,7 +201,6 @@ class LeafRestaurantKDS {
     }
 
     async refreshOrders(options = {}) {
-        if (options.silent && this.viewMode === "config") return;
         if (this.loading) {
             // Do not drop a change that arrives while loading: refresh again when this load ends.
             this.refreshPending = true;
@@ -211,7 +210,7 @@ class LeafRestaurantKDS {
         this.refreshPending = false;
         try {
             const res = await frappe.call({
-                method: "restaurant.kds.get_kds_state",
+                method: "restaurant.kitchen.kds.get_kds_state",
                 args: {
                     station: this.selectedStation,
                     display_name: this.selectedDisplay,
@@ -220,7 +219,6 @@ class LeafRestaurantKDS {
             const payload = res?.message || {};
             this.orders = Array.isArray(payload.orders) ? payload.orders : [];
             this.displays = payload.displays || [];
-            this.stagesCatalog = payload.stages_catalog || [];
             this.selectedDisplay = payload.selected_display || null;
             this.stageConfigs = this.currentDisplay()?.stages || [];
             if (this.activeStage !== "Todas" && !this.stageConfigs.some(st => st.name === this.activeStage)) {
@@ -283,23 +281,12 @@ class LeafRestaurantKDS {
             }
             return rawOrderName;
         }
-        if (/^orden\s+\d+$/i.test(rawOrderName)) {
-            const digits = String(ord.name || "").match(/(\d+)$/);
-            return digits ? String(1000 + Number(digits[1])) : rawOrderName;
-        }
         return rawOrderName || ord.name || "Pedido";
     }
 
     formatStatusNumber(ord) {
-        const rawOrderName = String(ord.order_name || "").trim();
-        if (/^\d{3,5}$/.test(rawOrderName)) {
-            return rawOrderName;
-        }
-        const digits = String(ord.name || "").match(/(\d+)$/);
-        if (digits) {
-            return String(1000 + Number(digits[1]));
-        }
-        return this.formatCardTitle(ord);
+        // The server names every account (its number of the day, table or customer): show it as is.
+        return String(ord.order_name || "").trim() || ord.name;
     }
 
     formatItemModifiers(item) {
@@ -399,17 +386,6 @@ class LeafRestaurantKDS {
             this.bindEvents();
             return;
         }
-        if (this.viewMode === "config") {
-            this.shell.innerHTML = this.renderConfigView();
-            this.mountConfigControls();
-            this.bindEvents();
-            return;
-        }
-        if (this.viewMode === "stages-list") {
-            this.shell.innerHTML = this.renderStagesListView();
-            this.bindEvents();
-            return;
-        }
         if (this.viewMode === "status-screen") {
             this.shell.innerHTML = this.renderOrderStatusView();
             this.bindEvents();
@@ -420,8 +396,8 @@ class LeafRestaurantKDS {
     }
 
     isKdsManager() {
-        const roles = Array.isArray(frappe.user_roles) ? frappe.user_roles : [];
-        return roles.includes("Restaurant Manager") || roles.includes("System Manager") || frappe.session.user === "Administrator";
+        // Same roles the server requires (restaurant.utils.MANAGER_ROLES); the server still checks every action.
+        return frappe.user.has_role(["Restaurant Manager", "System Manager"]);
     }
 
     renderHubView() {
@@ -450,89 +426,6 @@ class LeafRestaurantKDS {
         </main>`;
     }
 
-    renderConfigView() {
-        const display = this.editingNewDisplay ? null : this.currentDisplay();
-        return `<header class="rkds-hub-topbar"><div class="rkds-hub-topbar-left">
-            <span class="rkds-hub-page-title">Pantalla de preparación · ${this.escape(display?.display_name || "Nueva")}</span>
-        </div><div class="rkds-hub-topbar-actions">
-            <button type="button" class="rkds-top-btn" data-kds-action="open-stages-list">Etapas</button>
-            <button type="button" class="rkds-admin-new-btn" data-kds-action="save-display">Guardar</button>
-            <button type="button" class="rkds-top-btn" data-kds-action="open-hub">Volver</button>
-        </div></header><main class="rkds-hub-container"><section class="rkds-config-sheet">
-            <div class="rkds-config-name-block" data-config-control="display_name"></div>
-            <div data-config-control="description"></div><div class="rkds-config-grid">
-                <div class="rkds-config-col"><div data-config-control="pos_profiles"></div><div data-config-control="item_groups"></div><div data-config-control="stages"></div>
-                    <p class="text-muted">Selecciona las etapas en orden: preparación → entrega → completada. Al marcar todos los platillos se avanza automáticamente.</p>
-                </div><div class="rkds-config-col"><div data-config-control="auto_clear"></div><div data-config-control="auto_clear_minutes"></div>
-                    <p class="text-muted">El retiro automático oculta las tarjetas completadas y conserva las comandas.</p><div data-config-control="enabled"></div>
-                </div>
-            </div></section></main>`;
-    }
-
-    mountConfigControls() {
-        const display = this.editingNewDisplay ? {} : (this.currentDisplay() || {});
-        this.configControls = {};
-        const definitions = [
-            {fieldname:"display_name",fieldtype:"Data",label:"Nombre",reqd:1},
-            {fieldname:"description",fieldtype:"Small Text",label:"Descripción"},
-            {fieldname:"pos_profiles",fieldtype:"MultiSelectPills",label:"Puntos de venta",description:"Vacío: todos los puntos de venta",get_data:txt=>frappe.db.get_link_options("POS Profile",txt)},
-            {fieldname:"item_groups",fieldtype:"MultiSelectPills",label:"Categorías de producto",description:"Vacío: todas las categorías",get_data:txt=>frappe.db.get_link_options("Item Group",txt)},
-            {fieldname:"stages",fieldtype:"MultiSelectPills",label:"Etapas de preparación",reqd:1,description:"Selecciona al menos tres etapas, en el orden de trabajo.",get_data:()=> (this.stagesCatalog || []).map(stage=>({value:stage.name,label:stage.stage_name}))},
-            {fieldname:"auto_clear",fieldtype:"Check",label:"Eliminación automática",onchange:()=>{const control=this.configControls.auto_clear_minutes; if(control) control.toggle(Boolean(this.configControls.auto_clear.get_value()));}},
-            {fieldname:"auto_clear_minutes",fieldtype:"Int",label:"Retirar completadas después de (minutos)"},
-            {fieldname:"enabled",fieldtype:"Check",label:"Habilitada"},
-        ];
-        definitions.forEach(df=>{
-            const control=frappe.ui.form.make_control({parent:this.shell.querySelector(`[data-config-control="${df.fieldname}"]`),df,render_input:true});
-            this.configControls[df.fieldname]=control;
-            let value=display[df.fieldname];
-            if(df.fieldname==="stages") value=(display.stages || []).map(stage=>stage.name);
-            if(df.fieldname==="enabled" && value==null) value=1;
-            if(df.fieldname==="auto_clear_minutes" && value==null) value=5;
-            control.set_value(value ?? (["pos_profiles","item_groups","stages"].includes(df.fieldname) ? [] : ""));
-        });
-        this.configControls.auto_clear_minutes.toggle(Boolean(display.auto_clear));
-    }
-
-    async saveDisplay() {
-        const data={};
-        Object.entries(this.configControls || {}).forEach(([key,control])=>{data[key]=control.get_value();});
-        if(!this.editingNewDisplay) {
-            data.name=this.selectedDisplay;
-            data.modified=this.currentDisplay()?.modified;
-        }
-        if(!data.display_name || (data.stages || []).length<3){frappe.msgprint("Indica un nombre y al menos tres etapas de preparación."); return;}
-        if(await this.callMutation("save_display",{data:JSON.stringify(data)},false)){
-            this.editingNewDisplay=false; this.viewMode="hub"; await this.refreshOrders();
-        }
-    }
-
-    renderStagesListView() {
-        return `<header class="rkds-hub-topbar"><div class="rkds-hub-topbar-left">
-            <button type="button" class="rkds-admin-new-btn" data-kds-action="new-stage">Nuevo</button><span class="rkds-hub-page-title">Etapas de preparación</span>
-        </div><button type="button" class="rkds-top-btn" data-kds-action="open-hub">Volver</button></header>
-        <main class="rkds-stages-table-wrap"><table class="rkds-stages-table">
-            <thead><tr><th>Nombre</th><th>Color</th><th>Temporizador (min)</th><th>Pantallas de preparación</th></tr></thead>
-            <tbody>${(this.stagesCatalog || []).map(stage=>`<tr data-kds-action="edit-stage" data-stage="${this.escape(stage.name)}">
-                <td><strong>${this.escape(stage.stage_name)}</strong></td><td><span class="rkds-stage-color-dot" style="background:${this.escape(stage.color)}"></span></td>
-                <td>${Number(stage.alert_minutes || 0)}</td><td>${this.displays.filter(display=>display.stages.some(row=>row.name===stage.name)).map(display=>this.escape(display.display_name)).join(", ")}</td>
-            </tr>`).join("")}</tbody></table></main>`;
-    }
-
-    editStage(stageName) {
-        const stage=(this.stagesCatalog || []).find(row=>row.name===stageName) || {};
-        const dialog=new frappe.ui.Dialog({title:stage.name ? "Editar etapa de preparación" : "Crear etapa de preparación",fields:[
-            {fieldname:"stage_name",fieldtype:"Data",label:"Nombre",reqd:1,default:stage.stage_name},
-            {fieldname:"color",fieldtype:"Color",label:"Color",reqd:1,default:stage.color || "#9ca3af"},
-            {fieldname:"alert_minutes",fieldtype:"Int",label:"Temporizador de alerta (min)",default:stage.alert_minutes || 0,description:"0 desactiva la alerta."},
-            {fieldname:"help",fieldtype:"HTML",options:"<p>Asigna esta etapa desde la configuración de cada pantalla de preparación.</p>"},
-        ],primary_action_label:"Guardar",primary_action:async values=>{
-            if(stage.name) { values.name=stage.name; values.modified=stage.modified; }
-            if(await this.callMutation("save_stage",{data:JSON.stringify(values)},false)){dialog.hide(); await this.refreshOrders();}
-        }});
-        dialog.show();
-    }
-
     renderOrderStatusView() {
         const grouped = new Map();
         this.orders.forEach(order => {
@@ -545,8 +438,8 @@ class LeafRestaurantKDS {
 
         return `
             <div class="rkds-customer-status-screen">
-                <button type="button" class="rkds-customer-status-back" data-kds-action="open-hub" title="Volver a Kitchen Display">
-                    ← Kitchen Display
+                <button type="button" class="rkds-customer-status-back" data-kds-action="open-hub" title="Volver a pantallas de preparación">
+                    ← Pantallas de preparación
                 </button>
 
                 <section class="rkds-customer-col is-almost-ready">
@@ -625,7 +518,7 @@ class LeafRestaurantKDS {
                             <span>Regresar a etapa anterior</span>
                         </button>
                     `}
-                    <button type="button" class="rkds-top-btn is-close" data-kds-action="open-hub" title="Cerrar monitor y volver a Kitchen Display">
+                    <button type="button" class="rkds-top-btn is-close" data-kds-action="open-hub" title="Cerrar monitor y volver a pantallas de preparación">
                         <span>Cerrar</span>
                         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -879,19 +772,15 @@ class LeafRestaurantKDS {
 
     async handleAction(action, el) {
         if (this.mutating) return;
-        if (["open-preparation", "open-prep-stage", "open-status-screen", "open-config"].includes(action) && el.dataset.display) {
+        // Screens are created and configured in their native form, like the preparation stages.
+        if (action === "new-display") {frappe.new_doc("Restaurant Preparation Display"); return;}
+        if (action === "open-config") {frappe.set_route("Form", "Restaurant Preparation Display", el.dataset.display); return;}
+        if (["open-preparation", "open-prep-stage", "open-status-screen"].includes(action) && el.dataset.display) {
             if (this.selectedDisplay !== el.dataset.display) this.undoStack = [];
             this.selectedDisplay = el.dataset.display;
             await this.refreshOrders();
         }
         if (action === "open-hub") {this.viewMode="hub"; this.render(); return;}
-        if (action === "new-display" || action === "open-config") {
-            this.editingNewDisplay=action === "new-display";
-            this.viewMode="config"; this.render(); return;
-        }
-        if (action === "save-display") {await this.saveDisplay(); return;}
-        if (action === "open-stages-list") {this.viewMode="stages-list"; this.render(); return;}
-        if (action === "new-stage" || action === "edit-stage") {this.editStage(el.dataset.stage); return;}
         if (action === "open-preparation" || action === "open-prep-stage") {
             this.activeStage=el.dataset.stage || this.stageConfigs[0]?.name || "Todas";
             this.viewMode="preparation"; this.render(); return;
@@ -936,11 +825,11 @@ class LeafRestaurantKDS {
         this.mutating = true;
         this.shell.classList.add("is-updating");
         try {
-            await frappe.call({method:`restaurant.kds.${method}`,type:"POST",args});
+            await frappe.call({method:`restaurant.kitchen.kds.${method}`,type:"POST",args});
             if (refresh) await this.refreshOrders({silent:true});
             return true;
         } catch (error) {
-            frappe.show_alert({message:"No se pudo guardar el cambio. Revisa el mensaje y vuelve a intentarlo.",indicator:"red"});
+            frappe.show_alert({message:"No se pudo actualizar el pedido en cocina. Verifica tu conexión y vuelve a pulsar la tarjeta.",indicator:"red"});
             return false;
         } finally {
             this.mutating=false;

@@ -1,10 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
 
-const source = fs.readFileSync(path.join(__dirname, "../../restaurant/page/restaurant_pos/restaurant_pos.js"), "utf8");
+const source = require("./pos_source.cjs")();
+
+// Desk global used by the POS money format; the browser gets it from Frappe.
+const format_currency = (value, currency) => `${currency} ${Number(value).toFixed(2)}`;
 
 function setup(canInvoice = true) {
     const serverOrders = Object.fromEntries(["ORDER-A", "ORDER-B"].map(name => [name, {
@@ -41,7 +42,7 @@ function setup(canInvoice = true) {
         },
     };
 
-    const POS = vm.runInNewContext(source + "\nLeafRestaurantPOS;", { frappe });
+    const POS = vm.runInNewContext(source + "\nLeafRestaurantPOS;", { frappe, format_currency });
     const pos = Object.assign(Object.create(POS.prototype), {
         currentOrder: structuredClone(serverOrders["ORDER-A"]),
         bootstrap: { orders: Object.values(serverOrders).map(order => structuredClone(order)) },
@@ -110,7 +111,7 @@ test("checkout asks for supervisor approval only when the server requests it", a
             throw { responseJSON: { exc_type: "DiscountApprovalRequired" } };
         },
     };
-    const POS = vm.runInNewContext(source + "\nLeafRestaurantPOS;", { frappe });
+    const POS = vm.runInNewContext(source + "\nLeafRestaurantPOS;", { frappe, format_currency });
     const pos = Object.create(POS.prototype);
     pos.requiresSupervisorAuth = () => false;
     pos.requestSupervisorAuthModal = async (action, method, sameArgs, options) => {

@@ -1,39 +1,1592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LEAF Restaurante — Una operación conectada</title>
+    <meta name="description" content="Administra tu restaurante desde el primer pedido hasta el cierre de caja. Conecta meseros, cocina KDS, caja y reportes en un solo lugar.">
+    <meta property="og:title" content="LEAF Restaurante — Tu restaurante. Una operación conectada.">
+    <meta property="og:description" content="Administra tu restaurante desde el primer pedido hasta el cierre de caja con LEAF ERP.">
+    <meta property="og:image" content="/assets/restaurant/images/restaurant-og.png">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_HN">
+    <link rel="icon" href="/assets/frappe/images/leaf.ico">
+    <link rel="manifest" href="/assets/restaurant/manifest.json?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/restaurant/images/apple-touch-icon-180.png?v=2">
+    <meta name="theme-color" content="#04254a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <style>
+        :root {
+            --navy: #04254a;
+            --navy-deep: #021b38;
+            --green: #2f8500;
+            --green-dark: #236600;
+            --green-bright: #4ea51a;
+            --green-soft: #eaf5e4;
+            --green-border: #cde5c0;
+            --ink: #0f172a;
+            --muted: #4b5563;
+            --muted-light: #64748b;
+            --line: #e4e9e4;
+            --surface: #ffffff;
+            --surface-alt: #f8faf8;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --shadow-card: 0 22px 55px rgba(4, 37, 74, 0.11);
+            --shadow-soft: 0 8px 24px rgba(4, 37, 74, 0.05);
+            --slide-duration: 5500ms;
+        }
 
-{% extends "templates/web.html" %}
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
 
-{% block title %}Restaurante{% endblock %}
+        html {
+            scroll-behavior: smooth;
+        }
 
-{% block page_content %}
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--surface);
+            color: var(--ink);
+            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: clip;
+        }
 
-<style>
-    .restaurant-welcome {
-        background: #f8fafc;
-        min-height: 60vh;
-        padding: 60px 20px;
-        border-radius: 16px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-    }
+        a {
+            color: inherit;
+        }
 
-    .restaurant-welcome h1 {
-        color: #16324f;
-        font-size: 40px;
-        font-weight: 700;
-    }
+        /* Sticky Header */
+        .lw-header {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--line);
+        }
 
-    .restaurant-welcome p {
-        color: #64748b;
-        font-size: 18px;
-    }
-</style>
+        .lw-header-inner {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
 
-<div class="restaurant-welcome">
-    <h1>Bienvenido al Restaurante</h1>
-    <p>Módulo de gestión de restaurante</p>
-    <small>Desarrollado con LEAF ERP</small>
-</div>
+        .lw-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            flex-shrink: 0;
+        }
 
-{% endblock %}
+        .lw-brand img {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .lw-brand-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.08;
+        }
+
+        .lw-brand-title {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.01em;
+            color: var(--navy);
+        }
+
+        .lw-brand-title span {
+            color: var(--green);
+            font-weight: 700;
+        }
+
+        .lw-brand-sub {
+            font-size: 10.5px;
+            color: var(--muted-light);
+            margin-top: 2px;
+        }
+
+        .lw-nav {
+            display: flex;
+            align-items: center;
+            gap: 28px;
+        }
+
+        .lw-nav a {
+            text-decoration: none;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: #1f2937;
+            transition: color 0.16s ease;
+        }
+
+        .lw-nav a:hover {
+            color: var(--green);
+        }
+
+        .lw-header-cta {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 10px;
+            background: var(--navy);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .lw-header-cta:hover {
+            background: #07366a;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 18px rgba(4, 37, 74, 0.22);
+        }
+
+        /* Hero Section */
+        .lw-hero-wrap {
+            position: relative;
+            background:
+                radial-gradient(circle at 86% 42%, rgba(163, 217, 119, 0.24) 0%, rgba(234, 245, 228, 0.18) 38%, rgba(255, 255, 255, 0) 70%),
+                linear-gradient(180deg, #ffffff 0%, #fbfdfb 100%);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .lw-hero {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 58px 28px 46px;
+            display: grid;
+            grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+            gap: 44px;
+            align-items: center;
+        }
+
+        .lw-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: var(--green-soft);
+            border: 1px solid var(--green-border);
+            color: var(--navy);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            margin-bottom: 20px;
+        }
+
+        .lw-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            flex-shrink: 0;
+        }
+
+        .lw-hero h1 {
+            margin: 0 0 20px;
+            font-size: clamp(38px, 4.6vw, 58px);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.035em;
+            color: var(--navy);
+        }
+
+        .lw-hero h1 .is-green {
+            color: var(--green);
+            display: block;
+        }
+
+        .lw-lead {
+            margin: 0 0 28px;
+            max-width: 440px;
+            font-size: 16.5px;
+            line-height: 1.6;
+            color: var(--muted);
+        }
+
+        .lw-hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+
+        .lw-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 13px 22px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+        }
+
+        .lw-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .lw-btn-green {
+            background: var(--green);
+            color: #ffffff;
+            box-shadow: 0 8px 20px rgba(47, 133, 0, 0.24);
+        }
+
+        .lw-btn-green:hover {
+            background: var(--green-dark);
+        }
+
+        .lw-btn-outline {
+            background: #ffffff;
+            color: var(--navy);
+            border: 1px solid #cbd5e1;
+        }
+
+        .lw-btn-outline:hover {
+            border-color: var(--navy);
+            background: #f8fafc;
+        }
+
+        .lw-trust {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted-light);
+        }
+
+        .lw-trust span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .lw-trust svg {
+            width: 15px;
+            height: 15px;
+            color: var(--green);
+        }
+
+        /* Interactive Showcase */
+        .lw-showcase-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .lw-showcase-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11.5px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            color: var(--navy);
+        }
+
+        .lw-demo-chip {
+            padding: 5px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.85);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted-light);
+        }
+
+        .lw-window {
+            position: relative;
+            background: #ffffff;
+            border: 1px solid #dfe6df;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+        }
+
+        .lw-window-bar {
+            height: 40px;
+            padding: 0 14px;
+            border-bottom: 1px solid #edf1ed;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #fbfdfb;
+        }
+
+        .lw-window-dots {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 56px;
+        }
+
+        .lw-window-dots i {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            display: block;
+        }
+
+        .lw-window-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: var(--navy);
+        }
+
+        .lw-window-title img {
+            width: 16px;
+            height: 16px;
+            object-fit: contain;
+        }
+
+        .lw-expand-btn {
+            width: 28px;
+            height: 28px;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--muted-light);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.16s ease, color 0.16s ease;
+        }
+
+        .lw-expand-btn:hover {
+            background: var(--green-soft);
+            color: var(--navy);
+        }
+
+        .lw-stage {
+            position: relative;
+            aspect-ratio: 16 / 9;
+            background: #f4f6f4;
+            overflow: hidden;
+        }
+
+        .lw-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transform: scale(1.015);
+            transition: opacity 0.42s ease, transform 0.55s ease;
+            pointer-events: none;
+        }
+
+        .lw-slide.is-active {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
+        }
+
+        .lw-slide img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: top center;
+            display: block;
+        }
+
+        .lw-caption {
+            padding: 14px 18px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            background: #ffffff;
+            border-top: 1px solid #edf1ed;
+        }
+
+        .lw-caption-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .lw-slide-num {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--green-soft);
+            color: var(--green);
+            font-size: 13px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .lw-caption-text {
+            min-width: 0;
+        }
+
+        .lw-caption-title {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: var(--navy);
+            margin: 0;
+        }
+
+        .lw-caption-desc {
+            font-size: 12.5px;
+            color: var(--muted-light);
+            margin: 2px 0 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .lw-arrows {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .lw-arrow-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid #d7e0d7;
+            background: #ffffff;
+            color: var(--navy);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .lw-arrow-btn:hover {
+            background: var(--green-soft);
+            border-color: var(--green-border);
+        }
+
+        /* Progress Bar */
+        .lw-progress-track {
+            position: relative;
+            height: 4px;
+            background: #edf1ed;
+            overflow: hidden;
+        }
+
+        .lw-progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--green) 0%, var(--green-bright) 100%);
+            transform-origin: left center;
+        }
+
+        .lw-progress-bar.is-running {
+            animation: lwProgress var(--slide-duration) linear forwards;
+        }
+
+        @keyframes lwProgress {
+            from { width: 0%; }
+            to { width: 100%; }
+        }
+
+        /* Tabs + Play/Pause */
+        .lw-tabs-row {
+            margin-top: 14px;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .lw-tab {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 11px 10px;
+            border-radius: 10px;
+            border: 1px solid #dfe6df;
+            background: #ffffff;
+            color: var(--muted);
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            box-shadow: 0 2px 6px rgba(4, 37, 74, 0.03);
+        }
+
+        .lw-tab svg {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+        }
+
+        .lw-tab:hover {
+            border-color: var(--navy);
+            color: var(--navy);
+        }
+
+        .lw-tab.is-active {
+            background: var(--navy);
+            border-color: var(--navy);
+            color: #ffffff;
+            box-shadow: 0 8px 18px rgba(4, 37, 74, 0.18);
+        }
+
+        .lw-play-toggle {
+            border-radius: 10px;
+            border: 1px solid #dfe6df;
+            background: #ffffff;
+            color: var(--navy);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.18s ease;
+        }
+
+        .lw-play-toggle:hover {
+            background: var(--green-soft);
+            border-color: var(--green-border);
+        }
+
+        .lw-play-toggle svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Hero bottom ticker strip */
+        .lw-strip {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 16px 28px;
+            border-top: 1px solid var(--line);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            font-size: 12.5px;
+            color: var(--muted-light);
+        }
+
+        .lw-strip-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+
+        .lw-strip-left svg {
+            width: 16px;
+            height: 16px;
+            color: var(--green);
+        }
+
+        .lw-strip-right {
+            font-size: 11.5px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            color: var(--navy);
+        }
+
+        /* Features Section */
+        .lw-features {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 68px 28px 36px;
+        }
+
+        .lw-section-head {
+            text-align: center;
+            margin-bottom: 42px;
+        }
+
+        .lw-eyebrow {
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            color: var(--green);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .lw-section-head h2 {
+            margin: 0 0 8px;
+            font-size: clamp(28px, 3.2vw, 38px);
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            color: var(--navy);
+        }
+
+        .lw-section-head p {
+            margin: 0;
+            font-size: 15.5px;
+            color: var(--muted);
+        }
+
+        .lw-cards {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .lw-card {
+            position: relative;
+            background: #ffffff;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 24px 22px 22px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow-soft);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .lw-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--green-border);
+            box-shadow: 0 14px 32px rgba(4, 37, 74, 0.09);
+        }
+
+        .lw-card-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 18px;
+        }
+
+        .lw-card-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: var(--green-soft);
+            color: var(--green);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .lw-card-icon svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        .lw-card-num {
+            font-size: 13px;
+            font-weight: 800;
+            color: #94a3b8;
+        }
+
+        .lw-card h3 {
+            margin: 0 0 8px;
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--navy);
+        }
+
+        .lw-card p {
+            margin: 0 0 18px;
+            font-size: 13.5px;
+            line-height: 1.55;
+            color: var(--muted);
+            flex: 1;
+        }
+
+        .lw-card-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: var(--navy);
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: left;
+            transition: color 0.16s ease, gap 0.16s ease;
+        }
+
+        .lw-card-link:hover {
+            color: var(--green);
+            gap: 10px;
+        }
+
+        /* Process Strip */
+        .lw-process-wrap {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 16px 28px 28px;
+        }
+
+        .lw-process {
+            background: #ffffff;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 34px 36px;
+            display: grid;
+            grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+            gap: 32px;
+            align-items: center;
+            box-shadow: var(--shadow-soft);
+        }
+
+        .lw-process h2 {
+            margin: 0 0 8px;
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--navy);
+        }
+
+        .lw-process p {
+            margin: 0;
+            font-size: 14.5px;
+            line-height: 1.55;
+            color: var(--muted);
+            max-width: 360px;
+        }
+
+        .lw-steps {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            text-align: center;
+        }
+
+        .lw-steps::before {
+            content: "";
+            position: absolute;
+            top: 24px;
+            left: 12%;
+            right: 12%;
+            height: 1.5px;
+            background: #d7e3d4;
+            z-index: 0;
+        }
+
+        .lw-step {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .lw-step-circle {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 1.5px solid #cde0c7;
+            color: var(--green);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(47, 133, 0, 0.08);
+        }
+
+        .lw-step-circle svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .lw-step span {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--navy);
+        }
+
+        /* Bottom Navy Banner (without green login button per request) */
+        .lw-banner-wrap {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 8px 28px 56px;
+        }
+
+        .lw-banner {
+            position: relative;
+            overflow: hidden;
+            border-radius: 18px;
+            padding: 40px 44px;
+            background: linear-gradient(125deg, #021a36 0%, #042b57 58%, #074162 100%);
+            color: #ffffff;
+            box-shadow: 0 18px 40px rgba(4, 37, 74, 0.2);
+        }
+
+        .lw-banner::before,
+        .lw-banner::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .lw-banner::before {
+            width: 420px;
+            height: 420px;
+            right: 80px;
+            top: -210px;
+            border: 42px solid rgba(255, 255, 255, 0.045);
+        }
+
+        .lw-banner::after {
+            width: 280px;
+            height: 280px;
+            right: -60px;
+            bottom: -150px;
+            border: 30px solid rgba(78, 165, 26, 0.14);
+        }
+
+        .lw-banner-inner {
+            position: relative;
+            z-index: 1;
+        }
+
+        .lw-banner-eyebrow {
+            font-size: 11.5px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            color: #a9d98c;
+            margin-bottom: 8px;
+        }
+
+        .lw-banner h2 {
+            margin: 0 0 8px;
+            font-size: clamp(24px, 3vw, 32px);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+        }
+
+        .lw-banner p {
+            margin: 0;
+            font-size: 15px;
+            color: #dbeafe;
+        }
+
+        /* Footer */
+        .lw-footer {
+            border-top: 1px solid var(--line);
+            background: #ffffff;
+        }
+
+        .lw-footer-inner {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 20px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            font-size: 13px;
+            color: var(--muted-light);
+        }
+
+        .lw-footer-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .lw-footer-brand img {
+            width: 18px;
+            height: 18px;
+            object-fit: contain;
+        }
+
+        .lw-footer-brand strong {
+            color: var(--navy);
+        }
+
+        .lw-footer-link {
+            color: var(--navy);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .lw-footer-link:hover {
+            color: var(--green);
+            text-decoration: underline;
+        }
+
+        /* Lightbox Modal */
+        .lw-lightbox {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(2, 27, 56, 0.82);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            backdrop-filter: blur(4px);
+        }
+
+        .lw-lightbox.is-open {
+            display: flex;
+        }
+
+        .lw-lightbox-panel {
+            position: relative;
+            max-width: 1120px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35);
+        }
+
+        .lw-lightbox-head {
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .lw-lightbox-head strong {
+            color: var(--navy);
+            font-size: 15px;
+        }
+
+        .lw-lightbox-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            border: 1px solid var(--line);
+            background: #ffffff;
+            color: var(--navy);
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .lw-lightbox-close:hover {
+            background: var(--green-soft);
+        }
+
+        .lw-lightbox-img {
+            width: 100%;
+            max-height: 78vh;
+            object-fit: contain;
+            background: #f4f6f4;
+            display: block;
+        }
+
+        /* Focus rings (WCAG) */
+        a:focus-visible,
+        button:focus-visible {
+            outline: 3px solid #1d4ed8;
+            outline-offset: 2px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto;
+            }
+            .lw-slide,
+            .lw-btn,
+            .lw-card,
+            .lw-tab,
+            .lw-header-cta,
+            .lw-progress-bar {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .lw-hero {
+                grid-template-columns: minmax(0, 1fr);
+                padding-top: 38px;
+                gap: 36px;
+            }
+
+            .lw-cards {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .lw-process {
+                grid-template-columns: minmax(0, 1fr);
+                padding: 28px 24px;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .lw-header-inner {
+                padding: 12px 16px;
+                flex-wrap: wrap;
+            }
+
+            .lw-nav {
+                order: 3;
+                width: 100%;
+                justify-content: center;
+                gap: 20px;
+                padding-top: 8px;
+                border-top: 1px solid #f1f5f1;
+            }
+
+            .lw-hero {
+                padding: 28px 16px 32px;
+            }
+
+            .lw-tabs-row {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .lw-play-toggle {
+                grid-column: 1 / -1;
+                height: 40px;
+            }
+
+            .lw-strip {
+                padding: 14px 16px;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+            }
+
+            .lw-features {
+                padding: 44px 16px 24px;
+            }
+
+            .lw-cards {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .lw-process-wrap,
+            .lw-banner-wrap {
+                padding-left: 16px;
+                padding-right: 16px;
+            }
+
+            .lw-steps {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 20px 12px;
+            }
+
+            .lw-steps::before {
+                display: none;
+            }
+
+            .lw-banner {
+                padding: 30px 22px;
+            }
+
+            .lw-footer-inner {
+                padding: 18px 16px;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .lw-caption-desc {
+                white-space: normal;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Top Header -->
+    <header class="lw-header">
+        <div class="lw-header-inner">
+            <a class="lw-brand" href="#inicio" aria-label="LEAF Restaurante — Inicio">
+                <img src="/assets/restaurant/images/leaf-icon.png" width="128" height="128" alt="Logo LEAF">
+                <span class="lw-brand-text">
+                    <span class="lw-brand-title">LEAF <span>RESTAURANTE</span></span>
+                    <span class="lw-brand-sub">Desarrollado por Juan Manuel Padilla</span>
+                </span>
+            </a>
+
+            <nav class="lw-nav" aria-label="Navegación principal">
+                <a href="#inicio">Inicio</a>
+                <a href="#funcionalidades">Funcionalidades</a>
+                <a href="/privacidad">Privacidad</a>
+            </nav>
+
+            <a class="lw-header-cta" href="/login">
+                <span>Iniciar sesión</span>
+                <span aria-hidden="true">→</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <main>
+        <section class="lw-hero-wrap" id="inicio" aria-labelledby="lw-hero-title">
+            <div class="lw-hero">
+                <div>
+                    <div class="lw-pill">
+                        <span class="lw-dot" aria-hidden="true"></span>
+                        <span>LEAF ERP · JUAN MANUEL PADILLA</span>
+                    </div>
+                    <h1 id="lw-hero-title">
+                        Tu restaurante.
+                        <span class="is-green">Una operación</span>
+                        conectada.
+                    </h1>
+                    <p class="lw-lead">
+                        Administra tu restaurante desde el primer pedido hasta el cierre de caja. Conecta a tus meseros, cocina y administración en un solo lugar.
+                    </p>
+                    <div class="lw-hero-actions">
+                        <a class="lw-btn lw-btn-green" href="/login">
+                            <span>Iniciar sesión</span>
+                            <span aria-hidden="true">→</span>
+                        </a>
+                        <a class="lw-btn lw-btn-outline" href="#funcionalidades">
+                            <span>Explorar funcionalidades</span>
+                            <span aria-hidden="true">›</span>
+                        </a>
+                    </div>
+                    <div class="lw-trust">
+                        <span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            Operación integrada
+                        </span>
+                        <span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            Diseñado para restaurantes
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Interactive Preview Carousel -->
+                <div class="lw-showcase" id="vista-previa">
+                    <div class="lw-showcase-top">
+                        <span class="lw-showcase-eyebrow">
+                            <span class="lw-dot" aria-hidden="true"></span>
+                            <span>CONOCE LEAF EN ACCIÓN</span>
+                        </span>
+                        <span class="lw-demo-chip">Vista de demostración</span>
+                    </div>
+
+                    <div class="lw-window">
+                        <div class="lw-window-bar">
+                            <span class="lw-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                            <span class="lw-window-title">
+                                <img src="/assets/restaurant/images/leaf-icon.png" width="16" height="16" alt="">
+                                <span>LEAF RESTAURANTE</span>
+                            </span>
+                            <button type="button" class="lw-expand-btn" id="lw-expand-btn" aria-label="Ampliar vista previa">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="15 3 21 3 21 9"></polyline>
+                                    <polyline points="9 21 3 21 3 15"></polyline>
+                                    <line x1="21" y1="3" x2="14" y2="10"></line>
+                                    <line x1="3" y1="21" x2="10" y2="14"></line>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="lw-stage" role="tabpanel" id="lw-stage-panel" aria-live="polite">
+                            <div class="lw-slide is-active" data-slide="0">
+                                <img src="/assets/restaurant/images/welcome-mesas.jpg" width="1280" height="720" alt="Mapa visual de salón y mesas ocupadas y disponibles en LEAF Restaurante">
+                            </div>
+                            <div class="lw-slide" data-slide="1">
+                                <img src="/assets/restaurant/images/welcome-caja.jpg" width="1280" height="720" alt="Pantalla de caja y punto de venta para agregar productos y cobrar en LEAF Restaurante">
+                            </div>
+                            <div class="lw-slide" data-slide="2">
+                                <img src="/assets/restaurant/images/welcome-cocina.jpg" width="1280" height="720" alt="Monitor de cocina KDS mostrando comandas en preparación en LEAF Restaurante">
+                            </div>
+                            <div class="lw-slide" data-slide="3">
+                                <img src="/assets/restaurant/images/welcome-reportes.jpg" width="1280" height="720" alt="Panel de reportes en vivo con ventas por mesero y cajero en LEAF Restaurante">
+                            </div>
+                        </div>
+
+                        <div class="lw-caption">
+                            <div class="lw-caption-left">
+                                <span class="lw-slide-num" id="lw-slide-num">01</span>
+                                <div class="lw-caption-text">
+                                    <p class="lw-caption-title" id="lw-slide-title">Salón y mesas</p>
+                                    <p class="lw-caption-desc" id="lw-slide-desc">Visualiza la ocupación y administra las cuentas de tu salón.</p>
+                                </div>
+                            </div>
+                            <div class="lw-arrows">
+                                <button type="button" class="lw-arrow-btn" id="lw-prev-btn" aria-label="Pantalla anterior">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                </button>
+                                <button type="button" class="lw-arrow-btn" id="lw-next-btn" aria-label="Siguiente pantalla">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="lw-progress-track" aria-hidden="true">
+                            <div class="lw-progress-bar" id="lw-progress-bar"></div>
+                        </div>
+                    </div>
+
+                    <div class="lw-tabs-row" role="tablist" aria-label="Pantallas del módulo Restaurante">
+                        <button type="button" class="lw-tab is-active" role="tab" aria-selected="true" aria-controls="lw-stage-panel" data-tab="0">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="5"></line><line x1="12" y1="19" x2="12" y2="22"></line><line x1="2" y1="12" x2="5" y2="12"></line><line x1="19" y1="12" x2="22" y2="12"></line></svg>
+                            <span>Mesas</span>
+                        </button>
+                        <button type="button" class="lw-tab" role="tab" aria-selected="false" aria-controls="lw-stage-panel" data-tab="1">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                            <span>Caja</span>
+                        </button>
+                        <button type="button" class="lw-tab" role="tab" aria-selected="false" aria-controls="lw-stage-panel" data-tab="2">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><line x1="8" y1="20" x2="16" y2="20"></line><line x1="12" y1="16" x2="12" y2="20"></line></svg>
+                            <span>Cocina</span>
+                        </button>
+                        <button type="button" class="lw-tab" role="tab" aria-selected="false" aria-controls="lw-stage-panel" data-tab="3">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="20" x2="6" y2="14"></line><line x1="12" y1="20" x2="12" y2="8"></line><line x1="18" y1="20" x2="18" y2="4"></line></svg>
+                            <span>Reportes</span>
+                        </button>
+                        <button type="button" class="lw-play-toggle" id="lw-play-toggle" aria-label="Pausar presentación automática" aria-pressed="true">
+                            <svg id="lw-icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="9" y1="6" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="18"></line></svg>
+                            <svg id="lw-icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true" style="display:none"><polygon points="7 5 19 12 7 19 7 5"></polygon></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lw-strip">
+                <span class="lw-strip-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><line x1="8.6" y1="7.5" x2="10.8" y2="15.3"></line><line x1="15.4" y1="7.5" x2="13.2" y2="15.3"></line></svg>
+                    Todas tus áreas, trabajando juntas.
+                </span>
+                <span class="lw-strip-right">MESAS · COCINA · CAJA · REPORTES</span>
+            </div>
+        </section>
+
+        <!-- Features -->
+        <section class="lw-features" id="funcionalidades" aria-labelledby="lw-features-title">
+            <div class="lw-section-head">
+                <div class="lw-eyebrow">Funcionalidades</div>
+                <h2 id="lw-features-title">Todo lo que necesitas para operar.</h2>
+                <p>Cuatro herramientas, una misma experiencia de trabajo.</p>
+            </div>
+
+            <div class="lw-cards">
+                <article class="lw-card">
+                    <div class="lw-card-top">
+                        <span class="lw-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="5"></line><line x1="12" y1="19" x2="12" y2="22"></line><line x1="2" y1="12" x2="5" y2="12"></line><line x1="19" y1="12" x2="22" y2="12"></line></svg>
+                        </span>
+                        <span class="lw-card-num">01</span>
+                    </div>
+                    <h3>Salón y mesas</h3>
+                    <p>Organiza áreas, controla la ocupación, traslada mesas y divide cuentas con facilidad.</p>
+                    <button type="button" class="lw-card-link" data-jump-slide="0">Ver pantalla <span aria-hidden="true">→</span></button>
+                </article>
+
+                <article class="lw-card">
+                    <div class="lw-card-top">
+                        <span class="lw-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                        </span>
+                        <span class="lw-card-num">02</span>
+                    </div>
+                    <h3>Caja y facturación SAR</h3>
+                    <p>Registra ventas, pagos mixtos, arqueos y facturación con CAI e ISV.</p>
+                    <button type="button" class="lw-card-link" data-jump-slide="1">Ver pantalla <span aria-hidden="true">→</span></button>
+                </article>
+
+                <article class="lw-card">
+                    <div class="lw-card-top">
+                        <span class="lw-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><line x1="8" y1="20" x2="16" y2="20"></line><line x1="12" y1="16" x2="12" y2="20"></line></svg>
+                        </span>
+                        <span class="lw-card-num">03</span>
+                    </div>
+                    <h3>Cocina KDS</h3>
+                    <p>Visualiza pedidos por estación y consulta sus estados y tiempos en tiempo real.</p>
+                    <button type="button" class="lw-card-link" data-jump-slide="2">Ver pantalla <span aria-hidden="true">→</span></button>
+                </article>
+
+                <article class="lw-card">
+                    <div class="lw-card-top">
+                        <span class="lw-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="14"></line><line x1="12" y1="20" x2="12" y2="8"></line><line x1="18" y1="20" x2="18" y2="4"></line></svg>
+                        </span>
+                        <span class="lw-card-num">04</span>
+                    </div>
+                    <h3>Reportes en vivo</h3>
+                    <p>Analiza ventas, rendimiento, cuadre de caja y exporta tus reportes a Excel o PDF.</p>
+                    <button type="button" class="lw-card-link" data-jump-slide="3">Ver pantalla <span aria-hidden="true">→</span></button>
+                </article>
+            </div>
+        </section>
+
+        <!-- Process Flow -->
+        <section class="lw-process-wrap" aria-label="Flujo de operación del restaurante">
+            <div class="lw-process">
+                <div>
+                    <div class="lw-eyebrow">Tu operación, sin complicaciones</div>
+                    <h2>Del pedido al cierre.</h2>
+                    <p>Conecta cada etapa del servicio y mantén una visión clara del día a día de tu restaurante.</p>
+                </div>
+
+                <div class="lw-steps">
+                    <div class="lw-step">
+                        <span class="lw-step-circle" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="5"></line><line x1="12" y1="19" x2="12" y2="22"></line><line x1="2" y1="12" x2="5" y2="12"></line><line x1="19" y1="12" x2="22" y2="12"></line></svg>
+                        </span>
+                        <span>Tomar pedido</span>
+                    </div>
+                    <div class="lw-step">
+                        <span class="lw-step-circle" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><line x1="8" y1="20" x2="16" y2="20"></line><line x1="12" y1="16" x2="12" y2="20"></line></svg>
+                        </span>
+                        <span>Preparar</span>
+                    </div>
+                    <div class="lw-step">
+                        <span class="lw-step-circle" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                        </span>
+                        <span>Cobrar</span>
+                    </div>
+                    <div class="lw-step">
+                        <span class="lw-step-circle" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="14"></line><line x1="12" y1="20" x2="12" y2="8"></line><line x1="18" y1="20" x2="18" y2="4"></line></svg>
+                        </span>
+                        <span>Analizar</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bottom Navy Banner (sin botón verde de iniciar sesión, según solicitud) -->
+        <section class="lw-banner-wrap" aria-labelledby="lw-banner-title">
+            <div class="lw-banner">
+                <div class="lw-banner-inner">
+                    <div class="lw-banner-eyebrow">LEAF ERP · JUAN MANUEL PADILLA</div>
+                    <h2 id="lw-banner-title">Listo para tu próximo servicio.</h2>
+                    <p>Inicia sesión y toma el control de tu operación.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="lw-footer">
+        <div class="lw-footer-inner">
+            <span class="lw-footer-brand">
+                <img src="/assets/restaurant/images/leaf-icon.png" width="18" height="18" alt="">
+                <span>Desarrollado con <strong>LEAF ERP · Juan Manuel Padilla</strong></span>
+            </span>
+            <a class="lw-footer-link" href="/privacidad">Política de privacidad</a>
+            <span>Módulo Restaurante</span>
+        </div>
+    </footer>
+
+    <!-- Lightbox Modal -->
+    <div class="lw-lightbox" id="lw-lightbox" role="dialog" aria-modal="true" aria-labelledby="lw-lightbox-title">
+        <div class="lw-lightbox-panel">
+            <div class="lw-lightbox-head">
+                <strong id="lw-lightbox-title">Salón y mesas</strong>
+                <button type="button" class="lw-lightbox-close" id="lw-lightbox-close" aria-label="Cerrar vista ampliada">×</button>
+            </div>
+            <img class="lw-lightbox-img" id="lw-lightbox-img" src="/assets/restaurant/images/welcome-mesas.jpg" alt="Vista ampliada de pantalla">
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var DURATION = 5500;
+            var slidesData = [
+                {
+                    num: "01",
+                    title: "Salón y mesas",
+                    desc: "Visualiza la ocupación y administra las cuentas de tu salón.",
+                    src: "/assets/restaurant/images/welcome-mesas.jpg",
+                    alt: "Mapa visual de salón y mesas en LEAF Restaurante"
+                },
+                {
+                    num: "02",
+                    title: "Caja y venta directa",
+                    desc: "Agrega productos a la cuenta, registra pedidos y procesa cobros.",
+                    src: "/assets/restaurant/images/welcome-caja.jpg",
+                    alt: "Pantalla de caja y punto de venta en LEAF Restaurante"
+                },
+                {
+                    num: "03",
+                    title: "Monitor de cocina KDS",
+                    desc: "Consulta las comandas y avanza los pedidos por sus etapas.",
+                    src: "/assets/restaurant/images/welcome-cocina.jpg",
+                    alt: "Monitor de cocina KDS en LEAF Restaurante"
+                },
+                {
+                    num: "04",
+                    title: "Reportes en vivo",
+                    desc: "Consulta indicadores, rendimiento y ventas desde el panel de reportes.",
+                    src: "/assets/restaurant/images/welcome-reportes.jpg",
+                    alt: "Panel de reportes en vivo en LEAF Restaurante"
+                }
+            ];
+
+            var slides = Array.prototype.slice.call(document.querySelectorAll(".lw-slide"));
+            var tabs = Array.prototype.slice.call(document.querySelectorAll(".lw-tab"));
+            var numEl = document.getElementById("lw-slide-num");
+            var titleEl = document.getElementById("lw-slide-title");
+            var descEl = document.getElementById("lw-slide-desc");
+            var progressBar = document.getElementById("lw-progress-bar");
+            var playToggle = document.getElementById("lw-play-toggle");
+            var iconPause = document.getElementById("lw-icon-pause");
+            var iconPlay = document.getElementById("lw-icon-play");
+            var prevBtn = document.getElementById("lw-prev-btn");
+            var nextBtn = document.getElementById("lw-next-btn");
+            var expandBtn = document.getElementById("lw-expand-btn");
+            var lightbox = document.getElementById("lw-lightbox");
+            var lightboxClose = document.getElementById("lw-lightbox-close");
+            var lightboxTitle = document.getElementById("lw-lightbox-title");
+            var lightboxImg = document.getElementById("lw-lightbox-img");
+            var showcaseEl = document.getElementById("vista-previa");
+
+            var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            var current = 0;
+            var playing = !reducedMotion;
+            var timer = null;
+
+            function stopTimer() {
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+                progressBar.classList.remove("is-running");
+                progressBar.style.width = "0%";
+            }
+
+            function startTimer() {
+                stopTimer();
+                if (!playing || reducedMotion) return;
+                // Force reflow so the CSS animation restarts cleanly on every slide change
+                void progressBar.offsetWidth;
+                progressBar.classList.add("is-running");
+                timer = setTimeout(function () {
+                    showSlide((current + 1) % slidesData.length);
+                }, DURATION);
+            }
+
+            function syncPlayButton() {
+                playToggle.setAttribute("aria-pressed", playing ? "true" : "false");
+                playToggle.setAttribute(
+                    "aria-label",
+                    playing ? "Pausar presentación automática" : "Reanudar presentación automática"
+                );
+                iconPause.style.display = playing ? "block" : "none";
+                iconPlay.style.display = playing ? "none" : "block";
+            }
+
+            function showSlide(index) {
+                current = (index + slidesData.length) % slidesData.length;
+                var info = slidesData[current];
+
+                slides.forEach(function (el, i) {
+                    el.classList.toggle("is-active", i === current);
+                });
+                tabs.forEach(function (tab, i) {
+                    var active = i === current;
+                    tab.classList.toggle("is-active", active);
+                    tab.setAttribute("aria-selected", active ? "true" : "false");
+                });
+
+                numEl.textContent = info.num;
+                titleEl.textContent = info.title;
+                descEl.textContent = info.desc;
+                startTimer();
+            }
+
+            tabs.forEach(function (tab) {
+                tab.addEventListener("click", function () {
+                    showSlide(parseInt(tab.getAttribute("data-tab"), 10));
+                });
+            });
+
+            prevBtn.addEventListener("click", function () {
+                showSlide(current - 1);
+            });
+
+            nextBtn.addEventListener("click", function () {
+                showSlide(current + 1);
+            });
+
+            playToggle.addEventListener("click", function () {
+                playing = !playing;
+                syncPlayButton();
+                if (playing) {
+                    startTimer();
+                } else {
+                    stopTimer();
+                }
+            });
+
+            Array.prototype.slice.call(document.querySelectorAll("[data-jump-slide]")).forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    var idx = parseInt(btn.getAttribute("data-jump-slide"), 10);
+                    showSlide(idx);
+                    showcaseEl.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+                });
+            });
+
+            function openLightbox() {
+                var info = slidesData[current];
+                lightboxTitle.textContent = info.num + " · " + info.title;
+                lightboxImg.src = info.src;
+                lightboxImg.alt = info.alt;
+                lightbox.classList.add("is-open");
+                lightboxClose.focus();
+            }
+
+            function closeLightbox() {
+                lightbox.classList.remove("is-open");
+                expandBtn.focus();
+            }
+
+            expandBtn.addEventListener("click", openLightbox);
+            lightboxClose.addEventListener("click", closeLightbox);
+            lightbox.addEventListener("click", function (event) {
+                if (event.target === lightbox) closeLightbox();
+            });
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && lightbox.classList.contains("is-open")) {
+                    closeLightbox();
+                }
+            });
+
+            syncPlayButton();
+            showSlide(0);
+
+            if ("serviceWorker" in navigator) {
+                navigator.serviceWorker.register("/sw.js").catch(function () {});
+            }
+        })();
+    </script>
+</body>
+</html>

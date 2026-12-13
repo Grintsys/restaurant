@@ -8,8 +8,9 @@ from restaurant.tests.fixtures import get_test_tax_account, item_tax_rows
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.item_configuration import (
+from restaurant.catalog.item_configuration import (
     get_configuration,
+    get_kitchen_recipes,
     save_option_group,
     save_recipe,
 )
@@ -174,6 +175,16 @@ class TestItemConfiguration(FrappeTestCase):
         self.assertEqual(loaded["item_name"], ingredient.item_name)
         self.assertAlmostEqual(loaded["qty"], 8, places=5)
 
+    def test_kitchen_recipe_uses_the_unit_the_recipe_was_written_in(self):
+        item = self.make_item(restaurant_recipe_enabled=1)
+        ingredient = self.make_ingredient()
+        save_recipe(item.name, self.recipe_rows(ingredient, 8, self.ounce), self.item_modified(item))
+        [component] = get_kitchen_recipes([item.name, ingredient.name, None])[item.name]
+        self.assertEqual((component["item_name"], component["uom"]), (ingredient.item_name, self.ounce))
+        self.assertAlmostEqual(component["qty"], 8, places=5)
+        frappe.db.set_value("Product Bundle", self.bundle_for(item).name, "disabled", 1)
+        self.assertEqual(get_kitchen_recipes([item.name]), {})
+
     def test_recipe_accepts_stock_unit_without_guessing_another_conversion(self):
         item = self.make_item(restaurant_recipe_enabled=1)
         ingredient = self.make_ingredient(with_ounces=False)
@@ -271,6 +282,37 @@ class TestItemConfiguration(FrappeTestCase):
         self.assertEqual([row.additional_amount for row in stored.options], [0, 15])
         self.assertEqual([row.is_default for row in stored.options], [1, 0])
         self.assertFalse(frappe.db.exists("Product Bundle", {"new_item_code": item.name}))
+
+    def test_extra_and_combo_without_quantity_take_one_unit(self):
+        item = self.make_item(restaurant_options_enabled=1)
+        drink = self.make_ingredient("Drink")
+        tray = self.make_ingredient("Tray")
+        group = self.option_group(options=[
+            {"option_label": "Pepsi", "effect": "Agregar componente", "item_code": drink.name, "additional_amount": 80},
+            {"option_label": "Bandeja", "effect": "Incluir en combo", "item_code": tray.name, "additional_amount": 30},
+        ])
+        save_option_group(item.name, group, self.item_modified(item))
+        stored = frappe.get_doc("Restaurant Option Group", {"main_item": item.name})
+        self.assertEqual([(row.item_code, row.qty) for row in stored.options], [(drink.name, 1), (tray.name, 1)])
+
+    def test_edited_option_keeps_its_id_and_foreign_ids_are_ignored(self):
+        item = self.make_item(restaurant_options_enabled=1)
+        other = self.make_item(restaurant_options_enabled=1)
+        save_option_group(item.name, self.option_group(), self.item_modified(item))
+        save_option_group(other.name, self.option_group(), self.item_modified(other))
+        stored = frappe.get_doc("Restaurant Option Group", {"main_item": item.name})
+        foreign = frappe.get_doc("Restaurant Option Group", {"main_item": other.name}).options[0].name
+        first, second = stored.options
+        options = [
+            {"name": first.name, "option_label": "Clásicas renombradas", "effect": "Solo indicación", "additional_amount": 0, "is_default": 1},
+            {"name": foreign, "option_label": "Nueva", "effect": "Solo indicación", "additional_amount": 0},
+        ]
+        save_option_group(item.name, {**self.option_group(options=options), "name": stored.name, "modified": str(stored.modified)}, self.item_modified(item))
+        stored.reload()
+        self.assertEqual(stored.options[0].name, first.name)
+        self.assertEqual(stored.options[0].option_label, "Clásicas renombradas")
+        self.assertNotIn(stored.options[1].name, (foreign, second.name))
+        self.assertEqual(frappe.db.get_value("Restaurant Dish Option", foreign, "parent"), frappe.db.get_value("Restaurant Option Group", {"main_item": other.name}, "name"))
 
     def test_option_selection_bounds_and_default_limits_are_enforced(self):
         item = self.make_item(restaurant_options_enabled=1)

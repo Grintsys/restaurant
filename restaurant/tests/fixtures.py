@@ -12,6 +12,8 @@ classes roll back their own transactions.
 import frappe
 from frappe.utils import add_days, flt, nowdate
 
+from restaurant.kitchen.kds_setup import DEFAULT_STAGES
+
 QA_CUSTOMER = "Consumidor Final"
 QA_POS_PROFILE = "QA Restaurante"
 QA_CASH_MOP = "Efectivo"
@@ -19,11 +21,7 @@ QA_BANK_MOP = "Transferencia bancaria"
 QA_BANK_ACCOUNT_NAME = "Banco QA Restaurante"
 QA_SAR_PREFIX = "000-099-01-.########"
 QA_CAI = "QA-RESTAURANTE-BASELINE"
-QA_STAGES = (
-    ("Preparación", "#9CA3AF", 10),
-    ("Entrega", "#3B82F6", 5),
-    ("Completado", "#22C55E", 0),
-)
+QA_STAGES = DEFAULT_STAGES
 
 _ensured = False
 
@@ -154,29 +152,50 @@ def _ensure_pos_profile(company):
         "cost_center": values.cost_center,
         "write_off_limit": 1,
         "payments": [{"mode_of_payment": QA_CASH_MOP, "default": 1}],
+        "restaurant_tip_account": get_test_tip_account(company),
     })
     profile.insert(ignore_permissions=True, set_name=QA_POS_PROFILE)
     return ["POS Profile"]
 
 
-def _ensure_cai():
-    if not frappe.db.exists("POS Profile", QA_POS_PROFILE) or frappe.db.exists("CAI", {"prefix": QA_SAR_PREFIX}):
+def get_test_tip_account(company):
+    """Income ledger account for test tips: the company default income account."""
+    return frappe.get_cached_value("Company", company, "default_income_account")
+
+
+def ensure_cai_for_prefix(
+    prefix,
+    label=QA_CAI,
+    initial_number="00000001",
+    final_number="09999999",
+    days_valid=3650,
+):
+    """Create an active SAR CAI authorization for a Sales Invoice series if none exists."""
+    if frappe.db.exists("CAI", {"prefix": prefix, "status": "Active"}):
         return []
-    frappe.get_doc({
+    doc = frappe.get_doc({
         "doctype": "CAI",
-        "name_cai": QA_CAI,
-        "no_declaration": QA_CAI,
-        "cai": QA_CAI,
-        "initial_number": "00000001",
-        "final_number": "09999999",
+        "name_cai": label,
+        "no_declaration": label,
+        "cai": label,
+        "initial_number": initial_number,
+        "final_number": final_number,
         "reception_date": add_days(nowdate(), -1),
-        "issue_deadline": add_days(nowdate(), 3650),
+        "issue_deadline": add_days(nowdate(), days_valid),
         "select_doc_for_series": "Sales Invoice",
-        "prefix": QA_SAR_PREFIX,
+        "prefix": prefix,
         "expired_days": "1",
         "expired_amount": 1,
     }).insert(ignore_permissions=True)
+    if getattr(doc, "status", None) and doc.status != "Active":
+        doc.db_set("status", "Active")
     return ["CAI"]
+
+
+def _ensure_cai():
+    if not frappe.db.exists("POS Profile", QA_POS_PROFILE) or frappe.db.exists("CAI", {"prefix": QA_SAR_PREFIX}):
+        return []
+    return ensure_cai_for_prefix(QA_SAR_PREFIX, label=QA_CAI)
 
 
 def _ensure_stages():
@@ -195,6 +214,16 @@ def _ensure_stages():
         }).insert(ignore_permissions=True)
         created.append("Restaurant Preparation Stage")
     return created
+
+
+def make_preparation_stage(stage_name, color="#9CA3AF", alert_minutes=0):
+    """Create a kitchen stage through its native document, as the Desk form does."""
+    return frappe.get_doc({
+        "doctype": "Restaurant Preparation Stage",
+        "stage_name": stage_name,
+        "color": color,
+        "alert_minutes": alert_minutes,
+    }).insert().name
 
 
 def get_test_tax_account(company, rate=15):

@@ -2,10 +2,9 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from restaurant.checkout.option_components import COMPONENT_DESCRIPTIONS
 from restaurant.restaurant.report.sales import BATCH_SIZE, INVOICE, get_invoice_returns
 from restaurant.restaurant.report.sales_period import get_sales_period
-
-COMBO_DESCRIPTION = "Incluido en el combo {0}"
 
 
 def execute(filters=None):
@@ -29,11 +28,12 @@ def execute(filters=None):
 
 
 def sale_lines(invoice_returns, item_group=None, extra_fields=()):
-    """Sales invoice lines of the given invoices, without the rate-0 component lines of combos."""
+    """Sales invoice lines of the given invoices, without the rate-0 item lines of combo choices and extras."""
     invoices = list(invoice_returns)
     combo_prefixes = tuple({
-        COMBO_DESCRIPTION.partition("{0}")[0],
-        _(COMBO_DESCRIPTION).partition("{0}")[0],
+        prefix
+        for text in COMPONENT_DESCRIPTIONS.values()
+        for prefix in (text.partition("{0}")[0], _(text).partition("{0}")[0])
     } - {""})
     for offset in range(0, len(invoices), BATCH_SIZE):
         filters = {

@@ -5,7 +5,7 @@ from frappe.utils import cint, cstr, flt
 
 from restaurant.catalog.taxes import _get_item_tax_rates
 from restaurant.pos_context import _get_default_company
-from restaurant.pos_settings.stations import _resolve_command_map
+from restaurant.pos_settings.stations import GENERAL_STATION, _resolve_command_map
 
 
 DEFAULT_CATEGORY_COLORS = (
@@ -54,7 +54,7 @@ def _expand_item_groups(group_names):
     return list(expanded)
 
 
-def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, company=None):
+def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, company=None, branch=None):
     """Return categories (Item Group) and products (Item) with photos, colors, prices, and options."""
     has_item_color = frappe.get_meta("Item").has_field("restaurant_color")
     has_group_color = frappe.get_meta("Item Group").has_field("restaurant_color")
@@ -74,12 +74,13 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
     if has_item_color:
         item_fields.append("restaurant_color")
 
+    # The Item checkbox decides what the restaurant sells; other businesses keep their own POS.
     item_filters = {
+        "restaurant_pos_visible": 1,
         "disabled": 0,
         "is_sales_item": 1,
         "has_variants": 0,
         "is_fixed_asset": 0,
-        "item_group": ["not in", ["Servicios", "Sub-ensambles", "Materia prima"]],
     }
     if allowed_categories:
         expanded_groups = _expand_item_groups(allowed_categories)
@@ -123,6 +124,7 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
                 "Restaurant Dish Option",
                 filters={"parent": ["in", group_names], "parenttype": "Restaurant Option Group"},
                 fields=[
+                    "name",
                     "parent",
                     "option_label",
                     "effect",
@@ -148,6 +150,7 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
                 "currency": grp.currency or "HNL",
                 "options": [
                     {
+                        "option_id": o.name,
                         "option_label": o.option_label,
                         "effect": o.effect,
                         "item_code": o.item_code or "",
@@ -161,7 +164,7 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
                 ],
             })
 
-    command_map = _resolve_command_map()
+    command_map = _resolve_command_map(branch)
 
     tax_rate_by_item = _get_item_tax_rates(
         [item.name for item in raw_items], company or _get_default_company()
@@ -228,10 +231,11 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
             "color": item_color,
             "price": flt(base_price, 2),
             "tax_rate": tax_rate_by_item.get(item.name),
+            "is_stock_item": cint(item.is_stock_item),
             "restaurant_recipe_enabled": cint(item.restaurant_recipe_enabled),
             "restaurant_options_enabled": cint(item.restaurant_options_enabled),
             "is_combo": bool(is_combo),
-            "command_station": ", ".join(stations) if stations else "Cocina General",
+            "command_station": ", ".join(stations) if stations else GENERAL_STATION,
             "option_groups": opt_groups,
         })
 

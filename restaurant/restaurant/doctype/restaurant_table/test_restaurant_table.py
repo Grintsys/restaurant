@@ -5,8 +5,8 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.location import get_editor_context, save_location
-from restaurant.table_management import (
+from restaurant.tables.location import get_editor_context, save_location
+from restaurant.tables.table_management import (
     delete_table,
     get_area_tables_list,
     get_map_context,
@@ -35,7 +35,6 @@ class TestRestaurantTable(FrappeTestCase):
             "status": "Activa",
             "icon": "Salón",
             "color": "#22C55E",
-            "visible_in_pos": 1,
             "allow_open_accounts": 1,
             "display_order": 1,
         }).name
@@ -44,6 +43,20 @@ class TestRestaurantTable(FrappeTestCase):
         frappe.set_user("Administrator")
         frappe.db.rollback(save_point=self.savepoint)
         frappe.set_user(self.original_user)
+
+    def test_table_seats_reuse_the_shared_whole_number_rule(self):
+        table = {
+            "doctype": "Restaurant Table",
+            "restaurant_area": self.area,
+            "shape": "Cuadrada",
+            "status": "Disponible",
+        }
+        with self.assertRaisesRegex(frappe.ValidationError, "no puede superar 500"):
+            save_table({**table, "table_number": "T501", "seats": 501})
+        with self.assertRaisesRegex(frappe.ValidationError, "número entero"):
+            save_table({**table, "table_number": "T25", "seats": 2.5})
+        saved = save_table({**table, "table_number": "T4", "seats": "4.0"})["table"]
+        self.assertEqual(saved["seats"], 4)
 
     def test_table_creation_and_branch_inheritance(self):
         res = save_table({

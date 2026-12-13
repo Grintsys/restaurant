@@ -31,3 +31,8 @@ La tasa de cada producto se obtiene con la búsqueda nativa de ERPNext (`get_ite
 - El tratamiento de cada tipo de producto requiere validación tributaria local.
 
 **Evidencia:** `restaurant/pos.py` (`_get_item_tax_rates`, `validate_order`), pruebas `restaurant/tests/test_item_tax_resolution.py`.
+
+## Actualización (09/12/2026)
+
+- Desde el estándar fiscal de Grintsys (03/12/2026), el Restaurante **ya no crea plantillas**: se eliminó `restaurant/tax_configuration.py`. Cada empresa configura sus plantillas en ERPNext (Perfil de POS, Sales Taxes and Charges Template e Item Tax Template).
+- La búsqueda de la tasa se mantiene igual que en esta decisión; con la separación de `pos.py` quedó en `restaurant/catalog/taxes.py` (`_get_item_tax_rates`) y `restaurant/orders/validation.py` (`validate_order`).

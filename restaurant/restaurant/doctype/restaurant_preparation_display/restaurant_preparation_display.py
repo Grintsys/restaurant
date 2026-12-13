@@ -7,7 +7,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, cstr, get_datetime, now_datetime
 
-from restaurant.utils import parse_whole_number as _whole_number, validate_bool_flag
+from restaurant.utils import check_readable_link, parse_whole_number as _whole_number, validate_bool_flag
 
 
 class RestaurantPreparationDisplay(Document):
@@ -18,6 +18,10 @@ class RestaurantPreparationDisplay(Document):
         self.description = cstr(self.description).strip()
         if len(self.description) > 2000:
             frappe.throw(_("La descripción de la pantalla no puede superar 2000 caracteres."))
+        # Empty branch: the screen serves every branch.
+        self.branch = cstr(self.branch).strip() or None
+        if self.branch:
+            check_readable_link("Branch", self.branch)
         for fieldname, label in (("enabled", _("Activa")), ("auto_clear", _("Eliminación automática"))):
             self.set(fieldname, validate_bool_flag(self.get(fieldname), label))
         self.auto_clear_minutes = _whole_number(

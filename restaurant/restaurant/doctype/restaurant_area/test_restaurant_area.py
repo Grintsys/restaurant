@@ -6,7 +6,7 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.location import get_editor_context, save_location
+from restaurant.tables.location import get_editor_context, save_location
 
 
 class TestRestaurantArea(FrappeTestCase):
@@ -60,13 +60,29 @@ class TestRestaurantArea(FrappeTestCase):
         self.assertEqual(updated.description, "Área sin clasificación fija")
         self.assertNotIn("area_type", updated)
 
+    def test_new_floor_backgrounds_are_accepted(self):
+        for background in ("Concreto pulido", "Adoquín", "Piso oscuro", "Liso neutro"):
+            with self.subTest(background=background):
+                saved = save_location(self.make_payload(
+                    area_name=f"_Test Area {self.suffix} {background}", floor_background=background,
+                ))
+                self.assertEqual(saved.floor_background, background)
+
+    def test_unknown_floor_background_rejected(self):
+        doc = frappe.get_doc(self.make_payload(floor_background="Mármol dorado"))
+        with self.assertRaises(frappe.ValidationError):
+            doc.run_method("validate")
+
+    def test_area_no_longer_exposes_visible_in_pos(self):
+        self.assertIsNone(frappe.get_meta("Restaurant Area").get_field("visible_in_pos"))
+
     def test_invalid_values_rejected_by_native_controller(self):
         for field, value in (
             ("capacity", 0), ("capacity", 2.5), ("display_order", -1),
             ("display_order", 1.5), ("description", "a" * 501),
             ("notes", "a" * 301), ("color", "red"),
             ("status", "Unknown"),
-            ("icon", "invalid"), ("visible_in_pos", 3),
+            ("icon", "invalid"),
         ):
             with self.subTest(field=field, value=str(value)[:30]):
                 payload = self.make_payload(**{field: value})
@@ -147,6 +163,33 @@ class TestRestaurantArea(FrappeTestCase):
         self.assertEqual(save_location(allowed_payload).branch, self.branch)
         with self.assertRaises(frappe.PermissionError):
             save_location(restricted_payload)
+
+    def test_manager_limited_to_own_employee_creates_area_without_waiter(self):
+        # Given a supervisor whose User Permission limits Employee to their own record (not a waiter),
+        # When they open a new area and save it without choosing a waiter,
+        # Then the area is saved and Frappe does not make the supervisor its waiter.
+        user_name = "restaurant-area-sup-" + self.suffix + "@example.invalid"
+        frappe.get_doc({
+            "doctype": "User", "email": user_name, "first_name": "Supervisor",
+            "send_welcome_email": 0, "roles": [{"role": "Restaurant Manager"}],
+        }).insert()
+        employee = frappe.get_doc({
+            "doctype": "Employee", "first_name": "Supervisor " + self.suffix, "gender": "Male",
+            "date_of_birth": "1990-01-01", "date_of_joining": "2024-01-01", "status": "Active",
+            "company": frappe.db.get_value("Company", {}, "name"), "user_id": user_name,
+        }).insert(ignore_permissions=True)
+        # ERPNext creates the User Permission itself (Employee.create_user_permission), as on a real site.
+        self.assertTrue(frappe.db.exists("User Permission", {"user": user_name, "allow": "Employee", "for_value": employee.name}))
+        frappe.set_user(user_name)
+
+        payload = self.make_payload()
+        self.assertFalse(payload.get("waiter"))
+        saved = save_location(payload)
+        self.assertFalse(saved.waiter)
+        # What must not happen: a payload without the field still must not inherit the supervisor.
+        payload = self.make_payload(area_name="_Test Area B " + self.suffix)
+        payload.pop("waiter", None)
+        self.assertFalse(save_location(payload).waiter)
 
     def test_read_only_user_can_open_list_but_not_create(self):
         role = "Restaurant Area Reader " + self.suffix

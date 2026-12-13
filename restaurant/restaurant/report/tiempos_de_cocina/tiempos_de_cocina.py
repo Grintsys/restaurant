@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime
 
-from restaurant.kitchen_timing import MEASUREMENT
+from restaurant.kitchen.kitchen_timing import MEASUREMENT
 from restaurant.restaurant.report.sales_period import get_management_period
 
 DISPLAY = "Restaurant Preparation Display"

@@ -2,7 +2,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils.password import set_encrypted_password
 
-from restaurant.kds import get_kds_state
+from restaurant.kitchen.kds import get_kds_state
 from restaurant.pos import (
     cancel_pos_order,
     cancel_sent_order_item,
@@ -10,7 +10,7 @@ from restaurant.pos import (
     save_pos_order,
     send_order_to_kitchen,
 )
-from restaurant.setup import ensure_employee_pos_fields, ensure_restaurant_roles
+from restaurant.setup import ensure_restaurant_roles
 from restaurant.tests.fixtures import ensure_item_tax, item_tax_rows
 
 
@@ -19,7 +19,6 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
     def setUpClass(cls):
         super().setUpClass()
         ensure_restaurant_roles()
-        ensure_employee_pos_fields()
 
         cls.company = frappe.defaults.get_defaults().get("company") or frappe.db.get_value("Company", {}, "name")
         cls.customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")
@@ -106,12 +105,12 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
         return res["order"]
 
     def test_01_to_04_waiter_draft_edit_and_send_to_kitchen(self):
-        # Prueba 1 & 2: Crear cuenta y agregar platillos
+        # Cases 1 and 2: open an order and add dishes
         order = self._create_draft_order_with_items(qty=2)
         self.assertEqual(len(order["items"]), 1)
         self.assertEqual(order["items"][0]["kds_status"], "Pendiente")
 
-        # Prueba 3: Retirar platillo en borrador antes de enviar a cocina
+        # Case 3: remove a draft dish before sending it to the kitchen
         cleared_draft = save_pos_order({
             "name": order["name"],
             "expected_modified": order["modified"],
@@ -119,7 +118,7 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
         })["order"]
         self.assertEqual(len(cleared_draft["items"]), 0)
 
-        # Agregar nuevamente y enviar a cocina (Prueba 4)
+        # Add it again and send it to the kitchen (case 4)
         updated = save_pos_order({
             "name": cleared_draft["name"],
             "expected_modified": cleared_draft["modified"],
@@ -133,7 +132,7 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
         sent = send_order_to_kitchen(order["name"], station="ALL")["order"]
         row_name = sent["items"][0]["name"]
 
-        # Prueba 5 & 11: Omitir línea enviada en save_pos_order debe rechazarse
+        # Cases 5 and 11: dropping a sent line in save_pos_order must be rejected
         with self.assertRaises(frappe.PermissionError):
             save_pos_order({
                 "name": sent["name"],
@@ -141,7 +140,7 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
                 "items": [],
             })
 
-        # Prueba 15: Reducir cantidad o revertir kds_status a Pendiente debe rechazarse
+        # Case 15: lowering the quantity or reverting kds_status to Pendiente must be rejected
         with self.assertRaises((frappe.PermissionError, frappe.ValidationError)):
             save_pos_order({
                 "name": sent["name"],
@@ -160,7 +159,7 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
         sent = send_order_to_kitchen(order["name"], station="ALL")["order"]
         row_name = sent["items"][0]["name"]
 
-        # Prueba 6: PIN incorrecto rechaza sin modificar la orden
+        # Case 6: a wrong PIN is rejected without changing the order
         with self.assertRaises(frappe.PermissionError):
             cancel_sent_order_item(
                 order_name=sent["name"],
@@ -171,7 +170,7 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
                 reason="Error de digitación",
             )
 
-        # Autoautorización del mesero debe rechazarse
+        # A waiter authorizing themselves must be rejected
         with self.assertRaises(frappe.PermissionError):
             cancel_sent_order_item(
                 order_name=sent["name"],
@@ -182,7 +181,7 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
                 reason="Intento propio",
             )
 
-        # Prueba 7: PIN válido de supervisor (sin enviar supervisor_user) procesa cancelación y registra al supervisor en auditoría
+        # Case 7: a valid supervisor PIN (without supervisor_user) cancels and logs the supervisor in the audit log
         res = cancel_sent_order_item(
             order_name=sent["name"],
             item_row_name=row_name,
@@ -200,14 +199,14 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
         self.assertEqual(active_rows[0]["qty"], 1)
         self.assertEqual(updated_order["subtotal"], active_rows[0]["rate"])
 
-        # Bitácora registrada
+        # Audit log entry written
         audit_exists = frappe.db.exists(
             "Restaurant Audit Log",
             {"restaurant_order": sent["name"], "supervisor_user": self.supervisor_user, "result": "Autorizado"},
         )
         self.assertTrue(audit_exists)
 
-        # Prueba 12: KDS mantiene el estado Cancelado en la fila cancelada (consultado por pantalla/supervisor)
+        # Case 12: the KDS keeps the Cancelado status on the cancelled row (read by screen/supervisor)
         frappe.set_user(self.supervisor_user)
         kds_state = get_kds_state()
         self.assertIsNotNone(kds_state)
@@ -218,11 +217,11 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
         order = self._create_draft_order_with_items(qty=1)
         sent = send_order_to_kitchen(order["name"], station="ALL")["order"]
 
-        # Prueba 10: Vaciar orden confirmada sin PIN debe fallar
+        # Case 10: clearing a confirmed order without a PIN must fail
         with self.assertRaises(frappe.PermissionError):
             clear_pos_order(order_name=sent["name"], reason="Intento sin PIN")
 
-        # Vaciar con PIN válido conserva trazabilidad de cancelación
+        # Clearing with a valid PIN keeps the cancellation trail
         cleared = clear_pos_order(
             order_name=sent["name"],
             supervisor_user=self.supervisor_user,
@@ -232,7 +231,7 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
         self.assertEqual(cleared["subtotal"], 0)
         self.assertTrue(all(r["is_cancelled"] for r in cleared["items"]))
 
-        # Prueba 8: Cancelar orden completa sin PIN debe fallar
+        # Case 8: cancelling the whole order without a PIN must fail
         with self.assertRaises(frappe.PermissionError):
             cancel_pos_order(order_name=sent["name"], reason="Intento sin PIN")
 
@@ -244,18 +243,18 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
         )["order"]
         self.assertEqual(cancelled["status"], "Cancelada")
 
-        # Prueba 9 & 11: Eliminar físicamente vía delete_doc debe rechazarse
+        # Cases 9 and 11: a hard delete through delete_doc must be rejected
         with self.assertRaises(frappe.PermissionError):
             frappe.delete_doc("Restaurant Order", sent["name"])
 
     def test_13_and_14_effective_rbac_permissions_for_waiter(self):
-        # Prueba 13: Leer, crear, escribir e imprimir permitidos
+        # Case 13: read, create, write and print are allowed
         self.assertTrue(frappe.has_permission("Restaurant Order", "read", user=self.waiter_user))
         self.assertTrue(frappe.has_permission("Restaurant Order", "create", user=self.waiter_user))
         self.assertTrue(frappe.has_permission("Restaurant Order", "write", user=self.waiter_user))
         self.assertTrue(frappe.has_permission("Restaurant Order", "print", user=self.waiter_user))
 
-        # Prueba 14: Delete denegado y sin acceso a Restaurant Audit Log
+        # Case 14: delete is denied and Restaurant Audit Log is not accessible
         self.assertFalse(frappe.has_permission("Restaurant Order", "delete", user=self.waiter_user))
         self.assertFalse(frappe.has_permission("Restaurant Table", "delete", user=self.waiter_user))
         self.assertFalse(frappe.has_permission("Restaurant Area", "delete", user=self.waiter_user))

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import frappe
 
-from restaurant.restaurant.report import sales
+from restaurant.restaurant.report import sales, sales_period
 from restaurant.restaurant.report.ventas_por_día import ventas_por_día as report
 
 
@@ -25,6 +25,7 @@ class TestDailySalesReport(TestCase):
             patch.object(report, "_", side_effect=lambda message: message),
             patch.object(sales, "_", side_effect=lambda message: message),
             patch.object(frappe, "has_permission", return_value=True),
+            patch.object(sales_period, "check_readable_link"),
             patch.object(frappe, "get_cached_value", return_value="HNL"),
             patch.object(frappe, "get_list", return_value=invoices) as get_list,
         ):
@@ -57,6 +58,7 @@ class TestDailySalesReport(TestCase):
             patch.object(report, "_", side_effect=lambda message: message),
             patch.object(sales, "_", side_effect=lambda message: message),
             patch.object(frappe, "has_permission", return_value=True),
+            patch.object(sales_period, "check_readable_link"),
             patch.object(frappe, "get_cached_value", return_value="HNL"),
             patch.object(frappe, "get_list", return_value=invoices) as get_list,
         ):

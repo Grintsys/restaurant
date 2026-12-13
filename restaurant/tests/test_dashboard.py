@@ -6,7 +6,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
-from restaurant.dashboard import get_dashboard_data
+from restaurant.reports.dashboard import get_dashboard_data
 from restaurant.tests import test_invoice_stock
 
 
@@ -26,7 +26,7 @@ class TestRestaurantDashboard(FrappeTestCase):
         # Hand-computed: L 345.00 in 3 invoices = L 115.00 per invoice; no sales yesterday.
         company = frappe.get_all("Company", limit=1, pluck="name")[0]
         summaries = {True: (345.0, 3), False: (0.0, 0)}
-        with patch("restaurant.dashboard._sales_summary", side_effect=lambda _company, date: summaries[date == frappe.utils.getdate()]):
+        with patch("restaurant.reports.dashboard._sales_summary", side_effect=lambda _company, date: summaries[date == frappe.utils.getdate()]):
             sales = get_dashboard_data(company)["sales"]
         self.assertEqual(sales["average_ticket"], 115.00)
         self.assertEqual(sales["invoices"], 3)

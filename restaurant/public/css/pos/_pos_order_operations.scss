@@ -1,0 +1,350 @@
+/* Restaurant POS styles, part of restaurant_pos.bundle.scss: split and transfer. */
+
+.rpos-split-view {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    background: #fff;
+}
+
+.rpos-split-header {
+    display: grid;
+    grid-template-columns: 100px 1fr 100px;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-bottom: 1px solid #dbe1e8;
+}
+
+.rpos-split-header h2 {
+    margin: 0;
+    text-align: center;
+    font-size: 21px;
+    font-weight: 600;
+}
+
+.rpos-split-header .rpos-btn-secondary {
+    padding: 9px 10px;
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+    white-space: nowrap;
+}
+
+.rpos-split-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+}
+
+.rpos-split-items {
+    overflow-y: auto;
+    border-right: 1px solid #e2e8f0;
+}
+
+.rpos-split-item,
+.rpos-split-item-select,
+.rpos-split-item-select *,
+.rpos-split-item:focus,
+.rpos-split-item:active,
+.rpos-split-item:focus-visible,
+.rpos-split-item-select:focus,
+.rpos-split-item-select:active,
+.rpos-split-item-select:focus-visible {
+    outline: none !important;
+    outline-width: 0 !important;
+    outline-style: none !important;
+    outline-color: transparent !important;
+    box-shadow: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+}
+
+.rpos-split-item {
+    padding: 16px 20px;
+    border-bottom: 1px solid #eef2f6;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+
+.rpos-split-item.is-selected {
+    background: #e6f2f3;
+}
+
+.rpos-split-item-select {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+}
+
+.rpos-split-item-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 23px;
+}
+
+.rpos-split-item-heading>strong {
+    white-space: nowrap;
+}
+
+.rpos-split-item-option,
+.rpos-split-item-note {
+    display: block;
+    margin: 8px 0 0 24px;
+    font-size: 16px;
+    font-style: italic;
+}
+
+.rpos-split-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 14px 6px 6px;
+    background: #f8fafc;
+    overflow-y: auto;
+}
+
+.rpos-split-summary {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 12px;
+    min-height: 230px;
+    text-align: center;
+}
+
+.rpos-split-amount {
+    width: 100%;
+    font-size: clamp(50px, 7vw, 140px);
+    line-height: 1.1;
+    font-weight: 600;
+    letter-spacing: -3px;
+    overflow-wrap: anywhere;
+}
+
+.rpos-split-amount small {
+    display: inline-block;
+    padding-left: 12px;
+    font-size: 19px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: #64748b;
+}
+
+.rpos-split-count {
+    margin-top: 40px;
+    padding: 14px 24px;
+    border-top: 1px solid #dbe1e8;
+    font-size: 18px;
+}
+
+.rpos-split-remaining {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.rpos-split-account-name {
+    padding: 12px;
+    color: #475569;
+    font-size: 13px;
+}
+
+.rpos-split-account-name input {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #fff;
+    color: #0f172a;
+}
+
+.rpos-split-actions button {
+    min-height: 88px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #0f172a;
+    font-size: 27px;
+    font-weight: 600;
+}
+
+.rpos-split-actions button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.rpos-split-actions .rpos-split-pay {
+    width: 100%;
+    margin-bottom: 6px;
+    background: #55a61c;
+    color: #fff;
+    border-color: #4b941b;
+}
+
+.rpos-split-secondary-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.rpos-transfer-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.rpos-transfer-tabs button {
+    flex: 1;
+    padding: 12px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.rpos-transfer-tabs button:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.rpos-transfer-tabs button.is-active {
+    background: #effbe9;
+    border-color: #369900;
+    color: #1e5a00;
+    font-weight: 700;
+}
+
+.rpos-table-status-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    width: fit-content;
+}
+
+.rpos-table-status-pill.is-active {
+    background: #effbe9;
+    color: #276700;
+    border: 1px solid #a4ce87;
+}
+
+.rpos-table-status-pill.is-free {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+.rpos-transfer-destinations {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    max-height: 350px;
+    overflow-y: auto;
+}
+
+.rpos-transfer-destination {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 16px;
+    text-align: left;
+    border: 1px solid #dbe1e8;
+    border-radius: 7px;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.rpos-transfer-destination.is-selected {
+    border-color: #0d9488;
+    background: #e6f2f3;
+}
+
+.rpos-transfer-destination:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.rpos-transfer-destination span,
+.rpos-transfer-selection {
+    font-size: 13px;
+    color: #64748b;
+}
+
+@media (max-width: 700px) {
+    .rpos-shell.is-splitting .rpos-topbar {
+        height: auto;
+        padding: 10px 12px;
+        flex-wrap: wrap;
+    }
+
+    .rpos-shell.is-splitting .rpos-topbar-left {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+
+    .rpos-shell.is-splitting .rpos-brand {
+        display: none;
+    }
+
+    .rpos-shell.is-splitting .rpos-topbar-right {
+        margin-left: auto;
+    }
+
+    .rpos-split-columns {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+    }
+
+    .rpos-split-items,
+    .rpos-split-panel {
+        overflow-y: visible;
+    }
+
+    .rpos-split-header {
+        grid-template-columns: 80px 1fr 0;
+    }
+
+    .rpos-split-header h2 {
+        font-size: 18px;
+    }
+
+    .rpos-split-summary {
+        min-height: 200px;
+    }
+
+    .rpos-split-amount {
+        font-size: 62px;
+    }
+
+    .rpos-split-item-heading {
+        font-size: 19px;
+    }
+
+    .rpos-split-actions button {
+        min-height: 68px;
+        font-size: 22px;
+    }
+
+    .rpos-transfer-destinations {
+        grid-template-columns: 1fr;
+    }
+}
+

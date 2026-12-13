@@ -6,21 +6,26 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt
 
+from restaurant.pos_auth import SUPERVISOR_ROLES
+from restaurant.pos_settings.config import get_profile_preferences, set_profile_payments, store_idle_settings
+from restaurant.pos_settings.stations import get_default_preset, set_default_preset
 from restaurant.utils import validate_image_upload
-
-
-ALLOWED_SETTINGS_ROLES = {"System Manager", "Restaurant Manager", "Administrator"}
 
 
 def _assert_settings_admin():
     user_roles = set(frappe.get_roles(frappe.session.user))
-    if not (user_roles & ALLOWED_SETTINGS_ROLES):
+    if not (user_roles & SUPERVISOR_ROLES):
         frappe.throw(_("No tienes permisos suficientes para modificar la configuración del Restaurante."), frappe.PermissionError)
 
 
 class RestaurantSettings(Document):
+    def onload(self):
+        # Show the real default: it lives on Restaurant Order Preset.is_default.
+        self.default_preset = get_default_preset()
+
     def validate(self):
         _assert_settings_admin()
+        set_default_preset(self.default_preset)
         self._validate_uploaded_images()
         self._sync_self_order_flags()
         self._sync_wallpaper_defaults()
@@ -56,15 +61,13 @@ class RestaurantSettings(Document):
         if minutes < 0.1:
             minutes = 2.0
             self.idle_wallpaper_minutes = minutes
-        timeout_seconds = int(round(minutes * 60))
-
-        frappe.db.set_default("rpos_idle_wallpaper_enabled", "1" if cint(self.idle_wallpaper_enabled) else "0")
-        frappe.db.set_default("rpos_idle_wallpaper_show_clock", "1" if cint(self.idle_wallpaper_show_clock) else "0")
-        frappe.db.set_default("rpos_idle_wallpaper_timeout_seconds", str(timeout_seconds))
-        if self.idle_wallpaper_background:
-            frappe.db.set_default("rpos_idle_wallpaper_background_url", str(self.idle_wallpaper_background))
-        if self.idle_wallpaper_logo:
-            frappe.db.set_default("rpos_idle_wallpaper_logo_url", str(self.idle_wallpaper_logo))
+        store_idle_settings(
+            enabled=self.idle_wallpaper_enabled,
+            timeout_seconds=int(round(minutes * 60)),
+            background_url=self.idle_wallpaper_background or None,
+            logo_url=self.idle_wallpaper_logo or None,
+            show_clock=self.idle_wallpaper_show_clock,
+        )
 
     def _build_config_payload(self):
         minutes = flt(self.idle_wallpaper_minutes or 2.0)
@@ -88,7 +91,6 @@ class RestaurantSettings(Document):
         return {
             "pos_profile": self.pos_profile or "",
             "company": self.company or "",
-            "default_preset": self.default_preset or "Comer en el local",
             # Self-order
             "enable_self_order": cint(self.enable_self_order),
             "self_order_channels": self.self_order_channels or "Ambos canales",
@@ -138,27 +140,12 @@ class RestaurantSettings(Document):
             prof_doc.hide_images = 0 if cint(self.show_product_images) else 1
             prof_doc.disable_rounded_total = 0 if cint(self.enable_rounded_total) else 1
 
-            enabled_payments = payload["enabled_payments"]
-            if enabled_payments:
-                default_mop = payload["default_payment"]
-                prof_doc.set("payments", [])
-                for idx, mop in enumerate(enabled_payments):
-                    if frappe.db.exists("Mode of Payment", mop):
-                        prof_doc.append("payments", {
-                            "mode_of_payment": mop,
-                            "default": 1 if (mop == default_mop or (not default_mop and idx == 0)) else 0,
-                        })
+            set_profile_payments(prof_doc, payload["enabled_payments"], payload["default_payment"])
 
             prof_doc.save(ignore_permissions=True)
 
             pref_key = f"rpos_cfg_{self.pos_profile}"
-            raw_existing = frappe.db.get_default(pref_key)
-            existing = {}
-            if raw_existing:
-                try:
-                    existing = json.loads(raw_existing) if isinstance(raw_existing, str) else dict(raw_existing)
-                except Exception:
-                    existing = {}
+            existing = get_profile_preferences(self.pos_profile)
             existing.update(payload)
             frappe.db.set_default(pref_key, json.dumps(existing))
         else:
@@ -196,14 +183,7 @@ def load_profile_settings(pos_profile=None):
             "is_default": is_def,
         })
 
-    pref_key = f"rpos_cfg_{pos_profile}"
-    raw_pref = frappe.db.get_default(pref_key)
-    pref = {}
-    if raw_pref:
-        try:
-            pref = json.loads(raw_pref) if isinstance(raw_pref, str) else dict(raw_pref)
-        except Exception:
-            pref = {}
+    pref = get_profile_preferences(pos_profile)
 
     return {
         "company": prof_doc.company,

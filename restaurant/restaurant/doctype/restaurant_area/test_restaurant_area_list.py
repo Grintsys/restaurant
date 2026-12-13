@@ -5,7 +5,8 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant.location import get_locations
+from restaurant.tables.location import get_locations
+from restaurant.tables.table_management import get_map_context
 
 
 class TestRestaurantAreaList(FrappeTestCase):
@@ -96,12 +97,51 @@ class TestRestaurantAreaList(FrappeTestCase):
     def test_invalid_paging_parameters_are_rejected(self):
         for arguments in (
             {"start": -1}, {"start": 1.5}, {"start": True}, {"start": "bad"},
-            {"page_length": 0}, {"page_length": 51}, {"page_length": 2.5},
+            {"page_length": 0}, {"page_length": 2501}, {"page_length": 2.5},
             {"page_length": False}, {"search": "a" * 141}, {"search": {"unexpected": "value"}},
         ):
             with self.subTest(arguments=arguments):
                 with self.assertRaises(frappe.ValidationError):
                     get_locations(**arguments)
+
+    def sidebar_filter(self, fieldname, value, operator="="):
+        return frappe.as_json([["Restaurant Area", fieldname, operator, value]])
+
+    def test_sidebar_filter_by_status_narrows_the_list(self):
+        inactive = self.make_area("Inactiva " + self.suffix, status="Inactiva")
+        result = get_locations(search=self.suffix, page_length=2500, filters=self.sidebar_filter("status", "Inactiva"))
+        self.assertEqual([row.name for row in result["items"]], [inactive.name])
+
+    def test_sidebar_filter_by_branch_and_creator(self):
+        result = get_locations(page_length=2500, filters=frappe.as_json([
+            ["Restaurant Area", "branch", "=", self.branch],
+            ["Restaurant Area", "owner", "=", "Administrator"],
+        ]))
+        self.assertEqual(len(result["items"]), 25)
+
+    def test_sidebar_filter_value_is_data_not_sql(self):
+        result = get_locations(page_length=2500, filters=self.sidebar_filter("branch", "x' OR '1'='1"))
+        self.assertEqual(result["items"], [])
+
+    def test_unsafe_sidebar_filters_are_rejected(self):
+        for filters in (
+            [["Restaurant Area", "layout_json", "like", "%"]],
+            [["User", "name", "=", "Administrator"]],
+            [["Restaurant Area", "status", "in", "Activa"]],
+            [["Restaurant Area", "status", "=", {"nested": 1}]],
+            [["Restaurant Area", "status"]],
+            {"status": "Activa"},
+        ):
+            with self.subTest(filters=filters):
+                with self.assertRaises(frappe.ValidationError):
+                    get_locations(filters=frappe.as_json(filters))
+
+    def test_floor_map_only_offers_filtered_areas(self):
+        inactive = self.make_area("Mapa inactiva " + self.suffix, status="Inactiva")
+        context = get_map_context(self.areas[0].name, filters=self.sidebar_filter("status", "Inactiva"))
+        self.assertEqual({row["status"] for row in context["areas"]}, {"Inactiva"})
+        self.assertIn(inactive.name, [row["name"] for row in context["areas"]])
+        self.assertEqual(context["area"]["status"], "Inactiva")
 
     def test_guest_cannot_list(self):
         frappe.set_user("Guest")

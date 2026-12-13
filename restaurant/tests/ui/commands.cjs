@@ -26,7 +26,7 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         const errors = [];
         page.on("pageerror", error => errors.push(error.message));
         const api = args => page.evaluate(async args => {
-            const response = await frappe.call({ method: "restaurant.commands.get_commands", args });
+            const response = await frappe.call({ method: "restaurant.pos_settings.commands.get_commands", args });
             return response.message.items;
         }, args);
         const modal = () => page.locator(".modal:visible").last();
@@ -35,18 +35,18 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         await page.locator('[data-action="tickets"]').waitFor({ state: "visible" });
         await page.locator('[data-action="tickets"]').click();
         await page.waitForURL("**/app/restaurant-commands");
-        await page.getByRole("button", { name: "Nueva comanda", exact: true }).waitFor();
+        await page.getByRole("button", { name: "Agregar Comanda", exact: true }).waitFor();
         assert.deepEqual(await api({ search: credentials.prefix }), []);
         assert(await page.locator("body").evaluate(node => node.classList.contains("restaurant-theme-context")));
 
         // Cancel creates no document.
-        await page.getByRole("button", { name: "Nueva comanda", exact: true }).click();
+        await page.getByRole("button", { name: "Agregar Comanda", exact: true }).click();
         await field(modal(), "command_name").fill(credentials.prefix + " cancelada");
         await modal().getByRole("button", { name: "Cancelar", exact: true }).click();
         assert.deepEqual(await api({ search: credentials.prefix }), []);
 
         const create = async (label, selectedGroups) => {
-            await page.getByRole("button", { name: "Nueva comanda", exact: true }).click();
+            await page.getByRole("button", { name: "Agregar Comanda", exact: true }).click();
             const dialog = modal();
             await field(dialog, "command_name").fill(label);
             await field(dialog, "branch").fill(credentials.branch);
@@ -86,7 +86,7 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         await page.waitForFunction(label => [...document.querySelectorAll(".rc-table tbody tr")].some(row => row.textContent.includes(label) && row.textContent.includes("Inactiva")), credentials.prefix + " Cocina");
         await page.screenshot({ path: path.join(output, "comandas-escritorio.png"), fullPage: true });
 
-        await page.getByRole("button", { name: "Nueva comanda", exact: true }).click();
+        await page.getByRole("button", { name: "Agregar Comanda", exact: true }).click();
         dialog = modal();
         await field(dialog, "command_name").fill(credentials.prefix + " sin grupos");
         await field(dialog, "branch").fill(credentials.branch);
@@ -101,7 +101,7 @@ const { chromium } = require(process.env.LEAF_PLAYWRIGHT_MODULE || "playwright")
         assert.equal((await api({ search: credentials.prefix })).length, 2);
 
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.getByRole("button", { name: "Nueva comanda", exact: true }).click();
+        await page.getByRole("button", { name: "Agregar Comanda", exact: true }).click();
         dialog = modal();
         await dialog.getByPlaceholder("Buscar grupo", { exact: true }).fill(credentials.groups[0]);
         assert.equal(await dialog.locator('.rc-group-list input[type="checkbox"]').count(), 1);

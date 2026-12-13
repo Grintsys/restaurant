@@ -45,6 +45,7 @@
 
 /* Cards */
 .rd-card {
+    min-width: 0;
     background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px;
     transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
@@ -84,7 +85,7 @@
     background: var(--rd-soft); color: var(--rd-green-dark); border: 1px solid var(--rd-line);
 }
 .rd-badge.is-neutral { background: var(--control-bg); color: var(--text-muted); border-color: var(--border-color); }
-.rd-badge.is-warning { background: #fff4e5; color: #b25e00; border-color: #ffd8a8; }
+.rd-badge.is-warning { background: #fff4e5; color: #8a4700; border-color: #ffd8a8; }
 .rd-kpi-bar { position: absolute; left: 16px; right: 16px; bottom: 10px; height: 5px; border-radius: 4px; background: var(--control-bg); }
 .rd-kpi-bar i {
     display: block; height: 100%; width: 0; border-radius: 4px;
@@ -93,14 +94,15 @@
 
 /* Shortcuts */
 .rd-shortcut { display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; }
-.rd-shortcut:focus-visible { outline: none; border-color: var(--rd-tone); box-shadow: 0 0 0 3px var(--rd-soft); }
+.rd-shortcut:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; border-color: var(--rd-tone); }
 .rd-shortcut strong { display: block; color: var(--rd-heading); }
 .rd-shortcut small { color: var(--text-muted); }
 
 /* Layout rows */
-.rd-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
-.rd-row-even { grid-template-columns: 1fr 1fr; }
-.rd-chart { min-height: 250px; }
+.rd-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.rd-row-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.rd-chart { min-height: 250px; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.rd-chart svg { max-width: 100%; }
 .rd-peak {
     flex: none; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; color: #fff;
     background: linear-gradient(90deg, var(--rd-navy), var(--rd-green));
@@ -160,14 +162,14 @@
 .rd-dot.is-cancelled { background: var(--rd-red); }
 
 /* Tables */
-.rd-table-wrap { overflow-x: auto; }
+.rd-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
 .rd-table { margin-bottom: 0; min-width: 480px; }
 .rd-table th { color: var(--rd-heading); font-size: 12px; background: var(--control-bg); }
 .rd-table td { vertical-align: middle !important; }
 .rd-row-delayed td { background: rgba(217, 58, 58, .06); }
 .rd-state { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 .rd-state.is-success { background: var(--rd-soft); color: var(--rd-green-dark); }
-.rd-state.is-warning { background: #fff4e5; color: #b25e00; }
+.rd-state.is-warning { background: #fff4e5; color: #8a4700; }
 .rd-state.is-danger { background: #fdecec; color: #c0262d; }
 .rd-state.is-danger::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: rd-pulse 1.2s infinite; }
 .rd-empty { color: var(--text-muted); text-align: center; padding: 24px !important; }
@@ -180,11 +182,21 @@
 @media (prefers-reduced-motion: reduce) {
     .rd-page *, .rd-page *::before { animation: none !important; transition: none !important; }
 }
-@media (max-width: 1200px) { .rd-row { grid-template-columns: 1fr; } }
+@media (max-width: 1200px) { .rd-row { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 768px) {
     .rd-kpis, .rd-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .rd-row-even { grid-template-columns: 1fr; }
+    .rd-row-even { grid-template-columns: minmax(0, 1fr); }
     .rd-hero { padding: 20px; }
     .rd-hero-sales { text-align: left; }
 }
-@media (max-width: 480px) { .rd-kpis, .rd-shortcuts { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+    .rd-kpis, .rd-shortcuts { grid-template-columns: minmax(0, 1fr); }
+    .rd-card-head { flex-wrap: wrap; }
+    .rd-page { padding: 12px 4px 24px; max-width: 100%; overflow-x: clip; }
+    .rd-card { padding: 12px; }
+    .rd-table-wrap { display: block; width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .rd-table { min-width: 0; font-size: 12px; }
+    .rd-table th, .rd-table td { padding: 6px 8px; }
+    .rd-chart-card .frappe-chart,
+    .rd-chart-card .chart-container { max-width: 100%; overflow-x: auto; }
+}

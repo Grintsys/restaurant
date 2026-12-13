@@ -1,0 +1,612 @@
+/* Restaurant POS styles, part of restaurant_pos.bundle.scss: POS dialogs: dish options, actions, order type, menu, notes, forms, receipts and commands. */
+/* White POS Modals */
+.rpos-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    background: rgba(15, 23, 42, 0.48);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.rpos-modal {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    overflow: hidden;
+}
+
+.rpos-modal-header {
+    padding: 14px 18px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.rpos-modal-header h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.rpos-modal-body {
+    padding: 18px;
+    background: #ffffff;
+    color: #0f172a;
+    overflow-y: auto;
+}
+
+.rpos-modal-footer {
+    padding: 12px 18px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.rpos-btn-primary {
+    background: #1898e8;
+    color: #ffffff;
+    border: 1px solid #0c7fc7;
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+}
+
+.rpos-btn-primary:hover {
+    background: #0c7fc7;
+}
+
+.rpos-btn-primary:active {
+    transform: translateY(1px);
+}
+
+.rpos-btn-soft {
+    background: #f3f4f6;
+    color: #1f2937;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 8px 15px;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+}
+
+.rpos-btn-soft:hover {
+    background: #e5e7eb;
+    border-color: #9ca3af;
+    color: #111827;
+}
+
+.rpos-btn-soft:active {
+    background: #d1d5db;
+    transform: translateY(1px);
+}
+
+.rpos-btn-green {
+    background: #1898e8;
+    color: #ffffff;
+    border: 1px solid #0c7fc7;
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rpos-btn-green:hover {
+    background: #0c7fc7;
+}
+
+.rpos-btn-secondary {
+    background: #dc2626;
+    color: #ffffff;
+    border: 1px solid #b91c1c;
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rpos-btn-secondary:hover {
+    background: #b91c1c;
+}
+
+/* Option Chips & Extras inside Dish Modal */
+.rpos-opt-group {
+    margin-bottom: 16px;
+}
+
+.rpos-opt-group-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rpos-opt-group-badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.rpos-opt-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.rpos-opt-btn {
+    background: #f8fafc;
+    color: #0f172a;
+    border: 2px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 9px 14px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rpos-opt-btn:hover {
+    background: #f1f5f9;
+}
+
+.rpos-opt-btn.is-selected {
+    background: #e0f2fe;
+    border-color: #1898e8;
+    color: #0c4a6e;
+}
+
+.rpos-opt-extra-pill {
+    background: #7dd3fc;
+    color: #082f49;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+/* Actions 4x2 Grid Modal - Enhanced Larger Size */
+.rpos-modal-actions-lg {
+    max-width: 1040px !important;
+    border-radius: 14px;
+}
+
+.rpos-modal-actions-lg .rpos-modal-header {
+    padding: 18px 24px;
+}
+
+.rpos-modal-actions-lg .rpos-modal-header h3 {
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.rpos-modal-actions-lg .rpos-modal-body {
+    padding: 24px;
+}
+
+.rpos-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+}
+
+.rpos-action-tile {
+    background: #f8fafc;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    height: 155px;
+    padding: 20px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.rpos-action-tile:hover {
+    background: #edf2f7;
+    border-color: #94a3b8;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.rpos-action-icon {
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rpos-action-icon svg {
+    width: 38px;
+    height: 38px;
+}
+
+.rpos-action-guest-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background: #475569;
+    color: #ffffff;
+    font-size: 19px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rpos-action-cancel-bar {
+    width: 100%;
+    margin-top: 22px;
+    height: 60px;
+    border: 1px solid #dc2626;
+    border-radius: 12px;
+    background: #e04f53;
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(220, 38, 38, 0.25);
+    transition: background 0.12s ease, filter 0.12s ease;
+}
+
+.rpos-action-cancel-bar:hover {
+    background: #dc2626;
+    filter: brightness(0.96);
+}
+
+.rpos-action-cancel-bar svg {
+    width: 22px;
+    height: 22px;
+}
+
+/* Preset Modal (Comer en el local / Para llevar / Entrega) */
+.rpos-preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 0;
+}
+
+.rpos-preset-row {
+    width: 100%;
+    border-radius: 8px;
+    padding: 16px 20px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #0f172a;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: filter 0.12s ease, transform 0.08s ease, box-shadow 0.12s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.rpos-preset-row:hover {
+    filter: brightness(0.96);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.08);
+}
+
+.rpos-preset-row.is-active {
+    font-weight: 700;
+    box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.8), 0 3px 6px rgba(0, 0, 0, 0.1);
+}
+
+.rpos-preset-chevron {
+    font-size: 20px;
+    font-weight: 700;
+    color: #334155;
+    line-height: 1;
+}
+
+/* Hamburger POS Menu 3x2 Grid Modal */
+.rpos-pos-menu-header {
+    padding: 12px 18px;
+}
+
+.rpos-menu-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.rpos-menu-status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #9ca3af;
+}
+
+.rpos-menu-status-dot.is-online {
+    background: #22c55e;
+}
+
+.rpos-pos-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+}
+
+.rpos-pos-menu-tile {
+    background: #f3f4f6;
+    color: #1f2937;
+    border: 1px solid #e5e7eb;
+    border-radius: 7px;
+    height: 108px;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.rpos-pos-menu-tile:hover {
+    background: #e5e7eb;
+    border-color: #d1d5db;
+}
+
+.rpos-pos-menu-icon {
+    color: #4b5563;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rpos-pos-menu-tile.is-danger {
+    background: #ef5350;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+
+.rpos-pos-menu-tile.is-danger .rpos-pos-menu-icon {
+    color: #ffffff;
+}
+
+.rpos-pos-menu-tile.is-danger:hover {
+    background: #dc2626;
+}
+
+/* Optional Dark Mode toggle from Hamburger Menu */
+.rpos-shell.is-dark-mode {
+    background: #0f172a;
+    color: #f8fafc;
+}
+
+.rpos-shell.is-dark-mode .rpos-topbar,
+.rpos-shell.is-dark-mode .rpos-subbar,
+.rpos-shell.is-dark-mode .rpos-ticket-pane,
+.rpos-shell.is-dark-mode .rpos-totals-box,
+.rpos-shell.is-dark-mode .rpos-controls-grid,
+.rpos-shell.is-dark-mode .rpos-numpad,
+.rpos-shell.is-dark-mode .rpos-bottom-actions,
+.rpos-shell.is-dark-mode .rpos-orders-main,
+.rpos-shell.is-dark-mode .rpos-orders-toolbar {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f8fafc;
+}
+
+.rpos-shell.is-dark-mode .rpos-brand-title,
+.rpos-shell.is-dark-mode .rpos-line-main,
+.rpos-shell.is-dark-mode .rpos-line-qty,
+.rpos-shell.is-dark-mode .rpos-totals-row.is-grand {
+    color: #f8fafc;
+}
+
+.rpos-shell.is-dark-mode .rpos-catalog-pane {
+    background: #0f172a;
+}
+
+/* Note Quick Tags */
+.rpos-note-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.rpos-note-tag {
+    border: 0;
+    border-radius: 5px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #ffffff;
+}
+
+/* Form fields inside POS modals */
+.rpos-field {
+    margin-bottom: 12px;
+}
+
+.rpos-field label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 4px;
+}
+
+.rpos-field input,
+.rpos-field select,
+.rpos-field textarea {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    color: #0f172a;
+    padding: 8px 12px;
+    font-size: 13.5px;
+}
+
+.rpos-field input:focus,
+.rpos-field select:focus,
+.rpos-field textarea:focus {
+    outline: none;
+    border-color: #1898e8;
+}
+
+/* Printable Pre-cuenta & SAR Invoice Receipt */
+.rpos-receipt-paper {
+    background: #ffffff;
+    color: #0f172a;
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 12.5px;
+    line-height: 1.45;
+    max-width: 380px;
+    margin: 0 auto;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.rpos-receipt-paper h4 {
+    margin: 0 0 4px;
+    text-align: center;
+    font-weight: 800;
+    font-size: 15px;
+    color: #0f172a;
+}
+
+.rpos-receipt-hr {
+    border-top: 1px dashed #64748b;
+    margin: 8px 0;
+}
+
+/* Comandar button and station printer tiles */
+.rpos-ctrl-btn.is-command {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #1e293b;
+}
+
+.rpos-ctrl-btn.is-command.has-pending {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+}
+
+.rpos-command-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+}
+
+.rpos-command-tile {
+    background: #ffffff;
+    color: #3f3f46;
+    border: 0;
+    border-radius: 10px;
+    min-height: 140px;
+    padding: 16px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.rpos-command-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
+}
+
+.rpos-command-tile[data-empty] {
+    opacity: 0.55;
+}
+
+.rpos-command-icon {
+    color: #3f3f46;
+}
+
+.rpos-command-label {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.25;
+}
+
+.rpos-command-count {
+    font-size: 11.5px;
+    color: #16a34a;
+    font-weight: 700;
+}
+
+@media (max-width: 960px) {
+    .rpos-caja-body {
+        grid-template-columns: 340px minmax(0, 1fr);
+    }
+
+    .rpos-orders-view {
+        grid-template-columns: 1fr;
+    }
+}
+

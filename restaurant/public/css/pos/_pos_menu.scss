@@ -1,0 +1,184 @@
+/* Restaurant POS styles, part of restaurant_pos.bundle.scss: settings, idle screen and large scrollbars. */
+/* POS Settings & Wallpaper Modal */
+
+
+
+
+
+/* Fullscreen Idle Screensaver / Wallpaper */
+.rpos-idle-screensaver {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    animation: rposFadeIn 0.3s ease;
+    background-color: #0f172a;
+}
+
+.rpos-idle-screensaver.is-fading-out {
+    animation: rposFadeOut 0.25s ease forwards;
+}
+
+@keyframes rposFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes rposFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+.rpos-idle-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 30px 36px 36px 36px;
+    box-sizing: border-box;
+    position: relative;
+}
+
+.rpos-idle-top {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+}
+
+.rpos-idle-clock-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    user-select: none;
+}
+
+.rpos-idle-time {
+    font-size: 34px;
+    font-weight: 500;
+    color: #1e293b;
+    letter-spacing: -0.5px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.rpos-idle-date-box {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+}
+
+.rpos-idle-day {
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+    line-height: 1.2;
+    text-transform: lowercase;
+}
+
+.rpos-idle-date {
+    font-size: 13px;
+    font-weight: 500;
+    color: #475569;
+    line-height: 1.2;
+}
+
+.rpos-idle-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.rpos-idle-logo {
+    max-width: 360px;
+    max-height: 220px;
+    object-fit: contain;
+    filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.22));
+    transition: transform 0.3s ease;
+}
+
+.rpos-idle-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 30px 48px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    border-radius: 20px;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.15);
+}
+
+.rpos-idle-badge .rpos-brand-leaf svg {
+    width: 64px;
+    height: 64px;
+}
+
+.rpos-idle-brand-title {
+    font-size: 28px;
+    font-weight: 800;
+    color: #1e293b;
+    margin: 0;
+    letter-spacing: 1px;
+}
+
+.rpos-idle-footer {
+    display: flex;
+    justify-content: center;
+}
+
+.rpos-idle-prompt {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 24px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(8px);
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    animation: rposPulse 2.5s infinite ease-in-out;
+}
+
+@keyframes rposPulse {
+    0%, 100% { opacity: 0.85; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.02); }
+}
+
+
+
+
+/* Large Touch Scrollbars mode from Restaurant Settings */
+.rpos-shell.is-large-scrollbars *::-webkit-scrollbar {
+    width: 18px;
+    height: 18px;
+}
+
+.rpos-shell.is-large-scrollbars *::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 9px;
+}
+
+.rpos-shell.is-large-scrollbars *::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 9px;
+    border: 3px solid #f1f5f9;
+}
+
+.rpos-shell.is-large-scrollbars *::-webkit-scrollbar-thumb:hover {
+    background: #2f8500;
+}
+

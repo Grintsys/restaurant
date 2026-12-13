@@ -7,7 +7,7 @@ frappe.ui.form.on("Restaurant Order", {
         const indicatorColor = status === "Facturada" ? "green" : (status === "Cancelada" ? "red" : "blue");
         frm.page.set_indicator(__(status), indicatorColor);
 
-        // Acciones principales inspiradas en Odoo POS Órdenes
+        // Main actions of the order form
         frm.add_custom_button(__("Abrir en Punto de Venta"), () => {
             frappe.route_options = { order_name: frm.doc.name };
             frappe.set_route("restaurant-pos");

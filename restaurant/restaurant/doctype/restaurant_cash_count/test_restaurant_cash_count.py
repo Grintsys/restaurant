@@ -112,7 +112,7 @@ class TestRestaurantCashCount(FrappeTestCase):
         }
 
     def test_recalculate_balanced_count_ignores_tampered_totals(self):
-        from restaurant.cash_count import DEFAULT_HNL_DENOMINATIONS, recalculate_cash_count_doc
+        from restaurant.cash.cash_count import DEFAULT_HNL_DENOMINATIONS, recalculate_cash_count_doc
 
         self.assertTrue(all(d[0] == "Billete" for d in DEFAULT_HNL_DENOMINATIONS))
 
@@ -155,7 +155,7 @@ class TestRestaurantCashCount(FrappeTestCase):
             "reference_note": "1 transferencia",
         })
 
-        with patch("restaurant.cash_count.build_cash_count_snapshot", return_value=self._build_mock_snapshot()):
+        with patch("restaurant.cash.cash_count.build_cash_count_snapshot", return_value=self._build_mock_snapshot()):
             recalculate_cash_count_doc(doc, use_denomination_cash_total=True)
 
         self.assertEqual(doc.cash_bills_total, 1350.0)
@@ -169,7 +169,7 @@ class TestRestaurantCashCount(FrappeTestCase):
         self.assertEqual(doc.cash_movements[1].note, "Compra de hielo")
 
     def test_recalculate_shortage_and_surplus_statuses(self):
-        from restaurant.cash_count import recalculate_cash_count_doc
+        from restaurant.cash.cash_count import recalculate_cash_count_doc
 
         snapshot = self._build_mock_snapshot()
 
@@ -191,7 +191,7 @@ class TestRestaurantCashCount(FrappeTestCase):
         shortage_doc.append("payment_methods", {"mode_of_payment": "Tarjeta", "counted_amount": 350.0})
         shortage_doc.append("payment_methods", {"mode_of_payment": "Transferencia Bancaria", "counted_amount": 150.0})
 
-        with patch("restaurant.cash_count.build_cash_count_snapshot", return_value=snapshot):
+        with patch("restaurant.cash.cash_count.build_cash_count_snapshot", return_value=snapshot):
             recalculate_cash_count_doc(shortage_doc, use_denomination_cash_total=True)
 
         self.assertEqual(shortage_doc.cash_counted_total, 1200.0)
@@ -216,7 +216,7 @@ class TestRestaurantCashCount(FrappeTestCase):
         surplus_doc.append("payment_methods", {"mode_of_payment": "Tarjeta", "counted_amount": 350.0})
         surplus_doc.append("payment_methods", {"mode_of_payment": "Transferencia Bancaria", "counted_amount": 150.0})
 
-        with patch("restaurant.cash_count.build_cash_count_snapshot", return_value=snapshot):
+        with patch("restaurant.cash.cash_count.build_cash_count_snapshot", return_value=snapshot):
             recalculate_cash_count_doc(surplus_doc, use_denomination_cash_total=True)
 
         self.assertEqual(surplus_doc.cash_counted_total, 1600.0)
@@ -224,7 +224,7 @@ class TestRestaurantCashCount(FrappeTestCase):
         self.assertEqual(surplus_doc.status, "Sobrante")
 
     def test_close_linked_pos_shift_passes_counted_amounts(self):
-        from restaurant.cash_count import close_linked_pos_shift_from_count
+        from restaurant.cash.cash_count import close_linked_pos_shift_from_count
 
         doc = frappe.new_doc("Restaurant Cash Count")
         doc.pos_opening_shift = "POSA-OS-TEST-0001"
@@ -232,7 +232,7 @@ class TestRestaurantCashCount(FrappeTestCase):
         doc.append("payment_methods", {"mode_of_payment": "Tarjeta", "counted_amount": 350.0})
 
         with patch(
-            "restaurant.cash_count.close_pos_shift",
+            "restaurant.cash.cash_count.close_pos_shift",
             return_value={"closed": True, "pos_closing_shift": "POSA-CS-TEST-0001"},
         ) as mocked_close:
             res = close_linked_pos_shift_from_count(doc)
@@ -258,7 +258,7 @@ class TestRestaurantCashCount(FrappeTestCase):
                 doc.on_cancel()
 
     def test_doctypes_and_print_formats_exist_and_render(self):
-        from restaurant.cash_count import PRINT_FORMAT_LETTER, PRINT_FORMAT_TICKET
+        from restaurant.cash.cash_count import PRINT_FORMAT_LETTER, PRINT_FORMAT_TICKET
 
         for doctype_name in (
             "Restaurant Cash Count",
@@ -331,7 +331,7 @@ class TestRestaurantCashCount(FrappeTestCase):
             self.assertNotIn("Referencia / Lote", html)
 
     def test_payment_details_sum_into_methods_and_classify_system_modes(self):
-        from restaurant.cash_count import _classify_payment_method, recalculate_cash_count_doc
+        from restaurant.cash.cash_count import _classify_payment_method, recalculate_cash_count_doc
 
         self.assertEqual(_classify_payment_method("Efectivo", "Cash", "Efectivo"), "cash")
         self.assertEqual(_classify_payment_method("Tarjetas de credito", "Bank", "Efectivo"), "card")
@@ -383,7 +383,7 @@ class TestRestaurantCashCount(FrappeTestCase):
             "amount": 150.0,
         })
 
-        with patch("restaurant.cash_count.build_cash_count_snapshot", return_value=self._build_mock_snapshot()):
+        with patch("restaurant.cash.cash_count.build_cash_count_snapshot", return_value=self._build_mock_snapshot()):
             recalculate_cash_count_doc(doc, use_denomination_cash_total=True)
 
         by_mop = {m.mode_of_payment: m for m in doc.payment_methods}

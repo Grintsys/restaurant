@@ -31,12 +31,6 @@ const CATALOG_ITEMS = {
 		{ subtype: "decor_restroom", label: "Señal baños", width: 64, height: 64 },
 		{ subtype: "decor_label", label: "Texto de zona", width: 120, height: 42 },
 	],
-	backgrounds: [
-		{ value: "Madera cálida", label: "Madera cálida", css: "bg-warm-wood" },
-		{ value: "Cerámica clara", label: "Cerámica clara", css: "bg-light-tile" },
-		{ value: "Madera gris", label: "Madera gris", css: "bg-grey-wood" },
-		{ value: "Césped", label: "Césped", css: "bg-grass" },
-	],
 };
 
 class RestaurantTableMapPage {
@@ -46,9 +40,16 @@ class RestaurantTableMapPage {
 		this.page = frappe.ui.make_app_page({
 			parent: wrapper,
 			title: "Mapa de Mesas",
-			single_column: true,
+			single_column: false,
 		});
 		this.root = $(frappe.render_template("restaurant_table_map")).appendTo(this.page.body)[0];
+		frappe.restaurant_list.setupPageHead({
+			page: this.page,
+			doctype: "Restaurant Area",
+			viewLabel: "Vista de mapa",
+			viewIcon: "map",
+			onRefresh: () => this.confirmDiscard(() => this.loadContext(this.area ? this.area.name : null)),
+		});
 		this.mode = "design";
 		this.activeModalTab = "tables";
 		this.modalOpen = false;
@@ -60,6 +61,7 @@ class RestaurantTableMapPage {
 		this.area = null;
 		this.permissions = {};
 		this.dragState = null;
+		this.listFilters = [];
 
 		this.root.addEventListener("click", (event) => this.handleClick(event));
 		this.root.addEventListener("change", (event) => this.handleChange(event));
@@ -73,15 +75,34 @@ class RestaurantTableMapPage {
 		return frappe.utils.escape_html(String(value == null ? "" : value));
 	}
 
-	backgroundClass(bgName) {
-		const found = CATALOG_ITEMS.backgrounds.find((item) => item.value === bgName);
-		return found ? found.css : "bg-warm-wood";
-	}
-
 	async show() {
 		const route = frappe.get_route();
 		const requestedArea = route[1] || (this.area ? this.area.name : null);
+		this.ensureSidebar();
 		await this.loadContext(requestedArea);
+	}
+
+	confirmDiscard(apply) {
+		if (this.dirty) {
+			frappe.confirm("Tienes cambios sin guardar en el mapa. ¿Continuar y descartarlos?", apply);
+		} else {
+			apply();
+		}
+	}
+
+	ensureSidebar() {
+		if (!this.sidebarReady) {
+			// Native "Filter By" sidebar: it narrows the areas offered in the area selector.
+			this.sidebarReady = frappe.restaurant_list.mountSidebar({
+				page: this.page,
+				doctype: "Restaurant Area",
+				onChange: (filters) => this.confirmDiscard(() => {
+					this.listFilters = filters;
+					this.loadContext(this.area ? this.area.name : null);
+				}),
+			});
+		}
+		return this.sidebarReady;
 	}
 
 	async loadContext(areaName = null) {
@@ -90,8 +111,8 @@ class RestaurantTableMapPage {
 			: '<div class="rtm-empty-state" role="status">Cargando mapa de mesas…</div>';
 		try {
 			const res = await frappe.call({
-				method: "restaurant.table_management.get_map_context",
-				args: { area_name: areaName },
+				method: "restaurant.tables.table_management.get_map_context",
+				args: { area_name: areaName, filters: JSON.stringify(this.listFilters) },
 			});
 			const data = res.message || {};
 			this.areas = data.areas || [];
@@ -131,15 +152,12 @@ class RestaurantTableMapPage {
 	render() {
 		if (!this.areas.length || !this.area) {
 			this.root.innerHTML = `
-				<header class="rtm-header">
-					<div class="rtm-title-group">
-						<button type="button" class="rtm-back-btn" data-action="back-workspace" aria-label="Volver al restaurante">${this.iconSvg("back")}</button>
-						<h1>Mapa de Mesas</h1>
-					</div>
-				</header>
 				<div class="rtm-empty-state">
+					${this.listFilters.length ? `
+					<h2>No hay áreas con estos filtros</h2>
+					<p>Quita los filtros del panel izquierdo para ver todas las áreas.</p>` : `
 					<h2>Aún no hay áreas registradas</h2>
-					<p>Crea primero un área o salón (por ejemplo, Salón Principal o Terraza) para diseñar su mapa de mesas.</p>
+					<p>Crea primero un área o salón (por ejemplo, Salón Principal o Terraza) para diseñar su mapa de mesas.</p>`}
 					${this.permissions.can_create_area ? '<button type="button" class="rtm-btn rtm-btn-sky" data-action="new-area">+ NUEVA ÁREA</button>' : ""}
 				</div>
 			`;
@@ -157,8 +175,6 @@ class RestaurantTableMapPage {
 		this.root.innerHTML = `
 			<header class="rtm-header">
 				<div class="rtm-title-group">
-					<button type="button" class="rtm-back-btn" data-action="back-workspace" aria-label="Volver al restaurante" title="Volver al panel de Restaurante">${this.iconSvg("back")}</button>
-					<h1>Mapa de Mesas</h1>
 					<div class="rtm-status-counters" aria-label="Resumen de estado de mesas">
 						<span class="rtm-counter-pill" title="Mesas disponibles"><span class="rtm-counter-dot" style="background:#22c55e"></span>${counts.Disponible} disponibles</span>
 						<span class="rtm-counter-pill" title="Mesas ocupadas"><span class="rtm-counter-dot" style="background:#15803d"></span>${counts.Ocupada} ocupadas</span>
@@ -220,14 +236,14 @@ class RestaurantTableMapPage {
 				</div>
 
 				<div class="rtm-canvas-wrap">
-					<div class="rtm-canvas ${this.backgroundClass(this.area.floor_background)}" data-role="canvas">
+					<div class="rtm-canvas ${frappe.restaurant_floor.cssClass(this.area.floor_background)}" style="${frappe.restaurant_floor.imageStyle(this.area.floor_background, this.area.floor_image)}" data-role="canvas">
 						${this.elements.map((el) => this.renderCanvasElement(el, canEdit)).join("")}
 					</div>
 				</div>
 			</div>
 
 			<div class="rtm-footer-bar">
-				<span>Área activa: <strong>${this.escape(this.area.area_name)}</strong> · Sucursal: <strong>${this.escape(this.area.branch)}</strong> · Fondo: <strong>${this.escape(this.area.floor_background || "Madera cálida")}</strong></span>
+				<span>Área activa: <strong>${this.escape(this.area.area_name)}</strong> · Sucursal: <strong>${this.escape(this.area.branch)}</strong> · Fondo: <strong>${this.escape(this.area.floor_background || frappe.restaurant_floor.DEFAULT)}</strong></span>
 				<span>${this.dirty ? "● Cambios pendientes de guardar" : "✓ Diseño sincronizado"}</span>
 			</div>
 
@@ -275,7 +291,7 @@ class RestaurantTableMapPage {
 					</div>
 				` : ""}
 				<div class="rtm-element-art" style="transform:rotate(${Number(el.rotation) || 0}deg)">
-					${this.elementArtwork(el.subtype, el.label)}
+					${frappe.restaurant_floor.artwork(el.subtype, el.label)}
 				</div>
 				${overlayHtml}
 			</div>
@@ -292,17 +308,17 @@ class RestaurantTableMapPage {
 		const currentTab = this.activeModalTab || "tables";
 		let gridContent = "";
 		if (currentTab === "backgrounds") {
-			gridContent = CATALOG_ITEMS.backgrounds.map((bg) => `
+			gridContent = frappe.restaurant_floor.backgrounds.map((bg) => `
 				<button type="button" class="rtm-catalog-item ${this.area.floor_background === bg.value ? "is-selected" : ""}" data-action="choose-background" data-bg="${this.escape(bg.value)}">
-					<div class="rtm-bg-swatch rtm-canvas ${bg.css}" style="min-width:0;height:78px"></div>
-					<span>${this.escape(bg.label)}</span>
+					<div class="rtm-bg-swatch rtm-canvas ${bg.css}" style="min-width:0;height:78px;${frappe.restaurant_floor.imageStyle(bg.value, this.area.floor_image)}"></div>
+					<span>${this.escape(bg.value)}</span>
 				</button>
 			`).join("");
 		} else {
 			const list = CATALOG_ITEMS[currentTab] || [];
 			gridContent = list.map((item) => `
 				<button type="button" class="rtm-catalog-item" data-action="add-catalog-item" data-category="${this.escape(currentTab)}" data-subtype="${this.escape(item.subtype)}">
-					<div class="rtm-catalog-thumb">${this.elementArtwork(item.subtype, "Zona")}</div>
+					<div class="rtm-catalog-thumb">${frappe.restaurant_floor.artwork(item.subtype, "Zona")}</div>
 					<span>${this.escape(item.label)}</span>
 				</button>
 			`).join("");
@@ -335,135 +351,11 @@ class RestaurantTableMapPage {
 
 	iconSvg(name) {
 		const paths = {
-			back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
 			trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6v14h12V6"/>',
 			refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',
 			save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/>',
 		};
 		return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px">${paths[name] || ""}</svg>`;
-	}
-
-	elementArtwork(subtype, customLabel = "Zona") {
-		switch (subtype) {
-			case "table_square_wood":
-				return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-					<rect x="4" y="4" width="92" height="92" rx="5" fill="#c88a4b" stroke="#8c5828" stroke-width="3"/>
-					<line x1="6" y1="26" x2="94" y2="26" stroke="#b07339" stroke-width="1.5"/>
-					<line x1="6" y1="50" x2="94" y2="50" stroke="#b07339" stroke-width="1.5"/>
-					<line x1="6" y1="74" x2="94" y2="74" stroke="#b07339" stroke-width="1.5"/>
-				</svg>`;
-			case "table_round_wood":
-				return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-					<circle cx="50" cy="50" r="45" fill="#cf8f3f" stroke="#8c5828" stroke-width="3"/>
-					<circle cx="50" cy="50" r="38" fill="none" stroke="#b5772d" stroke-width="1.4" opacity=".65"/>
-				</svg>`;
-			case "table_rect_wood":
-				return `<svg viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
-					<rect x="4" y="5" width="132" height="80" rx="6" fill="#c88a4b" stroke="#8c5828" stroke-width="3"/>
-					<line x1="6" y1="28" x2="134" y2="28" stroke="#b07339" stroke-width="1.5"/>
-					<line x1="6" y1="50" x2="134" y2="50" stroke="#b07339" stroke-width="1.5"/>
-					<line x1="6" y1="68" x2="134" y2="68" stroke="#b07339" stroke-width="1.5"/>
-				</svg>`;
-			case "table_oval_wood":
-				return `<svg viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
-					<rect x="4" y="6" width="132" height="78" rx="39" fill="#cf8f3f" stroke="#8c5828" stroke-width="3"/>
-					<rect x="14" y="14" width="112" height="62" rx="31" fill="none" stroke="#b5772d" stroke-width="1.5"/>
-				</svg>`;
-			case "table_court_blue":
-				return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-					<rect x="3" y="3" width="94" height="94" rx="4" fill="#5da6db" stroke="#296fa3" stroke-width="3"/>
-					<rect x="10" y="14" width="80" height="72" fill="none" stroke="#fff" stroke-width="1.8"/>
-					<line x1="50" y1="14" x2="50" y2="86" stroke="#fff" stroke-width="1.6"/>
-					<line x1="3" y1="50" x2="97" y2="50" stroke="#1e3a5f" stroke-width="2"/>
-				</svg>`;
-			case "table_court_soccer":
-				return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-					<rect x="3" y="3" width="94" height="94" rx="4" fill="#1aa31a" stroke="#0f690f" stroke-width="3"/>
-					<rect x="8" y="8" width="84" height="84" fill="none" stroke="#fff" stroke-width="1.8"/>
-					<line x1="8" y1="50" x2="92" y2="50" stroke="#fff" stroke-width="1.8"/>
-					<circle cx="50" cy="50" r="14" fill="none" stroke="#fff" stroke-width="1.8"/>
-					<rect x="28" y="8" width="44" height="16" fill="none" stroke="#fff" stroke-width="1.6"/>
-					<rect x="28" y="76" width="44" height="16" fill="none" stroke="#fff" stroke-width="1.6"/>
-				</svg>`;
-			case "table_court_basket":
-				return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-					<rect x="3" y="3" width="94" height="94" rx="4" fill="#f3a847" stroke="#b96d16" stroke-width="3"/>
-					<rect x="8" y="8" width="84" height="84" fill="none" stroke="#fff" stroke-width="1.8"/>
-					<line x1="8" y1="50" x2="92" y2="50" stroke="#fff" stroke-width="1.8"/>
-					<circle cx="50" cy="50" r="12" fill="#d97724" stroke="#fff" stroke-width="1.8"/>
-					<path d="M22 8 A28 28 0 0 0 78 8" fill="none" stroke="#fff" stroke-width="1.6"/>
-					<path d="M22 92 A28 28 0 0 1 78 92" fill="none" stroke="#fff" stroke-width="1.6"/>
-				</svg>`;
-			case "chair_wood":
-				return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
-					<path d="M10 12 Q30 4 50 12 L48 20 Q30 14 12 20 Z" fill="#8b6239" stroke="#5b3e21" stroke-width="2"/>
-					<rect x="13" y="20" width="34" height="30" rx="5" fill="#7c7d82" stroke="#52525b" stroke-width="2"/>
-				</svg>`;
-			case "chair_armchair_red":
-				return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-					<path d="M10 46 C6 20 20 8 32 8 C44 8 58 20 54 46 Z" fill="#dc2626" stroke="#991b1b" stroke-width="2.5"/>
-					<ellipse cx="32" cy="36" rx="15" ry="13" fill="#f87171" stroke="#b91c1c" stroke-width="1.5"/>
-				</svg>`;
-			case "chair_stool_orange":
-				return `<svg viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">
-					<circle cx="28" cy="28" r="20" fill="#fb923c" stroke="#c2410c" stroke-width="2.5"/>
-					<circle cx="28" cy="28" r="13" fill="#fdba74"/>
-				</svg>`;
-			case "decor_palm":
-				return `<svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg">
-					<circle cx="45" cy="45" r="14" fill="#1f2937" stroke="#78350f" stroke-width="3"/>
-					<g stroke="#2d5a18" stroke-width="2" fill="#4d7c0f">
-						<path d="M45 45 C25 20 10 22 6 12 C22 10 35 20 45 45 Z"/>
-						<path d="M45 45 C65 18 80 20 84 10 C68 8 55 18 45 45 Z"/>
-						<path d="M45 45 C20 55 8 70 10 82 C24 76 36 62 45 45 Z"/>
-						<path d="M45 45 C70 55 82 70 80 82 C66 76 54 62 45 45 Z"/>
-						<path d="M45 45 C42 15 48 6 45 3 C52 15 50 28 45 45 Z"/>
-					</g>
-				</svg>`;
-			case "decor_fern":
-				return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-					<g fill="#15803d" stroke="#14532d" stroke-width="1.4">
-						<ellipse cx="40" cy="40" rx="8" ry="30" transform="rotate(0 40 40)"/>
-						<ellipse cx="40" cy="40" rx="8" ry="30" transform="rotate(45 40 40)"/>
-						<ellipse cx="40" cy="40" rx="8" ry="30" transform="rotate(90 40 40)"/>
-						<ellipse cx="40" cy="40" rx="8" ry="30" transform="rotate(135 40 40)"/>
-					</g>
-					<circle cx="40" cy="40" r="7" fill="#22c55e"/>
-				</svg>`;
-			case "decor_wall_h":
-				return `<svg viewBox="0 0 160 24" xmlns="http://www.w3.org/2000/svg">
-					<rect x="2" y="6" width="156" height="12" rx="3" fill="#1e293b" stroke="#fff" stroke-width="1.5"/>
-				</svg>`;
-			case "decor_wall_v":
-				return `<svg viewBox="0 0 24 160" xmlns="http://www.w3.org/2000/svg">
-					<rect x="6" y="2" width="12" height="156" rx="3" fill="#1e293b" stroke="#fff" stroke-width="1.5"/>
-				</svg>`;
-			case "decor_wall_corner":
-				return `<svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg">
-					<path d="M8 8 H82 V22 H22 V82 H8 Z" fill="#1e293b" stroke="#fff" stroke-width="1.5"/>
-				</svg>`;
-			case "decor_door":
-				return `<svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg">
-					<line x1="12" y1="10" x2="12" y2="80" stroke="#111827" stroke-width="4"/>
-					<line x1="12" y1="80" x2="80" y2="80" stroke="#111827" stroke-width="2.5"/>
-					<path d="M80 80 A68 68 0 0 0 12 12" fill="none" stroke="#111827" stroke-width="2" stroke-dasharray="4 4"/>
-				</svg>`;
-			case "decor_restroom":
-				return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-					<rect x="4" y="4" width="56" height="56" rx="10" fill="#1e293b" stroke="#e2e8f0" stroke-width="2"/>
-					<circle cx="22" cy="18" r="5" fill="#fff"/>
-					<path d="M16 26 H28 V40 H25 V50 H19 V40 H16 Z" fill="#fff"/>
-					<circle cx="43" cy="18" r="5" fill="#fff"/>
-					<path d="M37 26 H49 L52 40 H46 V50 H40 V40 H34 Z" fill="#fff"/>
-				</svg>`;
-			case "decor_label":
-				return `<svg viewBox="0 0 140 46" xmlns="http://www.w3.org/2000/svg">
-					<rect x="2" y="4" width="136" height="38" rx="8" fill="#0f172a" fill-opacity=".78" stroke="#fff" stroke-width="1.5"/>
-					<text x="70" y="28" text-anchor="middle" fill="#fff" font-size="14" font-weight="700" font-family="sans-serif">${this.escape(customLabel || "Zona")}</text>
-				</svg>`;
-			default:
-				return "";
-		}
 	}
 
 	addCatalogElement(category, subtype) {
@@ -514,29 +406,40 @@ class RestaurantTableMapPage {
 			})),
 		];
 
-		const dialog = new frappe.ui.Dialog({
+		const initialValue = currentTable ? currentTable.name : (availableTables[0]?.name || "__new__");
+		const initialTable = this.tableByName(initialValue);
+		let dialog = null;
+		dialog = new frappe.ui.Dialog({
 			title: currentTable ? `Mesa asignada: Mesa ${currentTable.table_number}` : "Asignar mesa al plano",
 			fields: [
 				{
 					fieldname: "assignment_mode",
 					fieldtype: "Select",
 					label: "Seleccionar mesa del área o crear nueva",
-					options: optionsList.map((o) => o.value).join("\n"),
-					default: currentTable ? currentTable.name : (availableTables[0]?.name || "__new__"),
+					// Frappe's Select shows each label and keeps its value, so the default really selects the table.
+					options: optionsList,
+					default: initialValue,
 					reqd: 1,
+					onchange: () => {
+						if (!dialog) return;
+						const chosen = this.tableByName(dialog.get_value("assignment_mode"));
+						dialog.set_value("table_number", chosen ? chosen.table_number : nextNumber);
+						dialog.set_value("seats", chosen ? chosen.seats : 4);
+						dialog.set_value("status", chosen ? chosen.status : "Disponible");
+					},
 				},
 				{
 					fieldname: "table_number",
 					fieldtype: "Data",
 					label: "Número o código de mesa",
-					default: currentTable ? currentTable.table_number : nextNumber,
+					default: initialTable ? initialTable.table_number : nextNumber,
 					reqd: 1,
 				},
 				{
 					fieldname: "seats",
 					fieldtype: "Int",
 					label: "Capacidad (asientos)",
-					default: currentTable ? currentTable.seats : 4,
+					default: initialTable ? initialTable.seats : 4,
 					reqd: 1,
 				},
 				{
@@ -544,7 +447,7 @@ class RestaurantTableMapPage {
 					fieldtype: "Select",
 					label: "Estado operativo",
 					options: "Disponible\nOcupada\nReservada\nInactiva",
-					default: currentTable ? currentTable.status : "Disponible",
+					default: initialTable ? initialTable.status : "Disponible",
 					reqd: 1,
 				},
 			],
@@ -552,7 +455,7 @@ class RestaurantTableMapPage {
 			primary_action: async (values) => {
 				if (values.assignment_mode === "__new__") {
 					const res = await frappe.call({
-						method: "restaurant.table_management.save_table",
+						method: "restaurant.tables.table_management.save_table",
 						args: {
 							document: {
 								doctype: "Restaurant Table",
@@ -578,7 +481,7 @@ class RestaurantTableMapPage {
 						existing.status !== values.status
 					)) {
 						const res = await frappe.call({
-							method: "restaurant.table_management.save_table",
+							method: "restaurant.tables.table_management.save_table",
 							args: {
 								document: {
 									doctype: "Restaurant Table",
@@ -606,28 +509,6 @@ class RestaurantTableMapPage {
 			},
 		});
 
-		const selectField = dialog.fields_dict.assignment_mode;
-		if (selectField && selectField.$input) {
-			selectField.$input.empty();
-			for (const opt of optionsList) {
-				selectField.$input.append($("<option>", { value: opt.value, text: opt.label }));
-			}
-			const initialValue = currentTable ? currentTable.name : (availableTables[0]?.name || "__new__");
-			selectField.set_value(initialValue);
-			selectField.$input.on("change", () => {
-				const chosen = this.tableByName(selectField.get_value());
-				if (chosen) {
-					dialog.set_value("table_number", chosen.table_number);
-					dialog.set_value("seats", chosen.seats);
-					dialog.set_value("status", chosen.status);
-				} else {
-					dialog.set_value("table_number", String(this.tables.length + 1));
-					dialog.set_value("seats", 4);
-					dialog.set_value("status", "Disponible");
-				}
-			});
-			selectField.$input.trigger("change");
-		}
 		dialog.show();
 	}
 
@@ -654,7 +535,7 @@ class RestaurantTableMapPage {
 			primary_action_label: "Actualizar estado",
 			primary_action: async (values) => {
 				const res = await frappe.call({
-					method: "restaurant.table_management.update_table_status",
+					method: "restaurant.tables.table_management.update_table_status",
 					args: { table_name: table.name, status: values.status },
 					freeze: true,
 					freeze_message: "Actualizando estado…",
@@ -671,25 +552,33 @@ class RestaurantTableMapPage {
 	}
 
 	async saveMap() {
-		if (!this.area) return;
-		const res = await frappe.call({
-			method: "restaurant.table_management.save_area_map",
-			args: {
-				area_name: this.area.name,
-				floor_background: this.area.floor_background || "Madera cálida",
-				elements: JSON.stringify(this.elements),
-				area_modified: this.area.modified,
-			},
-			freeze: true,
-			freeze_message: "Guardando mapa de mesas…",
-		});
-		if (res && res.message) {
-			this.area = res.message.area;
-			this.elements = res.message.elements || [];
-			this.tables = res.message.tables || [];
-			this.dirty = false;
-			frappe.show_alert({ message: "Mapa de mesas guardado", indicator: "green" });
-			this.render();
+		if (!this.area || this.savingMap) return;
+		this.savingMap = true;
+		const saveBtn = this.root?.querySelector('[data-action="save-map"]');
+		if (saveBtn) saveBtn.disabled = true;
+		try {
+			const res = await frappe.call({
+				method: "restaurant.tables.table_management.save_area_map",
+				args: {
+					area_name: this.area.name,
+					floor_background: this.area.floor_background || frappe.restaurant_floor.DEFAULT,
+					elements: JSON.stringify(this.elements),
+					area_modified: this.area.modified,
+				},
+				freeze: true,
+				freeze_message: "Guardando mapa de mesas…",
+			});
+			if (res && res.message) {
+				this.area = res.message.area;
+				this.elements = res.message.elements || [];
+				this.tables = res.message.tables || [];
+				this.dirty = false;
+				frappe.show_alert({ message: "Mapa de mesas guardado", indicator: "green" });
+				this.render();
+			}
+		} finally {
+			this.savingMap = false;
+			if (saveBtn && saveBtn.isConnected) saveBtn.disabled = false;
 		}
 	}
 
@@ -708,10 +597,6 @@ class RestaurantTableMapPage {
 		if (!actionEl) return;
 		const action = actionEl.dataset.action;
 
-		if (action === "back-workspace") {
-			frappe.set_route("Workspaces", "Restaurante");
-			return;
-		}
 		if (action === "new-area") {
 			frappe.set_route("restaurant-location", "new");
 			return;
@@ -749,7 +634,11 @@ class RestaurantTableMapPage {
 			return;
 		}
 		if (action === "choose-background" && this.area) {
-			this.area.floor_background = actionEl.dataset.bg || "Madera cálida";
+			if (actionEl.dataset.bg === frappe.restaurant_floor.CUSTOM_IMAGE && !this.area.floor_image) {
+				frappe.msgprint("Primero sube la imagen del piso en la ficha del área (Áreas → Fondo del piso → Imagen propia).");
+				return;
+			}
+			this.area.floor_background = actionEl.dataset.bg || frappe.restaurant_floor.DEFAULT;
 			this.modalOpen = false;
 			this.dirty = true;
 			this.render();
@@ -762,12 +651,17 @@ class RestaurantTableMapPage {
 		}
 		if (action === "delete-element") {
 			const id = actionEl.dataset.id;
-			this.elements = this.elements.filter((el) => el.id !== id);
-			if (this.selectedId === id) {
-				this.selectedId = this.elements[0]?.id || null;
-			}
-			this.dirty = true;
-			this.render();
+			frappe.confirm(
+				"¿Deseas quitar este elemento del mapa de mesas? Recuerda pulsar GUARDAR para aplicar el cambio.",
+				() => {
+					this.elements = this.elements.filter((el) => el.id !== id);
+					if (this.selectedId === id) {
+						this.selectedId = this.elements[0]?.id || null;
+					}
+					this.dirty = true;
+					this.render();
+				}
+			);
 			return;
 		}
 		if (action === "assign-table") {

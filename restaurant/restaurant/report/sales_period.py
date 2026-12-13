@@ -3,8 +3,7 @@ from frappe import _
 from frappe.utils import getdate
 
 from restaurant.pos_context import _get_active_user_branch
-
-MANAGER_ROLES = ("Restaurant Manager", "System Manager")
+from restaurant.utils import MANAGER_ROLES, check_readable_link
 
 
 def get_sales_period(filters):
@@ -14,10 +13,10 @@ def get_sales_period(filters):
     from_date, to_date = getdate(filters.from_date), getdate(filters.to_date)
     if from_date > to_date:
         frappe.throw(_("La fecha inicial debe ser anterior o igual a la fecha final."))
-    if not frappe.has_permission("Company", "read", doc=filters.company):
-        frappe.throw(_("No tienes permiso para consultar esta empresa."), frappe.PermissionError)
-    if filters.branch and not frappe.has_permission("Branch", "read", doc=filters.branch):
-        frappe.throw(_("No tienes permiso para consultar esta sucursal."), frappe.PermissionError)
+    # A supervisor may only select (not open) the company and branch, as in every other filter.
+    check_readable_link("Company", filters.company, _("No tienes permiso para consultar esta empresa."))
+    if filters.branch:
+        check_readable_link("Branch", filters.branch, _("No tienes permiso para consultar esta sucursal."))
     return filters, from_date, to_date
 
 

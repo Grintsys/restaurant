@@ -4,7 +4,7 @@
 #
 # Motivo: ERPNext v14 de Grintsys ya controla el CAI, la numeración fiscal y el ISV
 # (directiva del 26/11/2026). Estas pruebas todavía esperan que el Restaurante lo haga.
-# Se reescriben cuando Grintsys confirme el camino fiscal (issue #43, requiere validación tributaria local).
+# Se reescriben cuando Grintsys confirme el camino fiscal (issue #8, requiere validación tributaria local).
 restaurant.tests.test_fiscal_numbering.TestRestaurantFiscalNumbering.test_draft_with_expired_cai_cannot_be_submitted
 restaurant.tests.test_fiscal_numbering.TestRestaurantFiscalNumbering.test_duplicate_active_authorizations_are_rejected
 restaurant.tests.test_fiscal_numbering.TestRestaurantFiscalNumbering.test_expired_authorization_is_rejected

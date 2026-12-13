@@ -64,7 +64,7 @@ def validate_gift_card(card_code):
     if not cint(cfg.get("enable_gift_cards")):
         frappe.throw(_("Los certificados de regalo están deshabilitados en la configuración del POS."))
 
-    from restaurant.gift_certificates import get_certificate_for_redemption
+    from restaurant.checkout.gift_certificates import get_certificate_for_redemption
 
     company = active_shift["company"] if active_shift else _get_order_company()
     certificate = get_certificate_for_redemption(card_code, company)

@@ -3,7 +3,7 @@
     if (frappe.restaurant_theme) return;
     const storageKey = "leaf.restaurant.theme.v1";
     const ownPages = new Set(["restaurant-location", "restaurant-table-map", "restaurant-commands", "restaurant-pos", "restaurant-kds", "restaurant-dashboard", "restaurant-reports"]);
-    const ownTypes = new Set(["Restaurant Command", "Restaurant Command Group", "Restaurant Area", "Restaurant Table", "Restaurant Option Group", "Restaurant Dish Option", "Restaurant Preparation Stage", "Restaurant Preparation Display", "Restaurant Preparation Ticket", "Restaurant Order", "Restaurant Order Preset", "Restaurant Settings", "Restaurant Gift Card", "Restaurant Cash Count", "Restaurant Cash Denomination"]);
+    const ownTypes = new Set(["Restaurant Command", "Restaurant Command Group", "Restaurant Area", "Restaurant Table", "Restaurant Option Group", "Restaurant Dish Option", "Restaurant Preparation Stage", "Restaurant Preparation Display", "Restaurant Preparation Ticket", "Restaurant Order", "Restaurant Order Preset", "Restaurant Settings", "Restaurant Cash Count", "Restaurant Cash Denomination"]);
     const sharedTypes = new Set(["Item", "Item Group", "Item Price", "Price List", "Customer", "Employee", "Designation", "Branch", "UOM", "Mode of Payment"]);
     const reports = new Set(["Sales Analytics", "Sales Register", "Item-wise Sales Register", "Ventas por producto", "Ventas por producto detallado", "Ventas por hora", "Ventas por día", "Ventas por modalidad", "Ventas por mesero y cajero", "Ventas por método de pago", "Descuentos, anulaciones y devoluciones", "Cuadre de caja por turno", "Tiempos de cocina", "Consumo de insumos"]);
     let active = false;

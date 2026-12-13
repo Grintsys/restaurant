@@ -118,7 +118,7 @@
 - **Propuesta (`PROPOSED`):** Agregar índices en `tabRestaurant Order`, `tabRestaurant Preparation Ticket`, `tabRestaurant Cash Count`, `tabRestaurant Audit Log`, ajustar `innodb_buffer_pool_size`, separar colas/workers y agregar workflow CI + Playwright/coverage.
 
 ### `DEF-2026-016` — Trampa `Employee.create_user_permission = 1` e inconsistencias menores de idioma/copy (`P3`)
-- **Archivo y líneas:** `kds_setup.py:21-23, 32` (`"To cook"`, `"Ready"`, `"Completed"`), `migrate_app_name.py:18-26` (sin `_()`), `restaurant_pos.js:1529, 4934` (`"escaneé"`, `"Backend"`), `restaurant_kds.js:445-446` (`"← Kitchen Display"`), `setup.py` / creación de `Employee` en Desk.
+- **Archivo y líneas:** `kds_setup.py:21-23, 32` (`"To cook"`, `"Ready"`, `"Completed"`), `migrate_app_name.py:18-26` (sin `_()`; archivo retirado el 10/12/2026, #116), `restaurant_pos.js:1529, 4934` (`"escaneé"`, `"Backend"`), `restaurant_kds.js:445-446` (`"← Kitchen Display"`), `setup.py` / creación de `Employee` en Desk.
 - **Detalle comprobado (`VERIFIED`):** Si un usuario cajero tiene un `Employee` con `create_user_permission = 1`, ERPNext restringe sus consultas a `waiter == propio empleado`, bloqueando cuentas de meseros. En `test_qa_comprehensive_audit.py` se comprobó que `create_user_permission = 0` evita dicho bloqueo.
 
 ## DEF-2026-017 - Descuento global del 100% conserva base, ISV y cobro anteriores

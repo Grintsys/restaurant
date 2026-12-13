@@ -114,7 +114,7 @@ def resolve_sales_tax_template(
             ):
                 return rule_template
         except Exception:
-            pass
+            frappe.log_error("Restaurant: tax rule lookup failed")
 
     # 3. Company default native template
     default_template = frappe.db.get_value(

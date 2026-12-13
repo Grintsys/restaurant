@@ -30,17 +30,11 @@ class TestOrderInvoiceTotals(FrappeTestCase):
         )
 
     def _evaluate_pos_js(self, bootstrap_payload, script_body):
-        js_path = os.path.join(
-            frappe.get_app_path("restaurant"),
-            "restaurant",
-            "page",
-            "restaurant_pos",
-            "restaurant_pos.js",
-        )
+        # The page file plus every part of restaurant_pos.bundle.js, as the browser runs them.
+        source_loader = os.path.join(frappe.get_app_path("restaurant"), "tests", "ui", "pos_source.cjs")
         runner = f"""
-const fs = require("fs");
 const vm = require("vm");
-const code = fs.readFileSync({json.dumps(js_path)}, "utf8");
+const code = require({json.dumps(source_loader)})();
 const bootstrapPayload = {frappe.as_json(bootstrap_payload)};
 const sandbox = {{
     console,

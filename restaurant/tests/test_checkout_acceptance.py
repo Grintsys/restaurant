@@ -10,13 +10,18 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
-from restaurant import cash_count, pos
+from restaurant import pos
+from restaurant.cash import cash_count
 from restaurant.tests import test_fiscal_numbering
 
 
 class TestCheckoutAcceptance(FrappeTestCase):
     def setUp(self):
         super().setUp()
+        self.prepare_checkout()
+
+    def prepare_checkout(self):
+        """A till with an active CAI, cash and bank payments and a 15 %/18 % tax template."""
         self.fiscal = test_fiscal_numbering.TestRestaurantFiscalNumbering()
         self.addCleanup(self.fiscal.doCleanups)
         self.fiscal.setUp()
@@ -326,6 +331,56 @@ class TestCheckoutAcceptance(FrappeTestCase):
         self.assertEqual(flt(invoice.paid_amount, 2), 112.50)
         self.assertEqual(flt(invoice.change_amount, 2), 0)
         self.assertEqual(self.ticket_amount(invoice, "TOTAL FACTURA L."), 112.50)
+
+    def test_tip_posts_to_the_profile_tip_account(self):
+        invoice = self.invoice(
+            self.make_order(), [{"mode_of_payment": self.cash, "amount": 112.50}], global_discount_percentage=10, tip_amount=10,
+        )
+        tip_rows = [row for row in invoice.taxes if row.charge_type == "Actual"]
+        self.assertEqual(len(tip_rows), 1)
+        self.assertEqual(
+            tip_rows[0].account_head, frappe.db.get_value("POS Profile", self.sale.profile, "restaurant_tip_account")
+        )
+
+    def test_tip_without_configured_account_is_rejected(self):
+        frappe.db.set_value("POS Profile", self.sale.profile, "restaurant_tip_account", None)
+        order = self.make_order()
+        with self.assertRaisesRegex(frappe.ValidationError, "Configura la cuenta de servicio sugerido"):
+            pos.pay_and_invoice_order(
+                order["name"], payments=[{"mode_of_payment": self.cash, "amount": 112.50}],
+                global_discount_percentage=10, tip_amount=10,
+            )
+        self.assertFalse(frappe.db.get_value("Restaurant Order", order["name"], "sales_invoice"))
+
+    def test_profile_rejects_a_tip_account_that_is_not_company_income(self):
+        profile = frappe.get_doc("POS Profile", self.sale.profile)
+        expense = frappe.db.get_value(
+            "Account", {"company": profile.company, "root_type": "Expense", "is_group": 0}, "name"
+        )
+        income_group = frappe.db.get_value(
+            "Account", {"company": profile.company, "root_type": "Income", "is_group": 1}, "name"
+        )
+        from restaurant.checkout.accounts import validate_pos_profile_tip_account
+
+        self.assertIn(
+            "restaurant.checkout.accounts.validate_pos_profile_tip_account",
+            frappe.get_hooks("doc_events")["POS Profile"]["validate"],
+        )
+        for account in (expense, income_group):
+            profile.restaurant_tip_account = account
+            with self.assertRaisesRegex(frappe.ValidationError, "cuenta de ingreso"):
+                validate_pos_profile_tip_account(profile)
+
+    def test_patch_fills_an_empty_profile_with_the_account_already_used(self):
+        from restaurant.patches.v14_0 import set_pos_profile_tip_account
+
+        self.invoice(
+            self.make_order(), [{"mode_of_payment": self.cash, "amount": 112.50}], global_discount_percentage=10, tip_amount=10,
+        )
+        used = frappe.db.get_value("POS Profile", self.sale.profile, "restaurant_tip_account")
+        frappe.db.set_value("POS Profile", self.sale.profile, "restaurant_tip_account", None)
+        set_pos_profile_tip_account.execute()
+        self.assertEqual(frappe.db.get_value("POS Profile", self.sale.profile, "restaurant_tip_account"), used)
 
     def test_zero_price_invoice_posts_and_reverses_native_stock(self):
         item = frappe.get_doc("Item", self.make_item(15))

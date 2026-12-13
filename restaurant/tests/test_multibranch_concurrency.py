@@ -5,7 +5,9 @@ from uuid import uuid4
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from restaurant import kds, order_operations, pos
+from restaurant import pos
+from restaurant.orders import order_operations
+from restaurant.kitchen import kds
 from restaurant.setup import ensure_link_permissions, ensure_restaurant_roles
 from restaurant.tests.fixtures import item_tax_rows
 

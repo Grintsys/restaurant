@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 import frappe
 
-from restaurant import kitchen_timing
+from restaurant.kitchen import kitchen_timing
 from restaurant.restaurant.report.tiempos_de_cocina import tiempos_de_cocina as report
 
 
@@ -29,9 +29,10 @@ class TestKitchenTimesReport(TestCase):
 
     def test_only_starts_for_matching_screen_and_new_active_batch(self):
         order = frappe._dict(name="order", branch="Centro", sent_to_kitchen_at="2026-11-29 17:10:00")
-        displays = [frappe._dict(name="Main", branch="Centro"), frappe._dict(name="Other", branch="Norte")]
+        displays = [{"name": "Main", "branch": "Centro"}]
         eligible = [frappe._dict(name="NEW"), frappe._dict(name="OLD")]
         kds = Mock(DISPLAY="Restaurant Preparation Display")
+        kds._enabled_displays.return_value = displays
         kds.ticket_name.return_value = "base-ticket"
         kds._ticket_contexts.return_value = [(None, eligible)]
         kds._ticket_projection.side_effect = [
@@ -39,16 +40,13 @@ class TestKitchenTimesReport(TestCase):
             {"active_item_names": ["NEW"], "stage_index": 0, "completed_at": None},
         ]
         with (
-            patch("restaurant.kds", kds, create=True),
-            patch.object(frappe, "get_all", return_value=displays),
-            patch.object(frappe, "get_doc", return_value=displays[0]) as get_doc,
+            patch("restaurant.kitchen.kds", kds, create=True),
             patch.object(kitchen_timing, "_start_measurement") as start,
         ):
             kitchen_timing.record_kitchen_send(order, {"NEW"})
             start.assert_not_called()
             kitchen_timing.record_kitchen_send(order, {"NEW"})
         start.assert_called_once_with("base-ticket", "Main", order, order.sent_to_kitchen_at)
-        self.assertEqual([call.args[1] for call in get_doc.call_args_list], ["Main", "Main"])
 
     def test_completion_uses_original_start_and_cleared_unfinished_is_abandoned(self):
         ticket = frappe._dict(name="ticket", completed_at=None, cleared_at=None)

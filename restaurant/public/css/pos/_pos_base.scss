@@ -120,6 +120,7 @@
 
 .rpos-brand {
     display: inline-flex;
+    min-width: 0;
     align-items: center;
     gap: 10px;
     color: #0f172a;
@@ -150,6 +151,25 @@
     letter-spacing: 0.045em;
     color: #0f172a;
     line-height: 1;
+}
+
+.rpos-brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+/* Branch and till of the session. */
+.rpos-brand-place {
+    max-width: 360px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #256b00;
 }
 
 .rpos-search-box {

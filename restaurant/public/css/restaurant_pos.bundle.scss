@@ -48,7 +48,36 @@
     }
 }
 
-@media (max-width: 760px) {
+/* On a tablet the brand gives up its space first, so every button stays on screen. */
+@media (min-width: 961px) and (max-width: 1280px) {
+    .rpos-topbar-left,
+    .rpos-topbar-right {
+        flex-shrink: 0;
+    }
+
+    .rpos-brand {
+        min-width: 0;
+    }
+
+    .rpos-brand-leaf,
+    .rpos-brand-title {
+        display: none;
+    }
+
+    .rpos-brand-place {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+    }
+
+    .rpos-topbar-right .rpos-search-box {
+        width: 170px;
+    }
+}
+
+/* On a narrow screen only the branch and till remain from the brand, on a line of their own. */
+@media (max-width: 960px) {
     .rpos-topbar {
         height: auto;
         min-height: 58px;
@@ -56,6 +85,26 @@
         flex-wrap: wrap;
     }
 
+    .rpos-brand {
+        order: -1;
+        width: 100%;
+    }
+
+    .rpos-brand-leaf,
+    .rpos-brand-title {
+        display: none;
+    }
+
+    .rpos-brand-place {
+        max-width: 100%;
+    }
+
+    .rpos-cashier-chip > span:last-child {
+        display: none;
+    }
+}
+
+@media (max-width: 760px) {
     .rpos-topbar-left,
     .rpos-topbar-right {
         width: 100%;
@@ -72,18 +121,10 @@
         padding-inline: 10px;
     }
 
-    .rpos-brand {
-        display: none;
-    }
-
     .rpos-topbar-right .rpos-search-box {
         flex: 1 1 140px;
         width: auto;
         min-width: 0;
-    }
-
-    .rpos-cashier-chip > span:last-child {
-        display: none;
     }
 
     .rpos-caja-body {

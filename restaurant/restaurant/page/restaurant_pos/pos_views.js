@@ -49,7 +49,10 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     <span class="rpos-brand-leaf" aria-hidden="true">
                         ${this.brandLeafLogoHtml()}
                     </span>
-                    <span class="rpos-brand-title">LEAF RESTAURANT</span>
+                    <span class="rpos-brand-text">
+                        <span class="rpos-brand-title">LEAF RESTAURANT</span>
+                        <span class="rpos-brand-place" title="${this.escape(this.formatWorkplace())}">${this.escape(this.formatWorkplace())}</span>
+                    </span>
                 </div>
 
                 <div class="rpos-topbar-right">
@@ -87,6 +90,13 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         this.bindEvents();
         this.bindSplitEvents();
         this.fitOrderPageToScreen();
+    }
+
+    // Branch and till the session works in, as the server resolved them.
+    formatWorkplace() {
+        const branch = this.bootstrap?.active_branch || "Todas las sucursales";
+        const till = this.bootstrap?.opening_shift?.pos_profile || (this.canInvoice() ? "Sin turno abierto" : "");
+        return till ? `${branch} · ${till}` : branch;
     }
 
     // Show as many orders per page as the screen can hold, so the list has no empty space below.

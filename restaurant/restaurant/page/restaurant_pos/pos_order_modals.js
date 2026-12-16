@@ -102,7 +102,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const renderProfilesForCompany = (comp) => {
             const matching = profiles.filter(p => !comp || p.company === comp);
             profileSel.innerHTML = matching.map(p => (
-                `<option value="${this.escape(p.name)}">${this.escape(p.name)}</option>`
+                `<option value="${this.escape(p.name)}">${this.escape(`${p.name} · ${p.branch || "Sin sucursal"}`)}</option>`
             )).join("");
             renderPaymentRows(profileSel.value);
         };

@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, nowdate, nowtime
 
+from restaurant.catalog.taxes import are_prices_tax_inclusive, set_tax_inclusion
 from restaurant.checkout.accounts import _resolve_payment_account, _resolve_tip_account
 from restaurant.checkout.discounts import _approve_checkout_discounts
 from restaurant.checkout.option_components import get_option_components
@@ -176,9 +177,9 @@ def pay_and_invoice_order(
     # Load the native tax master after POS defaults and preserve the service charge.
     from erpnext.controllers.accounts_controller import get_taxes_and_charges
 
-    _set_doc_field(si, "taxes", get_taxes_and_charges(
-        "Sales Taxes and Charges Template", si.taxes_and_charges,
-    ) + service_taxes)
+    native_taxes = get_taxes_and_charges("Sales Taxes and Charges Template", si.taxes_and_charges)
+    set_tax_inclusion(native_taxes, are_prices_tax_inclusive(pos_profile, si.taxes_and_charges))
+    _set_doc_field(si, "taxes", native_taxes + service_taxes)
     adjust_exonerated = getattr(si, "adjust_exonerated_rates_and_validate_sar", None)
     if callable(adjust_exonerated):
         adjust_exonerated()

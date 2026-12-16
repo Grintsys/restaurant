@@ -32,7 +32,7 @@ from restaurant.pos_context import (
     _clear_pin_failures,
     _enforce_pin_rate_limit,
     _get_active_opening_shift,
-    _get_active_user_branch,
+    _get_working_branch,
     _get_default_company,
     _get_order_company,
     _record_pin_failure,
@@ -278,12 +278,12 @@ def save_pos_order(order):
 
         doc.set("items", item_rows)
 
-    if doc.is_new():
-        doc.insert()
-        if doc.waiter:
-            mark_order_unlocked_for_session(doc.name)
-    else:
-        doc.save()
+    is_new = doc.is_new()
+    doc.save()
+    # The branch is resolved from the table or the till while saving; a foreign one rolls the request back.
+    _check_order_company(doc, company)
+    if is_new and doc.waiter:
+        mark_order_unlocked_for_session(doc.name)
 
     return {
         "order": _serialize_order(doc),
@@ -566,7 +566,7 @@ def get_emitted_commands(limit=40):
     """Return orders that already have emitted kitchen commands for reprinting."""
     _require_pos_user()
     cmd_filters = {"status": ["in", ["En curso", "Facturada"]], "company": _get_order_company()}
-    active_branch = _get_active_user_branch()
+    active_branch = _get_working_branch()
     if active_branch and frappe.get_meta("Restaurant Order").has_field("branch"):
         cmd_filters["branch"] = active_branch
     order_docs = _load_orders_batch(

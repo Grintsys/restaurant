@@ -26,6 +26,9 @@ QA_STAGES = DEFAULT_STAGES
 _ensured = False
 
 
+QA_BRANCH = "Sucursal QA Restaurante"
+
+
 def ensure_restaurant_test_baseline():
     """Create the minimum baseline required by the Restaurant tests, only if missing."""
     global _ensured
@@ -151,11 +154,19 @@ def _ensure_pos_profile(company):
         "write_off_cost_center": values.cost_center,
         "cost_center": values.cost_center,
         "write_off_limit": 1,
+        "disable_rounded_total": 1,
         "payments": [{"mode_of_payment": QA_CASH_MOP, "default": 1}],
         "restaurant_tip_account": get_test_tip_account(company),
     })
     profile.insert(ignore_permissions=True, set_name=QA_POS_PROFILE)
     return ["POS Profile"]
+
+
+def assign_test_branch(user):
+    """Give a staff user the branch that the POS requires, without touching any till."""
+    if not frappe.db.exists("Branch", QA_BRANCH):
+        frappe.get_doc({"doctype": "Branch", "branch": QA_BRANCH}).insert(ignore_permissions=True)
+    frappe.defaults.set_user_default("branch", QA_BRANCH, user)
 
 
 def get_test_tip_account(company):
@@ -325,6 +336,11 @@ def get_test_sales_tax_template(company, included_in_print_rate=0, include_18=Fa
         "is_default": 0,
         "taxes": tax_rows,
     }).insert(ignore_permissions=True).name
+
+
+def set_till_taxes(profile, template, inclusive):
+    """Point a till to a tax template and to the matching native "Tax Inclusive" flag."""
+    frappe.db.set_value("POS Profile", profile, {"taxes_and_charges": template, "posa_tax_inclusive": int(inclusive)})
 
 
 def item_tax_rows(rate=15):

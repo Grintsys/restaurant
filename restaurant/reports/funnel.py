@@ -5,10 +5,12 @@ import io
 from datetime import timedelta
 
 import frappe
+from frappe.desk.reportview import build_match_conditions
 from frappe.utils import getdate, nowdate
 from werkzeug.wrappers import Response
 
-from restaurant.utils import check_readable_link
+from restaurant.pos_context import _limit_to_assigned_branch
+from restaurant.reports.dashboard import resolve_company
 
 ALLOWED_ROLES = ("System Manager", "Restaurant Manager")
 
@@ -37,21 +39,24 @@ def _safe_csv_cell(value):
     return text
 
 
-def _build_funnel_query_params(start_date, end_date, branch=None, company=None):
+def _build_funnel_query_params(start_date, end_date, company, branch=None):
     conditions = [
         "DATE(o.creation) BETWEEN %(from_date)s AND %(to_date)s",
         "COALESCE(o.status, '') != 'Cancelada'",
+        "o.company = %(company)s",
     ]
     params = {
         "from_date": start_date,
         "to_date": end_date,
+        "company": company,
     }
     if branch:
         conditions.append("o.branch = %(branch)s")
         params["branch"] = branch
-    if company:
-        conditions.append("o.company = %(company)s")
-        params["company"] = company
+    # User Permissions (such as a manager limited to one branch) apply here as in the order list.
+    allowed_orders = build_match_conditions("Restaurant Order")
+    if allowed_orders:
+        conditions.append(f"o.name IN (SELECT name FROM `tabRestaurant Order` WHERE {allowed_orders})")
     return " AND ".join(conditions), params
 
 
@@ -59,10 +64,10 @@ def _build_funnel_query_params(start_date, end_date, branch=None, company=None):
 def get_order_funnel(from_date=None, to_date=None, branch=None, company=None):
     """Return real database counts and conversion rates across the 4 order stages."""
     _check_access()
-    if company:
-        check_readable_link("Company", company, "No tienes permiso para ver esa compañía.")
+    company = resolve_company(company)
+    branch = _limit_to_assigned_branch(branch)
     start_date, end_date = _normalize_date_range(from_date, to_date)
-    where_sql, params = _build_funnel_query_params(start_date, end_date, branch, company)
+    where_sql, params = _build_funnel_query_params(start_date, end_date, company, branch)
 
     row = frappe.db.sql(
         f"""

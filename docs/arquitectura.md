@@ -162,7 +162,7 @@ El código va en inglés (regla del proyecto); este es su significado:
 | `catalog/menu.py` | Catálogo / menú | Categorías, productos y precios de venta |
 | `catalog/taxes.py` | Impuestos del catálogo | ISV de cada producto (15 %, 18 % o exento) |
 | `catalog/item_configuration.py` | Configuración del platillo | Receta y opciones sobre Product Bundle nativo |
-| `pos_settings/config.py` | Configuración del POS | Ajustes por perfil, pantalla de reposo y autopedido |
+| `pos_settings/config.py` | Configuración del POS | Lee las opciones de cada caja desde su Perfil de POS y valida quién las cambia ([decisión 007](decisiones/007-configuracion-en-el-perfil-de-pos.md)) |
 | `pos_settings/stations.py` | Estaciones | Cocina, bar e impresión de comandas |
 | `pos_settings/commands.py` | Comandas | A qué estación va cada categoría |
 | `reports/dashboard.py` | Tablero | Cifras del tablero del gerente |

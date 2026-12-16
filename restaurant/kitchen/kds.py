@@ -294,10 +294,10 @@ def _serialize_ticket(doc, display, ticket, eligible, current_time, serial_ctx=N
 def get_kds_state(display_name=None, station=None):
     """Read persisted preparation configuration and permitted active orders in batched queries."""
     from restaurant.orders.serialization import _load_orders_batch, build_order_serialization_context
-    from restaurant.pos_context import _get_active_user_branch
+    from restaurant.pos_context import _get_working_branch
 
     _require_pos_user()
-    active_branch = _get_active_user_branch()
+    active_branch = _get_working_branch()
 
     stages_catalog = _read_stages()
     stage_by_name = {s["name"]: s for s in stages_catalog}

@@ -8,7 +8,8 @@ from restaurant.cash.payment_methods import resolve_cash_mode_of_payment
 from restaurant.pos_auth import is_supervisor, user_can_invoice
 from restaurant.pos_context import (
     _get_active_opening_shift,
-    _get_active_user_branch,
+    _get_assigned_user_branch,
+    _get_reserved_profiles,
     _get_default_pos_profile,
     _require_pos_user,
     _resolve_shift_name,
@@ -41,6 +42,21 @@ def open_pos_shift(pos_profile=None, opening_amount=0, balance_details=None, com
     prof_doc = frappe.get_doc("POS Profile", pos_profile)
     if company and prof_doc.company != company:
         frappe.throw(_("El perfil de Punto de Venta seleccionado no pertenece a la empresa indicada."))
+    if not prof_doc.branch:
+        frappe.throw(_("El perfil {0} no tiene sucursal. Asígnala en Perfil de POS antes de abrir la caja.").format(prof_doc.name))
+    if prof_doc.name in _get_reserved_profiles():
+        frappe.throw(
+            _("Tu usuario no está autorizado para abrir la caja {0}. Pide que te agreguen en «Aplicable para Usuarios» del Perfil de POS.").format(prof_doc.name),
+            frappe.PermissionError,
+        )
+    assigned_branch = _get_assigned_user_branch()
+    if assigned_branch and assigned_branch != prof_doc.branch and not is_supervisor():
+        frappe.throw(
+            _("El perfil {0} es de la sucursal {1} y tu usuario pertenece a {2}.").format(
+                prof_doc.name, prof_doc.branch, assigned_branch
+            ),
+            frappe.PermissionError,
+        )
 
     rows = []
     if balance_details:
@@ -268,7 +284,7 @@ def close_pos_shift(pos_opening_shift, closing_amounts=None, note=None):
     if doc.user != frappe.session.user and not is_supervisor():
         frappe.throw(_("Solo el cajero titular o un supervisor puede cerrar este turno."), frappe.PermissionError)
     if doc.user != frappe.session.user and "System Manager" not in frappe.get_roles():
-        user_branch = _get_active_user_branch()
+        user_branch = _get_assigned_user_branch()
         prof_branch = (
             frappe.db.get_value("POS Profile", doc.pos_profile, "branch")
             if doc.pos_profile and frappe.db.has_column("POS Profile", "branch")

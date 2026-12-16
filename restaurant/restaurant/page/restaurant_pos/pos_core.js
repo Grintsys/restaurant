@@ -69,10 +69,11 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         const cfg = this.getRposConfig();
         const basePrice = Number(item?.price || 0);
         const taxRate = Number(item?.tax_rate ?? 15);
-        if (cfg.price_display_mode === "Precio sin impuesto incluido" && taxRate > 0) {
-            return this.formatMoney(basePrice / (1 + taxRate / 100));
-        }
-        return this.formatMoney(basePrice);
+        const factor = 1 + Math.max(0, taxRate) / 100;
+        const showTax = cfg.price_display_mode !== "Precio sin impuesto incluido";
+        const includesTax = this.taxInclusive ?? this.syncTaxInclusive();
+        if (includesTax === showTax) return this.formatMoney(basePrice);
+        return this.formatMoney(showTax ? basePrice * factor : basePrice / factor);
     }
 
     escape(value) {
@@ -723,6 +724,11 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
             const chosenOptions = [];
             let allGroupsSatisfied = true;
             for (const grp of combo.option_groups) {
+                // Only one line is matched per group, so a group that needs more is chosen in the dish options.
+                if (Number(grp.min_selections || 0) > 1) {
+                    allGroupsSatisfied = false;
+                    break;
+                }
                 const opts = grp.options || [];
                 const foundIdx = items.findIndex((line, lIdx) =>
                     !matchedLineIndices.includes(lIdx) &&

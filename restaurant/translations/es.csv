@@ -24,6 +24,12 @@ Restaurant Preparation Measurement,Medición de preparación
 Restaurant Preparation POS,Punto de venta de la pantalla de preparación
 Restaurant Preparation Stage,Etapa de preparación
 Restaurant Preparation Ticket,Ticket de preparación
-Restaurant Settings,Configuración del restaurante
-Restaurant Settings Category,Categoría de la configuración del restaurante
-Restaurant Settings Payment,Método de pago de la configuración del restaurante
+Hide Images,Ocultar imágenes de productos
+Allow User to Edit Rate,Permitir cambiar el precio
+Write Off Limit,Límite de desajuste
+Auto write off precision loss while consolidation,Diferencia máxima por decimales que se ajusta sola
+"If enabled, the consolidated invoices will have rounded total disabled","Marcada, la factura se cobra con centavos exactos"
+Tax Inclusive,Los precios ya incluyen el impuesto
+Max Discount Percentage Allowed ,Descuento máximo sin autorización (%)
+Max Discount Percentage Allowed,Descuento máximo sin autorización (%)
+Hide Expected Amount,Ocultar monto esperado al cerrar caja

@@ -1,10 +1,9 @@
 """Acceptance checks for mixed taxes, invoice discounts, payments, and native closing."""
 
-import json
 import re
 from uuid import uuid4
 
-from restaurant.tests.fixtures import get_test_item_tax_template, get_test_sales_tax_template
+from restaurant.tests.fixtures import get_test_item_tax_template, get_test_sales_tax_template, set_till_taxes
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -30,7 +29,7 @@ class TestCheckoutAcceptance(FrappeTestCase):
         self.test_tax_template = get_test_sales_tax_template(
             self.sale.company, included_in_print_rate=0, include_18=True
         )
-        frappe.db.set_value("POS Profile", self.sale.profile, "taxes_and_charges", self.test_tax_template)
+        set_till_taxes(self.sale.profile, self.test_tax_template, False)
         self.cash = self.sale.mode_of_payment
         self.assertEqual(frappe.db.get_value("Mode of Payment", self.cash, "type"), "Cash")
         self.bank = next(
@@ -47,16 +46,13 @@ class TestCheckoutAcceptance(FrappeTestCase):
         if self.bank not in {row.mode_of_payment for row in profile.payments}:
             profile.append("payments", {"mode_of_payment": self.bank})
         profile.save(ignore_permissions=True)
-        frappe.db.set_default(
-            f"rpos_cfg_{self.sale.profile}",
-            json.dumps({
-                "auto_validate_orders": 1,
-                "enabled_payments": [self.cash, self.bank],
-                "allow_line_discount": 1,
-                "allow_global_discount": 1,
-                "enable_gift_cards": 1,
-            }),
-        )
+        frappe.db.set_value("POS Profile", self.sale.profile, {
+            "restaurant_auto_validate_orders": 1,
+            "restaurant_allow_line_discount": 1,
+            "restaurant_allow_global_discount": 1,
+            "restaurant_enable_gift_cards": 1,
+            "disable_rounded_total": 1,
+        })
         self.shift = frappe.db.get_value(
             "POS Opening Shift", {"pos_profile": self.sale.profile, "docstatus": 1}, "name"
         )

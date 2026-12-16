@@ -11,7 +11,7 @@ from restaurant.pos_auth import (
     is_order_unlocked_for_session,
     is_waiter_only,
 )
-from restaurant.pos_context import _get_active_user_branch, _get_order_company
+from restaurant.pos_context import _get_foreign_branches, _get_order_company, _get_working_branch
 from restaurant.pos_settings.stations import _row_stations
 
 
@@ -241,10 +241,13 @@ def _get_areas_with_live_tables(branch=None, company=None):
     if not frappe.has_permission("Restaurant Area", "read"):
         return []
 
-    effective_branch = _get_active_user_branch() if branch is None else branch
+    company = company or _get_order_company()
+    effective_branch = _get_working_branch() if branch is None else branch
     area_filters = {"status": "Activa"}
     if effective_branch:
         area_filters["branch"] = effective_branch
+    elif foreign_branches := _get_foreign_branches(company):
+        area_filters["branch"] = ["not in", foreign_branches]
 
     areas = frappe.get_list(
         "Restaurant Area",
@@ -267,7 +270,7 @@ def _get_areas_with_live_tables(branch=None, company=None):
     if not areas:
         return []
 
-    open_order_filters = {"status": "En curso", "company": company or _get_order_company()}
+    open_order_filters = {"status": "En curso", "company": company}
     if effective_branch and frappe.get_meta("Restaurant Order").has_field("branch"):
         open_order_filters["branch"] = effective_branch
 

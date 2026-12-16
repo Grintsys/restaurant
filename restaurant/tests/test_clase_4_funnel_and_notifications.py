@@ -27,6 +27,10 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
             "invoiced_count": 5,
         }]
         with patch("restaurant.reports.funnel._check_access"), patch(
+            "restaurant.reports.funnel.resolve_company", return_value="QA"
+        ), patch("restaurant.reports.funnel._limit_to_assigned_branch", return_value=None), patch(
+            "restaurant.reports.funnel.build_match_conditions", return_value=""
+        ), patch(
             "restaurant.reports.funnel.frappe.db.sql", return_value=fake_row
         ):
             result = get_order_funnel(from_date="2026-12-01", to_date="2026-12-12")
@@ -39,25 +43,52 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
 
     def test_get_order_funnel_filters_by_company(self):
         company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        # Without a company the funnel takes the user's default one; it never adds up all of them.
         with patch("restaurant.reports.funnel.frappe.db.sql", return_value=[{}]) as mock_sql, patch(
-            "restaurant.reports.funnel.check_readable_link"
-        ) as mock_check:
-            result = get_order_funnel(from_date="2026-12-01", to_date="2026-12-12", company=company)
+            "restaurant.reports.funnel.resolve_company", return_value=company
+        ) as mock_resolve, patch("restaurant.reports.funnel._limit_to_assigned_branch", return_value=None), patch(
+            "restaurant.reports.funnel.build_match_conditions", return_value=""
+        ):
+            result = get_order_funnel(from_date="2026-12-01", to_date="2026-12-12")
 
-        mock_check.assert_called_once()
-        self.assertEqual(mock_check.call_args[0][:2], ("Company", company))
+        mock_resolve.assert_called_once_with(None)
         query, params = mock_sql.call_args[0][:2]
         self.assertIn("o.company = %(company)s", query)
         self.assertEqual(params["company"], company)
         self.assertEqual(result["north_star"]["conversion_rate"], 0.0)
 
     def test_get_order_funnel_rejects_unreadable_company(self):
-        with patch(
-            "restaurant.reports.funnel.check_readable_link", side_effect=frappe.PermissionError
-        ), patch("restaurant.reports.funnel.frappe.db.sql") as mock_sql:
+        company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        with patch("restaurant.reports.dashboard.check_readable_link", side_effect=frappe.PermissionError):
             with self.assertRaises(frappe.PermissionError):
-                get_order_funnel(company="Compañía ajena")
-        mock_sql.assert_not_called()
+                get_order_funnel(company=company)
+
+    def test_get_order_funnel_respects_the_branch_user_permission(self):
+        company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        branches = [
+            frappe.get_doc({"doctype": "Branch", "branch": f"QA Embudo {frappe.generate_hash(length=8)}"}).insert().name
+            for _index in range(2)
+        ]
+        item = frappe.db.get_value("Item", {"disabled": 0, "is_sales_item": 1}, "name")
+        for branch in branches:
+            order = frappe.get_doc({
+                "doctype": "Restaurant Order", "order_name": branch, "company": company,
+                "service_type": "Para llevar", "items": [{"item_code": item, "qty": 1, "base_rate": 10}],
+            }).insert()
+            order.db_set("branch", branch)
+        manager = frappe.get_doc({
+            "doctype": "User", "email": f"qa-embudo-{frappe.generate_hash(length=8)}@example.com",
+            "first_name": "QA Embudo", "send_welcome_email": 0, "roles": [{"role": "Restaurant Manager"}],
+        }).insert(ignore_permissions=True).name
+        for doctype, value in (("Branch", branches[0]), ("Company", company)):
+            frappe.get_doc({
+                "doctype": "User Permission", "user": manager, "allow": doctype, "for_value": value,
+            }).insert(ignore_permissions=True)
+        self.addCleanup(frappe.set_user, "Administrator")
+        frappe.set_user(manager)
+        self.assertEqual(get_order_funnel(company=company, branch=branches[0])["stages"][0]["count"], 1)
+        with self.assertRaises(frappe.PermissionError):
+            get_order_funnel(company=company, branch=branches[1])
 
     def test_get_order_funnel_blocks_guest_users(self):
         original_user = frappe.session.user

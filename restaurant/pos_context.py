@@ -2,6 +2,7 @@
 
 import frappe
 from frappe import _
+from frappe.permissions import get_user_permissions
 from frappe.utils import cint, cstr, flt, get_fullname
 
 from restaurant.pos_auth import get_linked_employee_for_user, is_supervisor, verify_supervisor_authorization
@@ -16,16 +17,6 @@ def _require_pos_user():
     if not {"System Manager", "Restaurant Manager", "Restaurant Cashier", "Restaurant Direct Cashier", "Restaurant User"}.intersection(frappe.get_roles()):
         frappe.throw(
             _("No tienes permiso para acceder al Punto de Venta de Restaurante."),
-            frappe.PermissionError,
-        )
-
-
-def _require_manager_user():
-    """Ensure the current session user has manager-level administrative permissions."""
-    _require_pos_user()
-    if not {"System Manager", "Restaurant Manager"}.intersection(frappe.get_roles()):
-        frappe.throw(
-            _("Solo un Administrador o Gerente de Restaurante puede realizar esta operación."),
             frappe.PermissionError,
         )
 
@@ -55,20 +46,117 @@ def _clear_pin_failures(cache_key):
     frappe.cache().delete_value(cache_key)
 
 
-def _get_active_user_branch(opening_shift=None, linked_waiter=None):
-    """Resolve the active Branch for the current session user, if configured."""
-    branch = frappe.defaults.get_user_default("Branch")
-    if branch and frappe.db.exists("Branch", branch):
-        return branch
+def _get_assigned_user_branch(linked_waiter=None):
+    """Branch the user belongs to: its Employee, its only User Permission or POS Profile branch, or its default."""
     if linked_waiter is None:
         linked_waiter = get_linked_employee_for_user()
     if linked_waiter and linked_waiter.get("branch"):
         return linked_waiter["branch"]
-    if opening_shift and opening_shift.get("pos_profile") and frappe.get_meta("POS Profile").has_field("branch"):
-        prof_branch = frappe.db.get_value("POS Profile", opening_shift["pos_profile"], "branch")
-        if prof_branch:
-            return prof_branch
-    return None
+    permitted = {row.get("doc") for row in get_user_permissions(frappe.session.user).get("Branch", [])}
+    if len(permitted) == 1:
+        return permitted.pop()
+    profile_names = frappe.get_all("POS Profile User", filters={"user": frappe.session.user}, pluck="parent")
+    branches = _get_profile_branches({"name": ["in", profile_names]}) if profile_names else set()
+    if len(branches) == 1:
+        return branches.pop()
+    branch = frappe.defaults.get_user_default("Branch")
+    return branch if branch and frappe.db.exists("Branch", branch) else None
+
+
+def _get_active_user_branch(opening_shift=None, linked_waiter=None):
+    """Branch the session works in: its open till first, then the one assigned to the user.
+
+    Staff of a company with a single branch work in it without further setup.
+    """
+    opening_shift = opening_shift or _get_active_opening_shift(frappe.session.user)
+    if opening_shift and opening_shift.get("pos_profile"):
+        till_branch = frappe.db.get_value("POS Profile", opening_shift["pos_profile"], "branch")
+        if till_branch:
+            return till_branch
+    assigned_branch = _get_assigned_user_branch(linked_waiter)
+    if assigned_branch or is_supervisor():
+        return assigned_branch
+    branches = _get_profile_branches({"company": _get_default_company()})
+    return branches.pop() if len(branches) == 1 else None
+
+
+def _get_working_branch(opening_shift=None, linked_waiter=None):
+    """Branch whose data the session may use. None means a supervisor of the whole company; staff always need one."""
+    branch = _get_active_user_branch(opening_shift, linked_waiter)
+    if not branch and not is_supervisor():
+        frappe.throw(
+            _(
+                "Tu usuario no tiene una sucursal asignada. Pide al administrador que la indique en tu ficha de "
+                "Empleado o que te agregue a la caja de tu sucursal en el Perfil de POS."
+            ),
+            frappe.PermissionError,
+        )
+    return branch
+
+
+def _limit_to_assigned_branch(branch=None):
+    """Branch a report may show: a restaurant manager assigned to one branch only sees that branch."""
+    if frappe.session.user == "Administrator":
+        return branch
+    roles = frappe.get_roles()
+    if "Restaurant Manager" not in roles or "System Manager" in roles:
+        return branch
+    assigned_branch = _get_assigned_user_branch()
+    if assigned_branch and branch and branch != assigned_branch:
+        frappe.throw(_("No tienes permiso para consultar esta sucursal."), frappe.PermissionError)
+    return assigned_branch or branch
+
+
+def _get_profile_branches(filters):
+    """Branches used by the enabled POS Profiles that match the filters."""
+    return set(frappe.get_all(
+        "POS Profile", filters={"disabled": 0, "branch": ["is", "set"], **filters}, pluck="branch",
+    ))
+
+
+def _get_reserved_profiles():
+    """Tills whose "Aplicable para Usuarios" list leaves this user out; an empty list is open to everyone."""
+    if is_supervisor():
+        return []
+    users_by_profile = {}
+    for row in frappe.get_all(
+        "POS Profile User", filters={"parenttype": "POS Profile", "user": ["is", "set"]}, fields=["parent", "user"],
+    ):
+        users_by_profile.setdefault(row.parent, set()).add(row.user)
+    return sorted(name for name, users in users_by_profile.items() if frappe.session.user not in users)
+
+
+def _get_foreign_branches(company):
+    """Branches that belong to another company; a branch belongs to the company whose POS Profiles use it."""
+    return sorted(_get_profile_branches({"company": ["!=", company]}) - _get_profile_branches({"company": company}))
+
+
+def validate_pos_profile_branch(doc, method=None):
+    """POS Profile hook: one company per branch, and no till changes branch with an open shift or foreign accounts."""
+    if not doc.get("branch"):
+        return
+    other = frappe.db.get_value(
+        "POS Profile", {"branch": doc.branch, "company": ["!=", doc.company], "name": ["!=", doc.name]},
+        ["name", "company"], as_dict=True,
+    )
+    if other:
+        frappe.throw(_("La sucursal {0} ya pertenece a la empresa {1} en el perfil {2}.").format(
+            doc.branch, other.company, other.name
+        ))
+    if doc.is_new() or not doc.has_value_changed("branch"):
+        return
+    open_shift = frappe.db.get_value(
+        "POS Opening Shift", {"pos_profile": doc.name, "docstatus": 1, "status": "Open"}, "name",
+    ) if frappe.db.exists("DocType", "POS Opening Shift") else None
+    if open_shift:
+        frappe.throw(_("Cierra el turno de caja {0} antes de cambiar la sucursal de este perfil.").format(open_shift))
+    foreign_accounts = frappe.db.count("Restaurant Order", {
+        "pos_profile": doc.name, "status": "En curso", "branch": ["not in", ["", doc.branch]],
+    })
+    if foreign_accounts:
+        frappe.throw(_(
+            "Este perfil tiene {0} cuenta(s) abierta(s) de otra sucursal. Cóbralas o cancélalas antes de asignar la sucursal {1}."
+        ).format(foreign_accounts, doc.branch))
 
 
 def _get_default_company():
@@ -88,24 +176,27 @@ def _get_default_customer():
 
 
 def _get_default_pos_profile(company=None):
+    """First enabled till, preferring the user's branch and the tills the user may open."""
     filters = {"disabled": 0}
     if company:
         filters["company"] = company
     profiles = frappe.get_all(
         "POS Profile",
         filters=filters,
-        fields=["name", "company", "currency", "selling_price_list", "warehouse", "customer"],
+        fields=["name", "company", "currency", "selling_price_list", "warehouse", "customer", "branch"],
         order_by="creation asc",
-        limit=10,
     )
     if not profiles and company:
         profiles = frappe.get_all(
             "POS Profile",
             filters={"disabled": 0},
-            fields=["name", "company", "currency", "selling_price_list", "warehouse", "customer"],
+            fields=["name", "company", "currency", "selling_price_list", "warehouse", "customer", "branch"],
             order_by="creation asc",
-            limit=10,
-        )
+            )
+    branch = _get_assigned_user_branch()
+    reserved = _get_reserved_profiles()
+    # Own branch first, then the tills this user may open.
+    profiles.sort(key=lambda row: (not (branch and row.branch == branch), row.name in reserved))
     return profiles[0] if profiles else None
 
 
@@ -157,8 +248,12 @@ def _get_order_company():
 
 
 def _check_order_company(doc, company=None):
+    """Every operation on one order passes here: it must belong to the active company and branch."""
     if not doc.company or doc.company != (company or _get_order_company()):
         frappe.throw(_("La orden no pertenece a la empresa activa del punto de venta."), frappe.PermissionError)
+    branch = _get_working_branch()
+    if branch and doc.get("branch") and doc.branch != branch:
+        frappe.throw(_("La orden pertenece a la sucursal {0}, distinta a la tuya ({1}).").format(doc.branch, branch), frappe.PermissionError)
 
 
 def _authorize_sensitive_operation(action, order_name, supervisor_user=None, supervisor_pin=None, reason="", require_reason=True):

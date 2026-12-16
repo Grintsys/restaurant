@@ -135,16 +135,14 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
     }
 
     getWallpaperSettings() {
-        const bootstrapIdle = this.bootstrap?.idle_wallpaper || {};
-        const rposCfg = this.bootstrap?.rpos_config || {};
-        const defaults = {
-            enabled: bootstrapIdle.enabled ?? true,
-            idle_minutes: (bootstrapIdle.timeout_seconds || rposCfg.idle_wallpaper_timeout || 120) / 60,
-            background_url: bootstrapIdle.background_url || rposCfg.idle_wallpaper_background_url || "/assets/restaurant/images/background-light.svg",
-            logo_url: bootstrapIdle.logo_url || rposCfg.idle_wallpaper_logo_url || this.bootstrap?.company?.company_logo || "",
-            show_clock: bootstrapIdle.show_clock !== undefined ? Boolean(bootstrapIdle.show_clock) : (rposCfg.idle_wallpaper_show_clock !== undefined ? Boolean(rposCfg.idle_wallpaper_show_clock) : true),
+        const idle = this.bootstrap?.idle_wallpaper || {};
+        return {
+            enabled: idle.enabled ?? true,
+            idle_minutes: (idle.timeout_seconds || 120) / 60,
+            background_url: idle.background_url || "/assets/restaurant/images/background-light.svg",
+            logo_url: idle.logo_url || this.bootstrap?.company?.company_logo || "",
+            show_clock: Boolean(idle.show_clock ?? true),
         };
-        return defaults;
     }
 
     setupIdleWallpaperManager() {

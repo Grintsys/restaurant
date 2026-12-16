@@ -59,18 +59,15 @@ class TestDefaultOrderPreset(FrappeTestCase):
         presets = {p.preset_name: p.is_default for p in get_order_presets()}
         self.assertEqual(presets, {"Para llevar": 1, "Entrega": 0})
 
-    def test_restaurant_settings_shows_and_saves_the_preset_flag(self):
-        set_default_preset("Entrega")
-        settings = frappe.get_single("Restaurant Settings")
-        settings.run_method("onload")
-        self.assertEqual(settings.default_preset, "Entrega")
-        settings.default_preset = "Para llevar"
-        settings.run_method("validate")
-        self.assertEqual(self.defaults(), ["Para llevar"])
+    def test_the_preset_chosen_by_a_till_wins_while_it_is_enabled(self):
+        set_default_preset("Para llevar")
+        self.assertEqual(get_default_preset("Entrega"), "Entrega")
+        frappe.db.set_value(PRESET, "Entrega", "enabled", 0)
+        self.assertEqual(get_default_preset("Entrega"), "Para llevar")
 
     def test_patch_keeps_the_saved_choice_and_removes_profile_copies(self):
         frappe.db.sql("UPDATE `tabRestaurant Order Preset` SET is_default = 0")
-        frappe.db.set_single_value("Restaurant Settings", "default_preset", "Para llevar")
+        frappe.db.sql("INSERT INTO tabSingles (doctype, field, value) VALUES ('Restaurant Settings', 'default_preset', 'Para llevar')")
         frappe.db.set_default("rpos_cfg_QA preset", json.dumps({"default_preset": "Entrega", "tips_enabled": 1}))
 
         patch.execute()

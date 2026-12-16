@@ -127,7 +127,7 @@ def _get_profile_payment_methods(pos_profile):
 
 def _assert_shift_access(opening_doc):
     """Ensure only the shift cashier owner or a supervisor in the same branch can read or submit audits."""
-    from restaurant.pos_context import _get_active_user_branch
+    from restaurant.pos_context import _get_assigned_user_branch
     from restaurant.pos_auth import is_supervisor, user_can_invoice
 
     if not user_can_invoice():
@@ -141,7 +141,7 @@ def _assert_shift_access(opening_doc):
             frappe.PermissionError,
         )
     if opening_doc.user != frappe.session.user and "System Manager" not in frappe.get_roles():
-        user_branch = _get_active_user_branch()
+        user_branch = _get_assigned_user_branch()
         prof_branch = (
             frappe.db.get_value("POS Profile", opening_doc.pos_profile, "branch")
             if opening_doc.pos_profile and frappe.db.has_column("POS Profile", "branch")

@@ -13,6 +13,8 @@
 >
 > - Ya están implementadas la atención de mesas, las cuentas (`Restaurant Order`), las comandas, el KDS y el cobro con `Sales Invoice`. Lo que aquí aparece como PROPOSED en las secciones 4.3 y 4.4 se construyó con otros nombres y campos.
 > - El 09/12/2026 quité la impresora de las áreas (campo `printer`, enlace a `Network Printer Settings`). Desde entonces cada comanda (`Restaurant Command`) define su propia impresión: en la computadora, en una impresora de red por IP o solo en pantalla, por sucursal (PR #105).
+> - El 15/12/2026 se eliminaron Restaurant Settings y sus dos tablas hijas; la configuración de cada caja está en `POS Profile` ([decisión 007](decisiones/007-configuracion-en-el-perfil-de-pos.md)). Falta regenerar el export.
+> - El 16/12/2026 se agregó `Restaurant Telegram Settings`, un formulario único (Single) sin tabla propia.
 > - El modelo vigente, tomado de la base real, está en [`db-export.json`](db-export.json), y la organización del código en [`arquitectura.md`](arquitectura.md).
 
 ## 1. Propósito y alcance

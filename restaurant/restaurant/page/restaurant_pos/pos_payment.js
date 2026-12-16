@@ -457,7 +457,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 try {
                     const res = await frappe.call({
                         method: "restaurant.pos.validate_coupon_code",
-                        args: { coupon_code: vals.code, order_total: this.currentOrder.grand_total, customer: this.currentOrder.customer },
+                        args: { coupon_code: vals.code },
                         freeze: true,
                         freeze_message: "Validando cupón...",
                     });

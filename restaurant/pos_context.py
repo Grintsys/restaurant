@@ -21,7 +21,7 @@ def _require_pos_user():
         )
 
 
-def _enforce_pin_rate_limit(scope_key, max_attempts=5, window_seconds=300):
+def _enforce_pin_rate_limit(scope_key, max_attempts=5):
     """Block repeated failed PIN attempts for a user/target scope using Frappe cache."""
     cache = frappe.cache()
     cache_key = f"rpos_pin_fail:{frappe.session.user}:{scope_key}"

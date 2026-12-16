@@ -102,23 +102,13 @@ class TestOrderOperations(FrappeTestCase):
             )] if getattr(self, "test_area", None) else [],
         }
 
-    def test_context_and_split_preview_are_read_only(self):
+    def test_context_is_read_only(self):
         order = self.rich_order()
         before = self.operation_snapshot([order])
         context = pos.get_order_operation_context(order.name)
-        preview = pos.preview_split_order(
-            order.name, self.selection(order, qty=0.5), expected_modified=self.token(order)
-        )
         self.assertEqual(context["order"]["name"], order.name)
         self.assertIsInstance(context["tables"], list)
         self.assertIsInstance(context["orders"], list)
-        self.assertTrue(preview["can_split"])
-        self.assertFalse(preview["all_selected"])
-        self.assertAlmostEqual(preview["selected_qty"], 0.5)
-        self.assertGreater(preview["selected_total"], 0)
-        self.assertAlmostEqual(
-            preview["selected_total"] + preview["remaining_total"], preview["original_total"], places=2
-        )
         self.assertEqual(self.operation_snapshot([order]), before)
 
     def test_partial_split_preserves_quantities_options_taxes_tips_and_remaining_row_identity(self):
@@ -179,14 +169,11 @@ class TestOrderOperations(FrappeTestCase):
         order = self.rich_order()
         selection = [{"item_name": row.name, "qty": row.qty} for row in order.items]
         before = self.operation_snapshot([order])
-        preview = pos.preview_split_order(order.name, selection, expected_modified=self.token(order))
-        self.assertTrue(preview["all_selected"])
-        self.assertFalse(preview["can_split"])
         with self.assertRaises(frappe.ValidationError):
             pos.split_order(order.name, selection, expected_modified=self.token(order))
         self.assertEqual(self.operation_snapshot([order]), before)
 
-    def test_stale_source_version_is_rejected_for_preview_split_and_transfer(self):
+    def test_stale_source_version_is_rejected_for_split_and_transfer(self):
         order = self.rich_order()
         target_table = self.make_table("Destino")
         old_token = self.token(order)
@@ -194,7 +181,6 @@ class TestOrderOperations(FrappeTestCase):
         order.save()
         before = self.operation_snapshot([order])
         for operation in (
-            lambda: pos.preview_split_order(order.name, self.selection(order), expected_modified=old_token),
             lambda: pos.split_order(order.name, self.selection(order), expected_modified=old_token),
             lambda: pos.transfer_order_table(order.name, target_table=target_table, expected_modified=old_token),
         ):
@@ -560,7 +546,7 @@ class TestOrderOperations(FrappeTestCase):
         self.assertEqual(len(cards[0]["items"]), 2)
         self.assertEqual(len(cards[0]["completed_item_names"]), 1)
 
-    def test_split_preview_matches_persisted_totals_and_exposes_rounding_difference(self):
+    def test_split_with_cents_keeps_the_original_total(self):
         source = self.rich_order()
         source.items[0].qty = 1
         source.items[0].base_rate = 99.99
@@ -575,13 +561,11 @@ class TestOrderOperations(FrappeTestCase):
         finally:
             frappe.flags.in_restaurant_order_operation = prev_flag
         selection = self.selection(source, qty=0.5)
-        preview = pos.preview_split_order(source.name, selection, expected_modified=self.token(source))
+        original_total = source.grand_total
         result = pos.split_order(source.name, selection, expected_modified=self.token(source))
-        self.assertEqual(result["new_order"]["grand_total"], preview["selected_total"])
-        self.assertEqual(result["original_order"]["grand_total"], preview["remaining_total"])
+        # Halving 99.99 can round each account up: the difference never passes one cent.
         self.assertAlmostEqual(
-            result["new_order"]["grand_total"] + result["original_order"]["grand_total"]
-            - preview["original_total"], preview["rounding_difference"], places=2,
+            result["new_order"]["grand_total"] + result["original_order"]["grand_total"], original_total, delta=0.011,
         )
 
     def test_invoice_link_is_rejected_even_if_account_status_still_says_open(self):

@@ -19,6 +19,7 @@ from restaurant.pos_context import (
     _require_pos_user,
 )
 from restaurant.pos_settings.config import _get_effective_rpos_config
+from restaurant.utils import is_row_cancelled
 
 
 def _sync_order_totals_from_invoice(order, invoice):
@@ -270,9 +271,7 @@ def _check_enabled_in_pos(
 
     if not cint(rpos_cfg.get("allow_line_discount", 1)):
         for row in doc.items:
-            if cint(getattr(row, "is_cancelled", 0)) or row.kds_status == "Cancelado":
-                continue
-            if flt(row.discount_percentage) > 0:
+            if flt(row.discount_percentage) > 0 and not is_row_cancelled(row):
                 frappe.throw(_("Los descuentos por línea están deshabilitados en la configuración del POS."), frappe.PermissionError)
 
     if (flt(global_discount_percentage) > 0 or flt(global_discount_amount) > 0) and not cint(rpos_cfg.get("allow_global_discount", 1)):
@@ -315,10 +314,7 @@ def _build_invoice_items(doc, prof_doc, warehouse, cost_center):
     """One invoice line per active order line, plus its combo choices and extras at zero."""
     # Without a POS Profile income account ERPNext picks it natively (item, item group, brand, company default).
     income_account = prof_doc.income_account if prof_doc and getattr(prof_doc, "income_account", None) else None
-    billable_rows = [
-        row for row in doc.items
-        if not cint(getattr(row, "is_cancelled", 0)) and row.kds_status != "Cancelado"
-    ]
+    billable_rows = [row for row in doc.items if not is_row_cancelled(row)]
     invoice_items = []
     line_defaults = {
         key: value

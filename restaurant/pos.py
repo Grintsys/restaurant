@@ -81,7 +81,6 @@ from restaurant.orders.changes import (  # noqa: F401
     transfer_order_table,
     split_order,
     get_order_operation_context,
-    preview_split_order,
     cancel_sent_order_item,
     clear_pos_order,
     cancel_pos_order,
@@ -110,7 +109,7 @@ from restaurant.checkout.extras import (  # noqa: F401
 
 
 @frappe.whitelist()
-def get_pos_bootstrap(area_name=None):
+def get_pos_bootstrap():
     """Return all operational context needed to launch the Restaurant POS."""
     _require_pos_user()
     opening_shift = _get_active_opening_shift(frappe.session.user)

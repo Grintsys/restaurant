@@ -13,6 +13,8 @@ from restaurant.pos_auth import (
 )
 from restaurant.pos_context import _get_foreign_branches, _get_order_company, _get_working_branch
 from restaurant.pos_settings.stations import _row_stations
+from restaurant.tables.table_management import TABLE_LIST_FIELDS, TABLE_LIST_ORDER
+from restaurant.utils import is_row_cancelled
 
 
 def build_order_serialization_context(docs):
@@ -148,7 +150,7 @@ def _serialize_order(doc, serial_ctx=None):
             "note": row.note or "",
             "command_station": ", ".join(_row_stations(row)),
             "kds_status": row.kds_status or "Pendiente",
-            "is_cancelled": cint(getattr(row, "is_cancelled", 0)) or row.kds_status == "Cancelado",
+            "is_cancelled": cint(is_row_cancelled(row)),
             "cancelled_qty": flt(getattr(row, "cancelled_qty", 0)),
             "cancellation_reason": cstr(getattr(row, "cancellation_reason", "") or ""),
             "cancelled_by": cstr(getattr(row, "cancelled_by", "") or ""),
@@ -311,20 +313,8 @@ def _get_areas_with_live_tables(branch=None, company=None):
         raw_tables = frappe.get_list(
             "Restaurant Table",
             filters={"restaurant_area": ["in", area_names]},
-            fields=[
-                "name",
-                "restaurant_area",
-                "branch",
-                "table_number",
-                "seats",
-                "shape",
-                "status",
-                "display_order",
-                "color",
-                "notes",
-                "modified",
-            ],
-            order_by="display_order asc, table_number asc",
+            fields=TABLE_LIST_FIELDS,
+            order_by=TABLE_LIST_ORDER,
             limit_page_length=1000,
         )
         for row in raw_tables:

@@ -166,8 +166,6 @@ class TestOrderCompanyIsolation(FrappeTestCase):
                 with self.assertRaises(frappe.PermissionError):
                     pos.clear_pos_order(order.name, reason="QA")
                 with self.assertRaises(frappe.PermissionError):
-                    pos.preview_split_order(order.name, split_payload)
-                with self.assertRaises(frappe.PermissionError):
                     pos.split_order(order.name, split_payload, new_order_name="QA Split")
                 with self.assertRaises(frappe.PermissionError):
                     pos.transfer_order_table(order.name, new_order_name="QA Transfer")

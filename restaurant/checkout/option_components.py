@@ -12,6 +12,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt
 
+from restaurant.utils import is_row_cancelled
+
 # Effect of each option that takes its own item out of the warehouse, and the invoice line text.
 COMPONENT_DESCRIPTIONS = {
     "Incluir en combo": "Incluido en el combo {0}",
@@ -51,7 +53,7 @@ def validate_option_limits(doc):
     saved = {row.name: _chosen_options(row) for row in before.items} if before else {}
     rows = [
         row for row in doc.items or []
-        if not cint(row.is_cancelled) and row.kds_status != "Cancelado" and saved.get(row.name) != _chosen_options(row)
+        if not is_row_cancelled(row) and saved.get(row.name) != _chosen_options(row)
     ]
     dishes = frappe.get_all(
         "Item",

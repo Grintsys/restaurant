@@ -506,7 +506,6 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         const requestId = ++this.bootstrapRequestId;
         const request = frappe.call({
             method: "restaurant.pos.get_pos_bootstrap",
-            args: { area_name: this.selectedAreaName || null },
         });
         // Frappe v14 does not forward a timeout option from frappe.call to AJAX.
         let timer;

@@ -10,7 +10,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt
+from frappe.utils import cint, cstr, flt
 
 # Effect of each option that takes its own item out of the warehouse, and the invoice line text.
 COMPONENT_DESCRIPTIONS = {
@@ -40,6 +40,48 @@ def resolve_chosen_options(rows):
                 options.append(option)
         resolved.append(options)
     return resolved
+
+
+def validate_option_limits(doc):
+    """Reject new or changed lines that break the minimum or maximum choices of a dish option group.
+
+    Lines that keep their saved options are left alone: changing a group later must not block open accounts.
+    """
+    before = doc.get_doc_before_save()
+    saved = {row.name: _chosen_options(row) for row in before.items} if before else {}
+    rows = [
+        row for row in doc.items or []
+        if not cint(row.is_cancelled) and row.kds_status != "Cancelado" and saved.get(row.name) != _chosen_options(row)
+    ]
+    dishes = frappe.get_all(
+        "Item",
+        filters={"name": ["in", list({row.item_code for row in rows})], "restaurant_options_enabled": 1},
+        pluck="name",
+    ) if rows else []
+    if not dishes:
+        return
+
+    groups_by_dish = {}
+    for group in frappe.get_all(
+        "Restaurant Option Group",
+        filters={"main_item": ["in", dishes], "disabled": 0},
+        fields=["name", "main_item", "group_name", "min_selections", "max_selections"],
+        order_by="creation asc",
+    ):
+        groups_by_dish.setdefault(group.main_item, []).append(group)
+
+    for row, chosen in zip(rows, resolve_chosen_options(rows)):
+        for group in groups_by_dish.get(row.item_code, []):
+            count = len({option.name for option in chosen or [] if option.parent == group.name})
+            dish = row.item_name or row.item_code
+            if count < cint(group.min_selections):
+                frappe.throw(_("Selecciona al menos {0} opción(es) en «{1}» para {2}.").format(
+                    cint(group.min_selections), group.group_name, dish
+                ))
+            if cint(group.max_selections) and count > cint(group.max_selections):
+                frappe.throw(_("Selecciona como máximo {0} opción(es) en «{1}» para {2}.").format(
+                    cint(group.max_selections), group.group_name, dish
+                ))
 
 
 def get_option_components(rows):

@@ -1,7 +1,7 @@
 # Arquitectura del módulo Restaurante
 
 **Proyecto:** Módulo Restaurante para LEAF ERP v14 (Grintsys)
-**Última revisión:** 11/12/2026 (semana 9, fases 1 a 5 del orden del código)
+**Última revisión:** 16/12/2026 (semana 10, revisión de orden y código repetido)
 **Decisiones registradas:** [`docs/decisiones/`](decisiones/)
 
 El módulo es una *Custom App* de Frappe llamada `restaurant`. Orquesta la operación de salón, cocina y caja, y delega en ERPNext todo lo transaccional: facturación, impuestos, contabilidad, inventario y numeración fiscal. La regla del proyecto es **reutilizar lo nativo y crear solo lo que no existe**.
@@ -24,6 +24,8 @@ flowchart LR
 
     impresora[["Impresora de tickets<br/>(impresión del navegador)"]]
     whatsapp[["WhatsApp<br/>(enlace para compartir la factura)"]]
+    telegram[["Telegram<br/>(alertas de descuadre de caja)"]]
+    correo[["Servidor de correo<br/>(contraseñas, facturas y errores)"]]
     sar[["SAR Honduras<br/>(CAI y rangos autorizados, cargados a mano)"]]
 
     mesero -- "abre mesas, toma órdenes,<br/>envía a cocina, imprime precuenta" --> sistema
@@ -34,6 +36,8 @@ flowchart LR
 
     sistema -- "ticket SAR y comandas" --> impresora
     sistema -- "enlace wa.me" --> whatsapp
+    sistema -- "Bot API, HTTPS" --> telegram
+    sistema -- "SMTP" --> correo
     sar -. "CAI, prefijo y rango<br/>de numeración" .-> sistema
 ```
 
@@ -115,8 +119,14 @@ apps/restaurant/
 │   ├── cash/                    # Caja: turno, movimientos, arqueo y medio de pago en efectivo
 │   ├── checkout/                # Cobro: factura, descuentos, inventario, cuentas, opciones, extras y ticket SAR
 │   ├── catalog/                 # Menú, precios, ISV del producto y configuración del platillo
-│   ├── reports/                 # Datos del tablero (solo lectura)
+│   ├── reports/                 # Datos del tablero y embudo de órdenes (solo lectura)
+│   ├── integrations/            # Avisos externos: Telegram y correo
 │   ├── pos_settings/            # Configuración del POS, estaciones y comandas
+│   ├── api.py                   # Estado de salud del sistema (único acceso público)
+│   ├── website_seo.py           # Título, descripción y robots.txt de las páginas públicas
+│   ├── setup.py                 # Roles y permisos al instalar o migrar
+│   ├── patches/                 # Cambios de datos que corren una sola vez al migrar
+│   ├── www/                     # Páginas públicas: bienvenida, privacidad, 404 y sin conexión
 │   ├── restaurant/doctype/      # DocTypes propios (capa de datos)
 │   ├── restaurant/page/         # Pantallas: POS, cocina, mesas, comandas, áreas, reportes y tablero
 │   ├── restaurant/report/       # Reportes de ventas, caja, cocina e inventario
@@ -144,7 +154,7 @@ El código va en inglés (regla del proyecto); este es su significado:
 | `tables/location.py` | Áreas | Editor de áreas del restaurante |
 | `orders/validation.py` | Validación de órdenes | `validate_order` en pasos: encabezado, cliente, mesero, mesa, sucursal, precios y totales |
 | `orders/serialization.py` | Datos de la orden | Lo que la pantalla necesita de cada orden y las mesas en vivo |
-| `orders/service.py` | Servicio de órdenes | Guardar, enviar a cocina, precuenta, reimpresión y autopedido |
+| `orders/service.py` | Servicio de órdenes | Guardar (`save_pos_order` en pasos: empresa, orden, permisos, encabezado y productos), enviar a cocina, precuenta, reimpresión y autopedido |
 | `orders/changes.py` | Cambios a órdenes | Transferir, dividir, anular productos, vaciar y desbloquear |
 | `orders/order_operations.py` | Operaciones de cuentas | Repartir cuentas sin facturar y su avance de cocina, en una sola transacción |
 | `cash/shift.py` | Caja / turno | Apertura, movimientos de efectivo, vista previa y cierre |
@@ -166,6 +176,8 @@ El código va en inglés (regla del proyecto); este es su significado:
 | `pos_settings/stations.py` | Estaciones | Cocina, bar e impresión de comandas |
 | `pos_settings/commands.py` | Comandas | A qué estación va cada categoría |
 | `reports/dashboard.py` | Tablero | Cifras del tablero del gerente |
+| `reports/funnel.py` | Embudo | Cuántas cuentas llegan a cada paso, y su exportación a CSV |
+| `integrations/notifications.py` | Avisos | Alerta de descuadre por Telegram y resumen de errores por correo |
 
 ### Pantalla del POS en partes
 

@@ -31,6 +31,7 @@
 - **5 métodos usan `ignore_permissions=True`** al insertar o guardar (`open_pos_shift`, `create_cash_movement`, `close_pos_shift`, `pay_and_invoice_order`, `save_restaurant_pos_config`). En los cinco la autorización se comprueba **antes** en el servidor (VERIFIED): `_require_pos_user()` más `user_can_invoice()` para caja y cobro, `_require_manager_user()` para la configuración, y cerrar un turno ajeno exige ser supervisor. Se mantiene `ignore_permissions` porque estas operaciones las ejecuta un rol operativo (cajero) que normalmente no tiene permiso nativo de creación sobre esos documentos (ANALYZED, por confirmar con la matriz de permisos); es el punto más sensible y debe cubrirse con pruebas.
 - **Aislamiento por empresa:** los métodos que cargan una orden llaman a `_check_order_company(doc)`, de modo que un usuario no puede operar órdenes de otra empresa por nombre (VERIFIED en `orders/changes.py`, `kitchen/kds.py` y `checkout/invoice.py`).
 - **Segunda revisión (11/12/2026):** el recuento repetido da 63 métodos y **0 con `allow_guest`** (VERIFIED). Ningún método nuevo quedó abierto con la reorganización por carpetas: los archivos se movieron con `git mv` y conservan sus verificaciones.
+- **Tercera revisión (16/12/2026):** quedan **61 métodos en 21 archivos** (VERIFIED). Quité `preview_split_order`, que ninguna pantalla usaba. El único con `allow_guest=True` es `restaurant.api.health`, el estado de salud que pide el monitoreo: solo acepta GET y no devuelve datos del negocio. Leí los 18 métodos internos sin verificación visible en su cuerpo: todos comprueban el permiso con el reporte nativo o delegan en una función que sí valida el permiso.
 - El resto de los métodos (56) muestra llamadas a verificación de permisos en su cuerpo, según la heurística del script (ANALYZED; no se leyó cada uno).
 
 **Qué se corrigió.** Nada en esta entrega: no se encontró ningún método abierto.
@@ -51,18 +52,18 @@
 
 | Monto | Regla en el servidor | Archivo |
 | :--- | :--- | :--- |
-| Cantidad de cada platillo | Mayor que cero | `orders/validation.py:250` |
-| Precio de mesero sin precio de catálogo | Se rechaza si el catálogo no tiene precio | `orders/validation.py:255` |
-| Precio base y precio de opciones | Nunca negativos (`max(0, …)`), redondeados a 2 decimales | `orders/validation.py:258` y `:266` |
-| Descuento por línea | Entre 0 % y 100 % | `orders/validation.py:268` |
-| Descuento sobre el límite | Exige autorización de supervisor y motivo | `checkout/discounts.py:34` y `:43` |
-| Descuento global | Tope de 100 %; se rechaza si la configuración del POS lo deshabilita | `checkout/invoice.py:154` y `:278` |
-| Propina | Entre 0 % y 100 %, o monto no negativo; se rechaza si está deshabilitada | `orders/validation.py:374` y `:379`, `checkout/invoice.py:268` y `:305` a `:310` |
-| Importe recibido | Una factura con total cero no admite importe | `checkout/invoice.py:515` |
-| Certificado de regalo | Mayor que cero y sin superar el saldo ni el total por cobrar | `checkout/gift_certificates.py:49` |
-| Apertura de caja | Nunca negativa | `cash/shift.py:54` a `:66` |
-| Entrada o salida de efectivo | Mayor que cero y con motivo | `cash/shift.py:148` a `:153` |
-| Denominaciones del arqueo | Solo las válidas | `cash/cash_count.py:510` |
+| Cantidad de cada platillo | Mayor que cero | `orders/validation.py` |
+| Precio de mesero sin precio de catálogo | Se rechaza si el catálogo no tiene precio | `orders/validation.py` |
+| Precio base y precio de opciones | Nunca negativos (`max(0, …)`), redondeados a 2 decimales | `orders/validation.py` |
+| Descuento por línea | Entre 0 % y 100 % | `orders/validation.py` |
+| Descuento sobre el límite | Exige autorización de supervisor y motivo | `checkout/discounts.py` |
+| Descuento global | Tope de 100 %; se rechaza si la configuración del POS lo deshabilita | `checkout/invoice.py` |
+| Propina | Entre 0 % y 100 %, o monto no negativo; se rechaza si está deshabilitada | `orders/validation.py`, `checkout/invoice.py` |
+| Importe recibido | Una factura con total cero no admite importe | `checkout/invoice.py` |
+| Certificado de regalo | Mayor que cero y sin superar el saldo ni el total por cobrar | `checkout/gift_certificates.py` |
+| Apertura de caja | Nunca negativa | `cash/shift.py` |
+| Entrada o salida de efectivo | Mayor que cero y con motivo | `cash/shift.py` |
+| Denominaciones del arqueo | Solo las válidas | `cash/cash_count.py` |
 
   Los impuestos (ISV) y el CAI no se calculan en el módulo: los resuelve ERPNext de Grintsys en la factura nativa (directiva Grintsys de impuestos).
 - Los reportes construyen sus consultas con el ORM y filtros en diccionario; las 13 llamadas a `frappe.db.sql` usan parámetros (VERIFIED). El orden (`order_by`) de cada reporte no se revisó a mano uno por uno (ANALYZED).

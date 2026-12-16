@@ -21,10 +21,12 @@ from restaurant.reports.funnel import export_order_funnel_csv, get_order_funnel
 class TestOrderFunnelAndNotifications(FrappeTestCase):
     def test_get_order_funnel_returns_four_stages_and_north_star(self):
         fake_row = [{
-            "opened_count": 10,
+            "opened_count": 12,
+            "invoiced_count": 6,
+            "direct_count": 2,
             "sent_to_kds_count": 8,
             "completed_kds_count": 6,
-            "invoiced_count": 5,
+            "completed_invoiced_count": 3,
         }]
         with patch("restaurant.reports.funnel._check_access"), patch(
             "restaurant.reports.funnel.resolve_company", return_value="QA"
@@ -36,10 +38,21 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
             result = get_order_funnel(from_date="2026-12-01", to_date="2026-12-12")
 
         self.assertEqual(len(result["stages"]), 4)
-        self.assertEqual(result["north_star"]["value"], 5)
+        self.assertEqual(result["north_star"]["value"], 6)
         self.assertEqual(result["north_star"]["conversion_rate"], 50.0)
-        self.assertEqual(result["stages"][0]["count"], 10)
-        self.assertEqual(result["stages"][3]["count"], 5)
+        self.assertEqual([stage["count"] for stage in result["stages"]], [10, 8, 6, 3])
+        self.assertEqual((result["direct_sales"], result["invoiced_without_completion"]), (2, 1))
+
+    def test_funnel_steps_never_grow_and_add_up_with_real_orders(self):
+        company = frappe.get_all("Restaurant Order", limit=1, pluck="company", order_by="creation desc")[0]
+        result = get_order_funnel(from_date="2020-01-01", company=company)
+        counts = [stage["count"] for stage in result["stages"]]
+        self.assertGreater(counts[0], 0)
+        self.assertEqual(counts, sorted(counts, reverse=True))
+        self.assertEqual(
+            counts[3] + result["direct_sales"] + result["invoiced_without_completion"], result["north_star"]["value"]
+        )
+        self.assertEqual(counts[0] + result["direct_sales"], result["north_star"]["opened"])
 
     def test_get_order_funnel_filters_by_company(self):
         company = frappe.get_all("Company", limit=1, pluck="name")[0]
@@ -103,6 +116,8 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
         fake_data = {
             "from_date": "2026-12-01",
             "to_date": "2026-12-12",
+            "direct_sales": 1,
+            "invoiced_without_completion": 0,
             "stages": [
                 {"step": 1, "label": "Cuentas abiertas", "count": 4, "conversion_pct": 100.0},
                 {"step": 2, "label": "Enviadas a cocina (KDS)", "count": 3, "conversion_pct": 75.0},

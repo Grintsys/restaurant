@@ -602,6 +602,9 @@
     cursor: pointer;
     overflow: hidden;
     transition: background 0.12s ease, transform 0.1s ease;
+    /* Large menus: the browser only draws the products on screen. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 110px;
 }
 
 .rpos-prod-card:hover {

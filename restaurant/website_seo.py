@@ -31,11 +31,18 @@ def apply_website_context(context):
 
     metatags = dict(context.get("metatags") or {})
     page_title = (context.get("title") or "").strip()
+    # Frappe runs this hook after filling these tags with the plain page title and "article".
+    if metatags.get("og:title") == page_title:
+        del metatags["og:title"]
+    if metatags.get("og:type") == "article" and not context.get("published_on"):
+        del metatags["og:type"]
 
     if page_title and page_title.lower() not in ("login", "home", "inicio"):
         og_title = f"{page_title} — LEAF Restaurante"
     else:
         og_title = f"{DEFAULT_TITLE} — Una operación conectada"
+    if page_title == "Login":
+        context["title"] = f"Iniciar sesión — {DEFAULT_TITLE}"
 
     description = (metatags.get("description") or "").strip() or DEFAULT_DESCRIPTION
     og_image = (metatags.get("og:image") or "").strip()

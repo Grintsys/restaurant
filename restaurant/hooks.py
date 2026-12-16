@@ -101,7 +101,7 @@ update_website_context = "restaurant.website_seo.apply_website_context"
 
 # Enable PWA manifest metadata and static-shell Service Worker on Frappe web pages (/login, /privacidad).
 web_include_js = [
-    "/assets/restaurant/js/restaurant_pwa.js",
+    "/assets/restaurant/js/restaurant_pwa.js?v=3",
 ]
 
 # Install operational roles before schema sync and minimal link permissions after it.

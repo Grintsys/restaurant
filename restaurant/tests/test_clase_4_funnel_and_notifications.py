@@ -185,7 +185,9 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
                 "content": f"{PENDING_PREFIX} intento={MAX_RETRIES} | Alerta agotada",
             }),
         ]
-        with patch("restaurant.integrations.notifications.frappe.get_all", return_value=pending), patch(
+        with patch(
+            "restaurant.integrations.notifications._get_telegram_config", return_value=("token", "1")
+        ), patch("restaurant.integrations.notifications.frappe.get_all", return_value=pending), patch(
             "restaurant.integrations.notifications.send_telegram_alert",
             return_value={"status": "Enviado"},
         ) as mock_send, patch("restaurant.integrations.notifications.frappe.db.set_value") as mock_set:
@@ -194,6 +196,13 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
         self.assertEqual(count, 1)
         mock_send.assert_called_once_with("Restaurant Cash Count", "CC-010", "Alerta pendiente", attempt=2)
         self.assertEqual(mock_set.call_count, 2)
+
+    def test_retry_keeps_alerts_waiting_while_telegram_is_not_configured(self):
+        with patch("restaurant.integrations.notifications._get_telegram_config", return_value=("", "")), patch(
+            "restaurant.integrations.notifications.send_telegram_alert"
+        ) as mock_send:
+            self.assertEqual(retry_pending_notifications(), 0)
+        mock_send.assert_not_called()
 
     def test_redact_token_replaces_secret(self):
         self.assertEqual(_redact_token("url /botABC/send", "ABC"), "url /bot[REDACTED]/send")

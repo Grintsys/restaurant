@@ -12,7 +12,7 @@ app_include_css = [
 ]
 app_include_js = [
     "/assets/restaurant/js/restaurant_icons.js",
-    "/assets/restaurant/js/restaurant_theme.js?v=20261215.1",
+    "/assets/restaurant/js/restaurant_theme.js?v=20261216.1",
     "/assets/restaurant/js/restaurant_floor.js?v=20261210.1",
     "/assets/restaurant/js/restaurant_list_sidebar.js?v=20261209.4",
     "/assets/restaurant/js/restaurant_report_view.js?v=20261202.2",
@@ -150,5 +150,6 @@ doc_events = {
 scheduler_events = {
     "hourly": [
         "restaurant.integrations.notifications.retry_pending_notifications",
+        "restaurant.integrations.notifications.email_error_summary",
     ],
 }

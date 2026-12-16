@@ -94,7 +94,33 @@ class TestTelegramSettings(FrappeTestCase):
         count = frappe._dict(doctype="Restaurant Cash Count", name="CC-OFF", total_difference=-50)
         with patch("restaurant.integrations.notifications.send_telegram_alert") as send:
             self.assertIsNone(notifications.on_cash_count_submit(count))
+            self.assertIsNone(notifications.on_closing_shift_submit(self.closing(50)))
         send.assert_not_called()
+
+    def closing(self, *differences):
+        profile = frappe.get_all("POS Profile", filters={"disabled": 0}, fields=["name", "company"], limit=1)[0]
+        return frappe._dict(
+            doctype="POS Closing Shift", name="CS-1", pos_profile=profile.name, company=profile.company,
+            payment_reconciliation=[frappe._dict(difference=value) for value in differences],
+        )
+
+    def test_closing_the_shift_with_a_difference_alerts_once(self):
+        self.save(enabled=1, bot_token=TOKEN, chat_id="99")
+        self.assertIn(
+            "restaurant.integrations.notifications.on_closing_shift_submit",
+            frappe.get_hooks("doc_events")["POS Closing Shift"]["on_submit"],
+        )
+        # The closing count closes the shift too, so only the closing sends the alert.
+        count = frappe._dict(doctype="Restaurant Cash Count", name="CC-1", count_type="Arqueo de Cierre", total_difference=50)
+        with patch("restaurant.integrations.notifications.send_telegram_alert") as send:
+            notifications.on_cash_count_submit(count)
+            notifications.on_closing_shift_submit(self.closing(0, 0))
+            send.assert_not_called()
+            notifications.on_closing_shift_submit(self.closing(60, -10))
+        send.assert_called_once()
+        self.assertEqual(send.call_args.args[:2], ("POS Closing Shift", "CS-1"))
+        self.assertIn("50.00", send.call_args.args[2])
+        self.assertIn("cierre CS-1", send.call_args.args[2])
 
 
 class TestErrorSummary(FrappeTestCase):

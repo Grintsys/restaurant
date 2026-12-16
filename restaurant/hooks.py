@@ -138,6 +138,9 @@ doc_events = {
     "Restaurant Cash Count": {
         "on_submit": "restaurant.integrations.notifications.on_cash_count_submit",
     },
+    "POS Closing Shift": {
+        "on_submit": "restaurant.integrations.notifications.on_closing_shift_submit",
+    },
     "Sales Invoice": {
         "on_cancel": "restaurant.checkout.invoice_events.reopen_order_after_invoice_cancel",
         "validate": [

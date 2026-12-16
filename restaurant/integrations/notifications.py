@@ -48,15 +48,16 @@ def call_telegram(token, method, **params):
         return None, "request_error"
 
 
-def _build_cash_discrepancy_message(doc):
-    """Build a concise Spanish operational alert without personal or sensitive data."""
-    currency = doc.currency or "HNL"
-    diff = flt(doc.total_difference, 2)
-    branch_label = doc.branch or doc.pos_profile or "Sucursal principal"
-    return (
-        f"Alerta de caja LEAF: descuadre de {currency} {diff:,.2f} "
-        f"en {branch_label} (arqueo {doc.name})."
+def _alert_discrepancy(doc, difference, currency, place, label):
+    """Send a concise Spanish alert, without personal data, when a register does not balance."""
+    difference = flt(difference, 2)
+    if abs(difference) <= DISCREPANCY_THRESHOLD or not frappe.get_cached_doc(SETTINGS_DOCTYPE).enabled:
+        return None
+    message = (
+        f"Alerta de caja LEAF: descuadre de {currency or 'HNL'} {difference:,.2f} "
+        f"en {place or 'Sucursal principal'} ({label} {doc.name})."
     )
+    return send_telegram_alert(doc.doctype, doc.name, message)
 
 
 def _record_status_comment(reference_doctype, reference_name, status_prefix, attempt, message):
@@ -95,13 +96,18 @@ def send_telegram_alert(reference_doctype, reference_name, message, attempt=1):
 
 
 def on_cash_count_submit(doc, method=None):
-    """Trigger an external alert when a submitted cash count has a discrepancy."""
-    if abs(flt(doc.total_difference)) <= DISCREPANCY_THRESHOLD:
+    """Alert about a partial count. A closing count also closes the shift, and that closing alerts once."""
+    if doc.count_type == "Arqueo de Cierre":
         return None
-    if not frappe.get_cached_doc(SETTINGS_DOCTYPE).enabled:
-        return None
-    message = _build_cash_discrepancy_message(doc)
-    return send_telegram_alert(doc.doctype, doc.name, message, attempt=1)
+    return _alert_discrepancy(doc, doc.total_difference, doc.currency, doc.branch or doc.pos_profile, "arqueo")
+
+
+def on_closing_shift_submit(doc, method=None):
+    """Alert about a closed shift, whichever screen closed it."""
+    difference = sum(flt(row.difference) for row in doc.payment_reconciliation)
+    branch = frappe.db.get_value("POS Profile", doc.pos_profile, "branch")
+    currency = frappe.get_cached_value("Company", doc.company, "default_currency")
+    return _alert_discrepancy(doc, difference, currency, branch or doc.pos_profile, "cierre")
 
 
 def _parse_pending_comment(content):

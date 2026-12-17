@@ -7,12 +7,12 @@ app_license = "MIT"
 
 # Register scoped colors independently from the icon sprite cache.
 app_include_css = [
-    "/assets/restaurant/css/restaurant_theme.css?v=20261202.1",
+    "/assets/restaurant/css/restaurant_theme.css?v=20261215.1",
     "/assets/restaurant/css/restaurant_floor.css?v=20261209.1",
 ]
 app_include_js = [
     "/assets/restaurant/js/restaurant_icons.js",
-    "/assets/restaurant/js/restaurant_theme.js?v=20261203.3",
+    "/assets/restaurant/js/restaurant_theme.js?v=20261216.1",
     "/assets/restaurant/js/restaurant_floor.js?v=20261210.1",
     "/assets/restaurant/js/restaurant_list_sidebar.js?v=20261209.4",
     "/assets/restaurant/js/restaurant_report_view.js?v=20261202.2",
@@ -44,6 +44,40 @@ fixtures = [
                 "Employee-restaurant_pos_pin",
                 "POS Profile-branch",
                 "POS Profile-restaurant_tip_account",
+                "POS Profile-restaurant_operation_section",
+                "POS Profile-restaurant_default_preset",
+                "POS Profile-restaurant_auto_validate_orders",
+                "POS Profile-restaurant_share_open_orders",
+                "POS Profile-restaurant_operation_column",
+                "POS Profile-restaurant_tips_enabled",
+                "POS Profile-restaurant_enable_self_order",
+                "POS Profile-restaurant_self_order_channels",
+                "POS Profile-restaurant_interface_section",
+                "POS Profile-restaurant_show_category_images",
+                "POS Profile-restaurant_group_by_category",
+                "POS Profile-restaurant_interface_column",
+                "POS Profile-restaurant_allow_category_search",
+                "POS Profile-restaurant_large_scrollbars",
+                "POS Profile-restaurant_pricing_section",
+                "POS Profile-restaurant_price_display_mode",
+                "POS Profile-restaurant_allow_line_discount",
+                "POS Profile-restaurant_allow_global_discount",
+                "POS Profile-restaurant_pricing_column",
+                "POS Profile-restaurant_enable_promotions_coupons",
+                "POS Profile-restaurant_enable_gift_cards",
+                "POS Profile-restaurant_enable_loyalty_program",
+                "POS Profile-restaurant_receipts_section",
+                "POS Profile-restaurant_allow_whatsapp_invoice",
+                "POS Profile-restaurant_allow_email_invoice",
+                "POS Profile-restaurant_receipts_column",
+                "POS Profile-restaurant_enable_self_invoicing",
+                "POS Profile-restaurant_idle_section",
+                "POS Profile-restaurant_idle_wallpaper_enabled",
+                "POS Profile-restaurant_idle_wallpaper_minutes",
+                "POS Profile-restaurant_idle_wallpaper_show_clock",
+                "POS Profile-restaurant_idle_column",
+                "POS Profile-restaurant_idle_wallpaper_background",
+                "POS Profile-restaurant_idle_wallpaper_logo",
                 "Sales Invoice-restaurant_section",
                 "Sales Invoice-restaurant_order",
                 "Sales Invoice-restaurant_order_number",
@@ -67,7 +101,7 @@ update_website_context = "restaurant.website_seo.apply_website_context"
 
 # Enable PWA manifest metadata and static-shell Service Worker on Frappe web pages (/login, /privacidad).
 web_include_js = [
-    "/assets/restaurant/js/restaurant_pwa.js",
+    "/assets/restaurant/js/restaurant_pwa.js?v=3",
 ]
 
 # Install operational roles before schema sync and minimal link permissions after it.
@@ -76,7 +110,7 @@ after_migrate = "restaurant.setup.ensure_link_permissions"
 after_install = "restaurant.setup.ensure_link_permissions"
 
 # Extend the native Item form without replacing selling or stock controllers.
-doctype_js = {"Item": "public/js/item_restaurant.js"}
+doctype_js = {"Item": "public/js/item_restaurant.js", "POS Profile": "public/js/pos_profile_restaurant.js"}
 doctype_list_js = {"Item": "public/js/item_restaurant_list.js"}
 doc_events = {
     "Item": {
@@ -85,8 +119,11 @@ doc_events = {
     },
     "POS Profile": {
         "validate": [
+            "restaurant.pos_settings.config.validate_profile_editor",
+            "restaurant.pos_settings.config.validate_profile_screen_saver",
             "restaurant.cash.payment_methods.fill_profile_cash_mode",
             "restaurant.checkout.accounts.validate_pos_profile_tip_account",
+            "restaurant.pos_context.validate_pos_profile_branch",
         ],
     },
     "Product Bundle": {
@@ -101,6 +138,9 @@ doc_events = {
     "Restaurant Cash Count": {
         "on_submit": "restaurant.integrations.notifications.on_cash_count_submit",
     },
+    "POS Closing Shift": {
+        "on_submit": "restaurant.integrations.notifications.on_closing_shift_submit",
+    },
     "Sales Invoice": {
         "on_cancel": "restaurant.checkout.invoice_events.reopen_order_after_invoice_cancel",
         "validate": [
@@ -113,5 +153,6 @@ doc_events = {
 scheduler_events = {
     "hourly": [
         "restaurant.integrations.notifications.retry_pending_notifications",
+        "restaurant.integrations.notifications.email_error_summary",
     ],
 }

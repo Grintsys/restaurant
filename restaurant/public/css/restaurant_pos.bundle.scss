@@ -48,7 +48,91 @@
     }
 }
 
-@media (max-width: 760px) {
+/* On a tablet the brand gives up its space first, so every button stays on screen. */
+@media (min-width: 961px) and (max-width: 1280px) {
+    .rpos-topbar-left,
+    .rpos-topbar-right {
+        flex-shrink: 0;
+    }
+
+    .rpos-brand {
+        min-width: 0;
+    }
+
+    .rpos-brand-leaf,
+    .rpos-brand-title {
+        display: none;
+    }
+
+    .rpos-brand-place {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+    }
+
+    .rpos-topbar-right .rpos-search-box {
+        width: 170px;
+    }
+}
+
+/* Orders keep their height; the list scrolls instead of squeezing them. */
+.rpos-order-row {
+    flex-shrink: 0;
+}
+
+/* Phone only, see the 760px block below. */
+.rpos-ticket-toggle,
+.rpos-orders-back {
+    display: none;
+}
+
+/* Up to a landscape tablet an order does not fit in seven columns: it becomes a two-line card. */
+@media (max-width: 1180px) {
+    .rpos-orders-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .rpos-orders-toolbar-right {
+        flex: 1 1 auto;
+        justify-content: space-between;
+    }
+
+    .rpos-order-row {
+        grid-template-columns: 92px minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "date name total actions"
+            "extra meta status actions";
+        gap: 6px 14px;
+        padding: 10px 14px;
+    }
+
+    .rpos-ord-col-date { grid-area: date; }
+    .rpos-ord-col-name { grid-area: name; }
+    .rpos-ord-col-meta { grid-area: meta; }
+    .rpos-ord-col-extra { grid-area: extra; gap: 8px; flex-wrap: wrap; }
+    .rpos-ord-col-total { grid-area: total; text-align: right; font-size: 15px; }
+    .rpos-ord-col-status { grid-area: status; justify-content: flex-end; }
+    .rpos-ord-col-actions { grid-area: actions; gap: 8px; }
+
+    .rpos-ord-act-btn.is-trash {
+        width: 40px;
+        height: 40px;
+    }
+
+    .rpos-ord-act-btn.is-info {
+        width: 28px;
+        height: 28px;
+        margin: 6px;
+    }
+}
+
+/* On a narrow screen only the branch and till remain from the brand, on a line of their own. */
+@media (max-width: 960px) {
+    .rpos-floor-wrap .rtm-seats {
+        display: none;
+    }
+
     .rpos-topbar {
         height: auto;
         min-height: 58px;
@@ -56,6 +140,45 @@
         flex-wrap: wrap;
     }
 
+    .rpos-brand {
+        order: -1;
+        width: 100%;
+    }
+
+    .rpos-brand-leaf,
+    .rpos-brand-title {
+        display: none;
+    }
+
+    .rpos-brand-place {
+        max-width: 100%;
+    }
+
+    .rpos-cashier-chip > span:last-child {
+        display: none;
+    }
+
+    /* Two rows, so no button is left outside the account. */
+    .rpos-controls-grid {
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.2fr);
+    }
+
+    .rpos-controls-grid .rpos-ctrl-btn {
+        min-width: 0;
+        padding-inline: 2px;
+    }
+
+    .rpos-orders-view {
+        grid-template-columns: minmax(0, 1fr);
+        overflow-y: auto;
+    }
+
+    .rpos-orders-view:not(.is-list-only) {
+        grid-template-rows: minmax(240px, 40dvh) minmax(480px, auto);
+    }
+}
+
+@media (max-width: 760px) {
     .rpos-topbar-left,
     .rpos-topbar-right {
         width: 100%;
@@ -72,60 +195,215 @@
         padding-inline: 10px;
     }
 
-    .rpos-brand {
-        display: none;
-    }
-
     .rpos-topbar-right .rpos-search-box {
         flex: 1 1 140px;
         width: auto;
         min-width: 0;
     }
 
-    .rpos-cashier-chip > span:last-child {
-        display: none;
-    }
-
+    /* One thing at a time: the products, or the account with its keypad, send and pay buttons. */
     .rpos-caja-body {
-        display: block;
+        display: flex;
+        flex-direction: column;
         min-height: 0;
-        overflow-x: hidden;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        touch-action: pan-y;
     }
 
+    .rpos-caja-body > .rpos-catalog-pane,
     .rpos-caja-body > .rpos-ticket-pane {
-        height: min(480px, calc(100dvh - 170px));
-        min-height: 280px;
+        flex: 1;
         min-width: 0;
-        overflow-y: auto;
+        min-height: 0;
     }
 
     .rpos-caja-body > .rpos-catalog-pane {
-        height: max(440px, calc(100dvh - 170px));
-        min-width: 0;
+        padding: 10px 10px 0;
     }
 
-    .rpos-controls-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+    .rpos-caja-body > .rpos-ticket-pane {
+        display: none;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
-    .rpos-controls-grid .rpos-ctrl-btn {
+    .rpos-caja-body.is-ticket-open > .rpos-ticket-pane {
+        display: flex;
+    }
+
+    .rpos-caja-body.is-ticket-open > .rpos-catalog-pane {
+        display: none;
+    }
+
+    .rpos-caja-body > .rpos-ticket-pane .rpos-ticket-lines {
+        flex: 1 0 120px;
+    }
+
+    .rpos-caja-body .rpos-line {
+        padding-block: 11px;
+    }
+
+    .rpos-caja-body .rpos-bottom-actions {
+        position: sticky;
+        bottom: 0;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .rpos-ticket-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-shrink: 0;
+        min-height: 54px;
+        padding: 8px 18px calc(8px + env(safe-area-inset-bottom, 0px));
+        border: 0;
+        background: #002456;
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .rpos-ticket-toggle strong {
+        font-size: 18px;
+    }
+
+    .rpos-categories-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: 2px 2px 8px;
+        margin-bottom: 4px;
+    }
+
+    .rpos-categories-bar > * {
+        flex-shrink: 0;
+    }
+
+    .rpos-cat-card {
         min-width: 0;
+        height: 44px;
+    }
+
+    .rpos-products-grid {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        grid-auto-rows: 120px;
     }
 
     .rpos-bottom-actions {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .rpos-orders-view {
-        grid-template-columns: minmax(0, 1fr);
-        overflow-y: auto;
+    /* Mesas: every table fits the width while its drawing stays readable; a wider plan scrolls sideways. */
+    .rpos-subbar {
+        grid-template-columns: 1fr auto;
+        padding: 8px;
+        gap: 8px;
     }
 
+    .rpos-subbar .rpos-area-tabs {
+        order: 3;
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+
+    .rpos-floor-wrap .rtm-canvas {
+        min-width: max(calc(var(--floor-width, 960px) * 0.65), var(--floor-fit, 100%));
+        min-height: calc(var(--floor-height, 540px) * 0.65);
+    }
+
+    .rpos-floor-wrap .rtm-assign-btn {
+        /* Under the table, so the drawing stays in view. */
+        top: auto;
+        bottom: -12px;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 84px;
+        padding: 3px 6px;
+        letter-spacing: 0;
+        white-space: normal;
+    }
+
+    /* The order opens over the list, with a button to go back to it. */
     .rpos-orders-view:not(.is-list-only) {
-        grid-template-rows: minmax(240px, 40dvh) minmax(480px, auto);
+        grid-template-rows: minmax(0, 1fr);
+        overflow: hidden;
+    }
+
+    .rpos-orders-view:not(.is-list-only) > .rpos-orders-main {
+        display: none;
+    }
+
+    .rpos-orders-back {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #0f172a;
+        font-weight: 600;
+    }
+
+    .rpos-orders-toolbar {
+        padding: 8px;
+    }
+
+    .rpos-orders-search-group,
+    .rpos-orders-srv-tabs {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .rpos-orders-toolbar-right {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .rpos-orders-srv-tabs .rpos-area-tab {
+        flex: 1 1 auto;
+        padding: 0 6px;
+        font-size: 13px;
+    }
+
+    .rpos-orders-pager {
+        flex: 1;
+        justify-content: space-between;
+    }
+
+    .rpos-order-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "name total"
+            "meta status"
+            "date actions"
+            "extra extra";
+    }
+
+    .rpos-ord-col-date {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+    }
+
+    .rpos-ord-col-extra {
+        justify-content: flex-start;
+    }
+
+    .rpos-ord-col-extra:not(:has(*)) {
+        display: none;
+    }
+
+    .rpos-actions-grid,
+    .rpos-pos-menu-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .rpos-action-tile {
+        height: 104px;
+        padding: 10px;
+        gap: 8px;
+        font-size: 14px;
     }
 
     .rpos-pay-screen {
@@ -144,6 +422,21 @@
     .rpos-pay-right {
         overflow: visible;
         min-height: 200px;
+        padding: 16px 16px 12px;
+    }
+
+    .rpos-pay-total {
+        font-size: 48px;
+    }
+
+    .rpos-pay-total-cur,
+    .rpos-pay-total-cents {
+        font-size: 30px;
+    }
+
+    .rpos-pay-lines {
+        flex-shrink: 0;
+        margin-top: 12px;
     }
 }
 

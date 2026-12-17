@@ -7,7 +7,7 @@
     <meta name="description" content="Administra tu restaurante desde el primer pedido hasta el cierre de caja. Conecta meseros, cocina KDS, caja y reportes en un solo lugar.">
     <meta property="og:title" content="LEAF Restaurante — Tu restaurante. Una operación conectada.">
     <meta property="og:description" content="Administra tu restaurante desde el primer pedido hasta el cierre de caja con LEAF ERP.">
-    <meta property="og:image" content="/assets/restaurant/images/restaurant-og.png">
+    <meta property="og:image" content="{{ frappe.utils.get_url('/assets/restaurant/images/restaurant-og.png') }}">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="es_HN">
     <link rel="icon" href="/assets/frappe/images/leaf.ico">
@@ -16,7 +16,8 @@
     <meta name="theme-color" content="#04254a">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <!-- The font never delays the text: it loads in the background and is used when it arrives in time. -->
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=optional">
     <style>
         :root {
             --navy: #04254a;
@@ -441,7 +442,7 @@
             height: 36px;
             border-radius: 10px;
             background: var(--green-soft);
-            color: var(--green);
+            color: #256b00;
             font-size: 13px;
             font-weight: 800;
             display: flex;
@@ -562,6 +563,10 @@
             border-color: var(--navy);
             color: #ffffff;
             box-shadow: 0 8px 18px rgba(4, 37, 74, 0.18);
+        }
+
+        .lw-tabs {
+            display: contents;
         }
 
         .lw-play-toggle {
@@ -705,7 +710,7 @@
         .lw-card-num {
             font-size: 13px;
             font-weight: 800;
-            color: #94a3b8;
+            color: #64748b;
         }
 
         .lw-card h3 {
@@ -1126,8 +1131,8 @@
     <!-- Top Header -->
     <header class="lw-header">
         <div class="lw-header-inner">
-            <a class="lw-brand" href="#inicio" aria-label="LEAF Restaurante — Inicio">
-                <img src="/assets/restaurant/images/leaf-icon.png" width="128" height="128" alt="Logo LEAF">
+            <a class="lw-brand" href="#inicio">
+                <img src="/assets/restaurant/images/leaf-icon.png" width="128" height="128" alt="">
                 <span class="lw-brand-text">
                     <span class="lw-brand-title">LEAF <span>RESTAURANTE</span></span>
                     <span class="lw-brand-sub">Desarrollado por Juan Manuel Padilla</span>
@@ -1218,13 +1223,13 @@
                                 <img src="/assets/restaurant/images/welcome-mesas.jpg" width="1280" height="720" alt="Mapa visual de salón y mesas ocupadas y disponibles en LEAF Restaurante">
                             </div>
                             <div class="lw-slide" data-slide="1">
-                                <img src="/assets/restaurant/images/welcome-caja.jpg" width="1280" height="720" alt="Pantalla de caja y punto de venta para agregar productos y cobrar en LEAF Restaurante">
+                                <img loading="lazy" src="/assets/restaurant/images/welcome-caja.jpg" width="1280" height="720" alt="Pantalla de caja y punto de venta para agregar productos y cobrar en LEAF Restaurante">
                             </div>
                             <div class="lw-slide" data-slide="2">
-                                <img src="/assets/restaurant/images/welcome-cocina.jpg" width="1280" height="720" alt="Monitor de cocina KDS mostrando comandas en preparación en LEAF Restaurante">
+                                <img loading="lazy" src="/assets/restaurant/images/welcome-cocina.jpg" width="1280" height="720" alt="Monitor de cocina KDS mostrando comandas en preparación en LEAF Restaurante">
                             </div>
                             <div class="lw-slide" data-slide="3">
-                                <img src="/assets/restaurant/images/welcome-reportes.jpg" width="1280" height="720" alt="Panel de reportes en vivo con ventas por mesero y cajero en LEAF Restaurante">
+                                <img loading="lazy" src="/assets/restaurant/images/welcome-reportes.jpg" width="1280" height="720" alt="Panel de reportes en vivo con ventas por mesero y cajero en LEAF Restaurante">
                             </div>
                         </div>
 
@@ -1251,7 +1256,8 @@
                         </div>
                     </div>
 
-                    <div class="lw-tabs-row" role="tablist" aria-label="Pantallas del módulo Restaurante">
+                    <div class="lw-tabs-row">
+                        <div class="lw-tabs" role="tablist" aria-label="Pantallas del módulo Restaurante">
                         <button type="button" class="lw-tab is-active" role="tab" aria-selected="true" aria-controls="lw-stage-panel" data-tab="0">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="5"></line><line x1="12" y1="19" x2="12" y2="22"></line><line x1="2" y1="12" x2="5" y2="12"></line><line x1="19" y1="12" x2="22" y2="12"></line></svg>
                             <span>Mesas</span>
@@ -1268,6 +1274,7 @@
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="20" x2="6" y2="14"></line><line x1="12" y1="20" x2="12" y2="8"></line><line x1="18" y1="20" x2="18" y2="4"></line></svg>
                             <span>Reportes</span>
                         </button>
+                        </div>
                         <button type="button" class="lw-play-toggle" id="lw-play-toggle" aria-label="Pausar presentación automática" aria-pressed="true">
                             <svg id="lw-icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="9" y1="6" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="18"></line></svg>
                             <svg id="lw-icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true" style="display:none"><polygon points="7 5 19 12 7 19 7 5"></polygon></svg>

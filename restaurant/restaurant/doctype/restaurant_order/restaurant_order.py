@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from restaurant.checkout.option_components import validate_option_limits
 from restaurant.orders.validation import sync_table_status_for_order, validate_order
 from restaurant.pos_auth import is_supervisor
 
@@ -12,6 +13,9 @@ from restaurant.pos_auth import is_supervisor
 class RestaurantOrder(Document):
     def validate(self):
         validate_order(self)
+        # Splitting or moving an account only copies lines that were already accepted.
+        if not frappe.flags.get("in_restaurant_order_operation"):
+            validate_option_limits(self)
 
     def on_update(self):
         sync_table_status_for_order(self)

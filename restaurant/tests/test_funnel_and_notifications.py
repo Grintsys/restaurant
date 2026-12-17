@@ -16,48 +16,98 @@ from restaurant.integrations.notifications import (
     send_telegram_alert,
 )
 from restaurant.reports.funnel import export_order_funnel_csv, get_order_funnel
+from restaurant.tests.fixtures import make_test_item
+
+
+def make_order(order_name, company, item):
+    return frappe.get_doc({
+        "doctype": "Restaurant Order", "order_name": order_name, "company": company,
+        "service_type": "Para llevar", "items": [{"item_code": item, "qty": 1, "base_rate": 10}],
+    }).insert()
 
 
 class TestOrderFunnelAndNotifications(FrappeTestCase):
     def test_get_order_funnel_returns_four_stages_and_north_star(self):
         fake_row = [{
-            "opened_count": 10,
+            "opened_count": 12,
+            "invoiced_count": 6,
+            "direct_count": 2,
             "sent_to_kds_count": 8,
             "completed_kds_count": 6,
-            "invoiced_count": 5,
+            "completed_invoiced_count": 3,
         }]
         with patch("restaurant.reports.funnel._check_access"), patch(
+            "restaurant.reports.funnel.resolve_company", return_value="QA"
+        ), patch("restaurant.reports.funnel._limit_to_assigned_branch", return_value=None), patch(
+            "restaurant.reports.funnel.build_match_conditions", return_value=""
+        ), patch(
             "restaurant.reports.funnel.frappe.db.sql", return_value=fake_row
         ):
             result = get_order_funnel(from_date="2026-12-01", to_date="2026-12-12")
 
         self.assertEqual(len(result["stages"]), 4)
-        self.assertEqual(result["north_star"]["value"], 5)
+        self.assertEqual(result["north_star"]["value"], 6)
         self.assertEqual(result["north_star"]["conversion_rate"], 50.0)
-        self.assertEqual(result["stages"][0]["count"], 10)
-        self.assertEqual(result["stages"][3]["count"], 5)
+        self.assertEqual([stage["count"] for stage in result["stages"]], [10, 8, 6, 3])
+        self.assertEqual((result["direct_sales"], result["invoiced_without_completion"]), (2, 1))
+
+    def test_funnel_steps_never_grow_and_add_up_with_real_orders(self):
+        company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        make_order("QA Embudo", company, make_test_item())
+        result = get_order_funnel(from_date="2020-01-01", company=company)
+        counts = [stage["count"] for stage in result["stages"]]
+        self.assertGreater(counts[0], 0)
+        self.assertEqual(counts, sorted(counts, reverse=True))
+        self.assertEqual(
+            counts[3] + result["direct_sales"] + result["invoiced_without_completion"], result["north_star"]["value"]
+        )
+        self.assertEqual(counts[0] + result["direct_sales"], result["north_star"]["opened"])
 
     def test_get_order_funnel_filters_by_company(self):
         company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        # Without a company the funnel takes the user's default one; it never adds up all of them.
         with patch("restaurant.reports.funnel.frappe.db.sql", return_value=[{}]) as mock_sql, patch(
-            "restaurant.reports.funnel.check_readable_link"
-        ) as mock_check:
-            result = get_order_funnel(from_date="2026-12-01", to_date="2026-12-12", company=company)
+            "restaurant.reports.funnel.resolve_company", return_value=company
+        ) as mock_resolve, patch("restaurant.reports.funnel._limit_to_assigned_branch", return_value=None), patch(
+            "restaurant.reports.funnel.build_match_conditions", return_value=""
+        ):
+            result = get_order_funnel(from_date="2026-12-01", to_date="2026-12-12")
 
-        mock_check.assert_called_once()
-        self.assertEqual(mock_check.call_args[0][:2], ("Company", company))
+        mock_resolve.assert_called_once_with(None)
         query, params = mock_sql.call_args[0][:2]
         self.assertIn("o.company = %(company)s", query)
         self.assertEqual(params["company"], company)
         self.assertEqual(result["north_star"]["conversion_rate"], 0.0)
 
     def test_get_order_funnel_rejects_unreadable_company(self):
-        with patch(
-            "restaurant.reports.funnel.check_readable_link", side_effect=frappe.PermissionError
-        ), patch("restaurant.reports.funnel.frappe.db.sql") as mock_sql:
+        company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        with patch("restaurant.reports.dashboard.check_readable_link", side_effect=frappe.PermissionError):
             with self.assertRaises(frappe.PermissionError):
-                get_order_funnel(company="Compañía ajena")
-        mock_sql.assert_not_called()
+                get_order_funnel(company=company)
+
+    def test_get_order_funnel_respects_the_branch_user_permission(self):
+        company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        branches = [
+            frappe.get_doc({"doctype": "Branch", "branch": f"QA Embudo {frappe.generate_hash(length=8)}"}).insert().name
+            for _index in range(2)
+        ]
+        item = make_test_item()
+        for branch in branches:
+            order = make_order(branch, company, item)
+            order.db_set("branch", branch)
+        manager = frappe.get_doc({
+            "doctype": "User", "email": f"qa-embudo-{frappe.generate_hash(length=8)}@example.com",
+            "first_name": "QA Embudo", "send_welcome_email": 0, "roles": [{"role": "Restaurant Manager"}],
+        }).insert(ignore_permissions=True).name
+        for doctype, value in (("Branch", branches[0]), ("Company", company)):
+            frappe.get_doc({
+                "doctype": "User Permission", "user": manager, "allow": doctype, "for_value": value,
+            }).insert(ignore_permissions=True)
+        self.addCleanup(frappe.set_user, "Administrator")
+        frappe.set_user(manager)
+        self.assertEqual(get_order_funnel(company=company, branch=branches[0])["stages"][0]["count"], 1)
+        with self.assertRaises(frappe.PermissionError):
+            get_order_funnel(company=company, branch=branches[1])
 
     def test_get_order_funnel_blocks_guest_users(self):
         original_user = frappe.session.user
@@ -72,6 +122,8 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
         fake_data = {
             "from_date": "2026-12-01",
             "to_date": "2026-12-12",
+            "direct_sales": 1,
+            "invoiced_without_completion": 0,
             "stages": [
                 {"step": 1, "label": "Cuentas abiertas", "count": 4, "conversion_pct": 100.0},
                 {"step": 2, "label": "Enviadas a cocina (KDS)", "count": 3, "conversion_pct": 75.0},
@@ -154,7 +206,9 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
                 "content": f"{PENDING_PREFIX} intento={MAX_RETRIES} | Alerta agotada",
             }),
         ]
-        with patch("restaurant.integrations.notifications.frappe.get_all", return_value=pending), patch(
+        with patch(
+            "restaurant.integrations.notifications._get_telegram_config", return_value=("token", "1")
+        ), patch("restaurant.integrations.notifications.frappe.get_all", return_value=pending), patch(
             "restaurant.integrations.notifications.send_telegram_alert",
             return_value={"status": "Enviado"},
         ) as mock_send, patch("restaurant.integrations.notifications.frappe.db.set_value") as mock_set:
@@ -163,6 +217,13 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
         self.assertEqual(count, 1)
         mock_send.assert_called_once_with("Restaurant Cash Count", "CC-010", "Alerta pendiente", attempt=2)
         self.assertEqual(mock_set.call_count, 2)
+
+    def test_retry_keeps_alerts_waiting_while_telegram_is_not_configured(self):
+        with patch("restaurant.integrations.notifications._get_telegram_config", return_value=("", "")), patch(
+            "restaurant.integrations.notifications.send_telegram_alert"
+        ) as mock_send:
+            self.assertEqual(retry_pending_notifications(), 0)
+        mock_send.assert_not_called()
 
     def test_redact_token_replaces_secret(self):
         self.assertEqual(_redact_token("url /botABC/send", "ABC"), "url /bot[REDACTED]/send")

@@ -255,7 +255,7 @@ def _has_active_destination_table(account, cache=None):
     return _can_access(table, "read") and _is_active_destination_table(table, cache=cache)
 
 
-def get_context(order_name):
+def get_order_operation_context(order_name):
     _require_pos_user()
     source = _load_source(order_name)
     source_branch = _order_branch(source)
@@ -307,25 +307,6 @@ def get_context(order_name):
         "order": _serialize_order(source), "tables": tables,
         "orders": [account for account in accounts if account["compatible"]],
         "can_split": bool(frappe.has_permission(ORDER, "create")), "can_transfer": True,
-    }
-
-
-get_order_operation_context = get_context
-
-
-def preview_split(order_name, split_items, expected_modified=None):
-    _require_pos_user()
-    source = _load_source(order_name, expected_modified)
-    selection = _read_selection(source, split_items)
-    selected, remaining = _split_drafts(source, selection)
-    all_selected = not remaining.items
-    return {
-        "selected_total": flt(selected.grand_total, 2), "original_total": flt(source.grand_total, 2),
-        "remaining_total": flt(remaining.grand_total, 2),
-        "selected_qty": sum(float(value) for value in selection.values()),
-        "selected_lines": len(selection), "can_split": not all_selected and bool(frappe.has_permission(ORDER, "create")),
-        "all_selected": all_selected, "modified": str(source.modified),
-        "rounding_difference": flt(selected.grand_total + remaining.grand_total - source.grand_total, 2),
     }
 
 

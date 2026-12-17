@@ -9,6 +9,7 @@ from restaurant.checkout.option_components import resolve_chosen_options
 from restaurant.pos_auth import is_supervisor, is_waiter_only, user_can_invoice
 from restaurant.pos_context import _get_active_user_branch, _get_default_customer, _get_order_company
 from restaurant.pos_settings.stations import GENERAL_STATION, _resolve_command_map
+from restaurant.utils import is_row_cancelled
 
 
 def _default_order_name(doc):
@@ -179,9 +180,7 @@ def _check_changes_to_saved_order(doc):
         )
     new_by_name = {r.name: r for r in (doc.items or []) if getattr(r, "name", None)}
     for old_row in (before.items or []):
-        old_kds = cstr(getattr(old_row, "kds_status", "") or "Pendiente")
-        old_cancelled = cint(getattr(old_row, "is_cancelled", 0)) or old_kds == "Cancelado"
-        if old_kds in ("", "Pendiente") or old_cancelled:
+        if is_row_cancelled(old_row) or (old_row.kds_status or "Pendiente") == "Pendiente":
             continue
         new_row = new_by_name.get(old_row.name)
         if not new_row:
@@ -313,8 +312,7 @@ def _price_lines(doc):
         if valid_item_kds_statuses and row.kds_status not in valid_item_kds_statuses:
             row.kds_status = "Pendiente"
 
-        is_row_cancelled = cint(getattr(row, "is_cancelled", 0)) or row.kds_status == "Cancelado"
-        if is_row_cancelled:
+        if is_row_cancelled(row):
             row.is_cancelled = 1
             row.kds_status = "Cancelado"
             row.amount = 0.0
@@ -342,7 +340,7 @@ def _price_lines(doc):
 
 def _set_totals(doc, sums):
     """Split ISV 15 % and 18 %, add the tip and set the grand total, with prices that include ISV or not."""
-    from restaurant.catalog.taxes import is_tax_template_inclusive, resolve_sales_tax_template
+    from restaurant.catalog.taxes import are_prices_tax_inclusive, resolve_sales_tax_template
 
     resolved_template = resolve_sales_tax_template(
         doc.company,
@@ -350,7 +348,7 @@ def _set_totals(doc, sums):
         customer=getattr(doc, "customer", None),
         raise_if_missing=False,
     )
-    tax_inclusive = is_tax_template_inclusive(resolved_template)
+    tax_inclusive = are_prices_tax_inclusive(getattr(doc, "pos_profile", None), resolved_template)
 
     if tax_inclusive:
         # Menu prices include ISV (standard Honduras Tax with included_in_print_rate = 1).

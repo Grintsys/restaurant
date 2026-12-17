@@ -5,10 +5,12 @@ import io
 from datetime import timedelta
 
 import frappe
+from frappe.desk.reportview import build_match_conditions
 from frappe.utils import getdate, nowdate
 from werkzeug.wrappers import Response
 
-from restaurant.utils import check_readable_link
+from restaurant.pos_context import _limit_to_assigned_branch
+from restaurant.reports.dashboard import resolve_company
 
 ALLOWED_ROLES = ("System Manager", "Restaurant Manager")
 
@@ -37,21 +39,24 @@ def _safe_csv_cell(value):
     return text
 
 
-def _build_funnel_query_params(start_date, end_date, branch=None, company=None):
+def _build_funnel_query_params(start_date, end_date, company, branch=None):
     conditions = [
         "DATE(o.creation) BETWEEN %(from_date)s AND %(to_date)s",
         "COALESCE(o.status, '') != 'Cancelada'",
+        "o.company = %(company)s",
     ]
     params = {
         "from_date": start_date,
         "to_date": end_date,
+        "company": company,
     }
     if branch:
         conditions.append("o.branch = %(branch)s")
         params["branch"] = branch
-    if company:
-        conditions.append("o.company = %(company)s")
-        params["company"] = company
+    # User Permissions (such as a manager limited to one branch) apply here as in the order list.
+    allowed_orders = build_match_conditions("Restaurant Order")
+    if allowed_orders:
+        conditions.append(f"o.name IN (SELECT name FROM `tabRestaurant Order` WHERE {allowed_orders})")
     return " AND ".join(conditions), params
 
 
@@ -59,54 +64,66 @@ def _build_funnel_query_params(start_date, end_date, branch=None, company=None):
 def get_order_funnel(from_date=None, to_date=None, branch=None, company=None):
     """Return real database counts and conversion rates across the 4 order stages."""
     _check_access()
-    if company:
-        check_readable_link("Company", company, "No tienes permiso para ver esa compañía.")
+    company = resolve_company(company)
+    branch = _limit_to_assigned_branch(branch)
     start_date, end_date = _normalize_date_range(from_date, to_date)
-    where_sql, params = _build_funnel_query_params(start_date, end_date, branch, company)
+    where_sql, params = _build_funnel_query_params(start_date, end_date, company, branch)
 
     row = frappe.db.sql(
         f"""
         SELECT
-            COUNT(DISTINCT o.name) AS opened_count,
-            COUNT(DISTINCT CASE
-                WHEN COALESCE(o.kitchen_send_count, 0) > 0
+            COUNT(*) AS opened_count,
+            SUM(invoiced) AS invoiced_count,
+            SUM(invoiced AND NOT sent) AS direct_count,
+            SUM(sent) AS sent_to_kds_count,
+            SUM(sent AND completed) AS completed_kds_count,
+            SUM(sent AND completed AND invoiced) AS completed_invoiced_count
+        FROM (
+            SELECT
+                MAX(
+                    COALESCE(o.kitchen_send_count, 0) > 0
                     OR o.sent_to_kitchen_at IS NOT NULL
                     OR t.name IS NOT NULL
-                THEN o.name
-            END) AS sent_to_kds_count,
-            COUNT(DISTINCT CASE
-                WHEN t.completed_at IS NOT NULL
+                ) AS sent,
+                MAX(
+                    t.completed_at IS NOT NULL
                     OR LOWER(COALESCE(o.kds_status, '')) IN ('completado', 'listo', 'entregado')
-                THEN o.name
-            END) AS completed_kds_count,
-            COUNT(DISTINCT CASE
-                WHEN si.name IS NOT NULL AND si.docstatus = 1
-                THEN o.name
-            END) AS invoiced_count
-        FROM `tabRestaurant Order` o
-        LEFT JOIN `tabRestaurant Preparation Ticket` t
-            ON t.restaurant_order = o.name
-        LEFT JOIN `tabSales Invoice` si
-            ON si.name = o.sales_invoice
-        WHERE {where_sql}
+                ) AS completed,
+                MAX(si.name IS NOT NULL) AS invoiced
+            FROM `tabRestaurant Order` o
+            LEFT JOIN `tabRestaurant Preparation Ticket` t
+                ON t.restaurant_order = o.name
+            LEFT JOIN `tabSales Invoice` si
+                ON si.name = o.sales_invoice AND si.docstatus = 1
+            WHERE {where_sql}
+            GROUP BY o.name
+        ) orders
         """,
         params,
         as_dict=True,
     )[0]
 
     opened = int(row.get("opened_count") or 0)
+    invoiced = int(row.get("invoiced_count") or 0)
+    direct = int(row.get("direct_count") or 0)
     sent_kds = int(row.get("sent_to_kds_count") or 0)
     completed_kds = int(row.get("completed_kds_count") or 0)
-    invoiced = int(row.get("invoiced_count") or 0)
+    completed_invoiced = int(row.get("completed_invoiced_count") or 0)
+    # Direct sales never go through the kitchen, so each step only counts accounts of the step before.
+    kitchen_base = opened - direct
 
-    def _pct(value):
-        return round((value / opened) * 100, 1) if opened > 0 else 0.0
+    def _pct(value, total):
+        return round((value / total) * 100, 1) if total > 0 else 0.0
 
+    counts = (
+        ("Cuentas abiertas, sin ventas directas", kitchen_base),
+        ("Enviadas a cocina (KDS)", sent_kds),
+        ("Preparación completada", completed_kds),
+        ("Preparadas, cobradas y facturadas SAR", completed_invoiced),
+    )
     stages = [
-        {"step": 1, "label": "Cuentas abiertas", "count": opened, "conversion_pct": 100.0 if opened else 0.0},
-        {"step": 2, "label": "Enviadas a cocina (KDS)", "count": sent_kds, "conversion_pct": _pct(sent_kds)},
-        {"step": 3, "label": "Preparación completada", "count": completed_kds, "conversion_pct": _pct(completed_kds)},
-        {"step": 4, "label": "Cobradas y facturadas SAR", "count": invoiced, "conversion_pct": _pct(invoiced)},
+        {"step": step, "label": label, "count": count, "conversion_pct": _pct(count, kitchen_base)}
+        for step, (label, count) in enumerate(counts, start=1)
     ]
 
     return {
@@ -116,8 +133,11 @@ def get_order_funnel(from_date=None, to_date=None, branch=None, company=None):
         "north_star": {
             "label": "Cuentas completadas y facturadas sin error en el período",
             "value": invoiced,
-            "conversion_rate": _pct(invoiced),
+            "opened": opened,
+            "conversion_rate": _pct(invoiced, opened),
         },
+        "direct_sales": direct,
+        "invoiced_without_completion": invoiced - direct - completed_invoiced,
         "stages": stages,
     }
 
@@ -137,6 +157,8 @@ def export_order_funnel_csv(from_date=None, to_date=None, branch=None, company=N
             _safe_csv_cell(stage["count"]),
             _safe_csv_cell(stage["conversion_pct"]),
         ])
+    writer.writerow(["", "Ventas directas cobradas (no pasan por cocina)", data["direct_sales"], ""])
+    writer.writerow(["", "Cobradas sin marcar como preparadas", data["invoiced_without_completion"], ""])
 
     filename = f"embudo_ordenes_{data['from_date']}_{data['to_date']}.csv"
     return Response(

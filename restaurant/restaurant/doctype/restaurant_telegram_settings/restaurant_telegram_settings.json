@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "creation": "2026-12-16 01:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "bot_section",
+  "bot_token",
+  "chat_section",
+  "chat_id",
+  "chat_column",
+  "chat_name"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Activar alertas de caja",
+   "default": "0",
+   "description": "Envía un mensaje cuando se cierra un arqueo de caja con descuadre."
+  },
+  {
+   "fieldname": "bot_section",
+   "fieldtype": "Section Break",
+   "label": "Bot de Telegram"
+  },
+  {
+   "fieldname": "bot_token",
+   "fieldtype": "Password",
+   "label": "Token del bot",
+   "description": "Lo entrega @BotFather en Telegram. Se guarda cifrado."
+  },
+  {
+   "fieldname": "chat_section",
+   "fieldtype": "Section Break",
+   "label": "Quién recibe las alertas"
+  },
+  {
+   "fieldname": "chat_id",
+   "fieldtype": "Data",
+   "label": "Número del chat",
+   "description": "Usa el botón «Detectar mi chat» para llenarlo."
+  },
+  {
+   "fieldname": "chat_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "chat_name",
+   "fieldtype": "Data",
+   "label": "Nombre del chat",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-16 02:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant",
+ "name": "Restaurant Telegram Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

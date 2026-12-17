@@ -6,7 +6,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
-from restaurant.reports.dashboard import get_dashboard_data
+from restaurant.reports.dashboard import _table_occupancy, get_dashboard_data
 from restaurant.tests import test_invoice_stock
 
 
@@ -26,11 +26,28 @@ class TestRestaurantDashboard(FrappeTestCase):
         # Hand-computed: L 345.00 in 3 invoices = L 115.00 per invoice; no sales yesterday.
         company = frappe.get_all("Company", limit=1, pluck="name")[0]
         summaries = {True: (345.0, 3), False: (0.0, 0)}
-        with patch("restaurant.reports.dashboard._sales_summary", side_effect=lambda _company, date: summaries[date == frappe.utils.getdate()]):
+        with patch("restaurant.reports.dashboard._sales_summary", side_effect=lambda _company, date, _branch: summaries[date == frappe.utils.getdate()]):
             sales = get_dashboard_data(company)["sales"]
         self.assertEqual(sales["average_ticket"], 115.00)
         self.assertEqual(sales["invoices"], 3)
         self.assertIsNone(sales["change_percent"])
+
+    def test_tables_of_another_company_are_not_counted(self):
+        profile = frappe.get_all("POS Profile", fields=["name", "company"], limit=1)[0]
+        branch = frappe.get_doc({"doctype": "Branch", "branch": f"QA {frappe.generate_hash(length=8)}"}).insert().name
+        frappe.db.set_value("POS Profile", profile.name, "branch", branch)
+        own = _table_occupancy(profile.company)["total"]
+        other = _table_occupancy("Otra compañía")["total"]
+        area = frappe.get_doc({
+            "doctype": "Restaurant Area", "area_name": branch, "branch": branch, "capacity": 4,
+            "status": "Activa", "icon": "Salón", "floor_background": "Madera cálida",
+        }).insert()
+        frappe.get_doc({
+            "doctype": "Restaurant Table", "restaurant_area": area.name, "branch": branch, "table_number": "1",
+            "seats": 4, "shape": "Cuadrada", "status": "Disponible",
+        }).insert()
+        self.assertEqual(_table_occupancy(profile.company)["total"], own + 1)
+        self.assertEqual(_table_occupancy("Otra compañía")["total"], other)
 
     def test_user_without_role_is_rejected(self):
         frappe.set_user("Guest")

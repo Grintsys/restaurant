@@ -11,7 +11,7 @@ from frappe.utils import cint, cstr, get_datetime, now_datetime
 from restaurant.orders.serialization import _serialize_order
 from restaurant.pos_context import _check_order_company, _get_order_company, _require_pos_user
 from restaurant.pos_settings.stations import _row_stations
-from restaurant.utils import MANAGER_ROLES, load_document_for_save
+from restaurant.utils import MANAGER_ROLES, is_row_cancelled, load_document_for_save
 
 DISPLAY = "Restaurant Preparation Display"
 STAGE = "Restaurant Preparation Stage"
@@ -294,10 +294,10 @@ def _serialize_ticket(doc, display, ticket, eligible, current_time, serial_ctx=N
 def get_kds_state(display_name=None, station=None):
     """Read persisted preparation configuration and permitted active orders in batched queries."""
     from restaurant.orders.serialization import _load_orders_batch, build_order_serialization_context
-    from restaurant.pos_context import _get_active_user_branch
+    from restaurant.pos_context import _get_working_branch
 
     _require_pos_user()
-    active_branch = _get_active_user_branch()
+    active_branch = _get_working_branch()
 
     stages_catalog = _read_stages()
     stage_by_name = {s["name"]: s for s in stages_catalog}
@@ -545,7 +545,7 @@ def _sync_legacy_status(doc):
         frappe.db.set_value(ORDER, doc.name, "kds_status", status, update_modified=False)
         doc.kds_status = status
     for row in doc.items:
-        if cint(getattr(row, "is_cancelled", 0)) or row.kds_status == "Cancelado":
+        if is_row_cancelled(row):
             continue
         row_phases = item_phases.get(row.name)
         if row_phases:
@@ -555,8 +555,8 @@ def _sync_legacy_status(doc):
                 row.kds_status = row_status
 
 
-def publish_kds_realtime_update(doc=None, method=None, order_name=None, source="order_event", ticket_name=None):
-    """Invalidate KDS/POS after commit; shared events must not identify orders."""
+def publish_kds_realtime_update(doc=None, method=None, source="order_event"):
+    """Invalidate KDS/POS after commit; shared events must not identify orders, so doc is never sent."""
     if getattr(frappe.flags, "in_install", False) or getattr(frappe.flags, "in_migrate", False) or getattr(frappe.flags, "in_patch", False):
         return
     try:
@@ -574,11 +574,7 @@ def _mutation_result(doc, display, ticket, eligible):
     _capture_enabled_screen_tickets(doc)
     _sync_legacy_status(doc)
     serialized = _serialize_ticket(doc, display, ticket, eligible, now_datetime())
-    publish_kds_realtime_update(
-        doc=doc,
-        source="kds_ticket",
-        ticket_name=ticket.name,
-    )
+    publish_kds_realtime_update(source="kds_ticket")
     return {
         "ticket_name": ticket.name,
         "order": serialized,

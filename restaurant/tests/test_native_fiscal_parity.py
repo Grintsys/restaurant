@@ -22,6 +22,7 @@ class TestNativeFiscalParity(FrappeTestCase):
         )
         frappe.db.set_value("POS Profile", self.sale.profile, {
             "taxes_and_charges": self.taxes_and_charges,
+            "posa_tax_inclusive": 0,
             "tax_category": "Contribuyente",
             "posa_max_discount_allowed": 0,
         })

@@ -61,6 +61,11 @@ SUBTYPE_TO_SHAPE = {
     "table_court_soccer": "Cancha fútbol",
     "table_court_basket": "Cancha básquetbol",
 }
+TABLE_LIST_FIELDS = (
+    "name", "restaurant_area", "branch", "table_number", "seats", "shape", "status", "display_order",
+    "color", "notes", "modified",
+)
+TABLE_LIST_ORDER = "display_order asc, table_number asc"
 EDITABLE_TABLE_FIELDS = (
     "restaurant_area",
     "table_number",
@@ -203,41 +208,11 @@ def get_area_tables_list(area_name):
     area_doc.check_permission("read")
     if not frappe.has_permission("Restaurant Table", "read"):
         return []
-    return frappe.get_List(
+    return frappe.get_list(
         "Restaurant Table",
         filters={"restaurant_area": area_name},
-        fields=[
-            "name",
-            "restaurant_area",
-            "branch",
-            "table_number",
-            "seats",
-            "shape",
-            "status",
-            "display_order",
-            "color",
-            "notes",
-            "modified",
-        ],
-        order_by="display_order asc, table_number asc",
-        limit_page_length=200,
-    ) if hasattr(frappe, "get_List") else frappe.get_list(
-        "Restaurant Table",
-        filters={"restaurant_area": area_name},
-        fields=[
-            "name",
-            "restaurant_area",
-            "branch",
-            "table_number",
-            "seats",
-            "shape",
-            "status",
-            "display_order",
-            "color",
-            "notes",
-            "modified",
-        ],
-        order_by="display_order asc, table_number asc",
+        fields=TABLE_LIST_FIELDS,
+        order_by=TABLE_LIST_ORDER,
         limit_page_length=200,
     )
 

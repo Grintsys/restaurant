@@ -128,7 +128,7 @@ class RestaurantDashboardPage {
                 <p class="rd-funnel-status" role="status" aria-live="polite"></p>
                 <div class="rd-funnel-body">
                     <div class="rd-funnel-main"><strong data-funnel-rate>—</strong><span data-funnel-detail></span></div>
-                    <ol class="rd-funnel-steps"></ol>
+                    <div><ol class="rd-funnel-steps"></ol><p class="rd-sub" data-funnel-notes></p></div>
                 </div>
             </section>
             <section class="rd-row">
@@ -244,14 +244,17 @@ class RestaurantDashboardPage {
         }
     }
 
-    renderFunnel({ from_date, to_date, north_star, stages }) {
+    renderFunnel({ from_date, to_date, north_star, stages, direct_sales, invoiced_without_completion }) {
         this.funnelInput("from").value = from_date;
         this.funnelInput("to").value = to_date;
-        const opened = stages[0].count;
+        const opened = north_star.opened;
         this.root.querySelector("[data-funnel-rate]").textContent = opened ? `${north_star.conversion_rate}%` : "—";
         this.root.querySelector("[data-funnel-detail]").textContent = opened
             ? `${north_star.value} de ${opened} ${opened === 1 ? "cuenta abierta" : "cuentas abiertas"}`
             : "No se abrieron cuentas en este período.";
+        this.root.querySelector("[data-funnel-notes]").textContent = opened
+            ? `Además: ${direct_sales} ventas directas, que no pasan por cocina, y ${invoiced_without_completion} cobradas sin marcarse como preparadas.`
+            : "";
         this.root.querySelector(".rd-funnel-steps").innerHTML = stages.map(stage => `
             <li><div class="rd-top-body">
                 <div class="rd-top-line"><strong>${this.escape(stage.label)}</strong>

@@ -11,7 +11,7 @@ from frappe.utils import flt
 
 from restaurant import pos
 from restaurant.tests import test_checkout_acceptance
-from restaurant.tests.fixtures import get_test_item_tax_template, get_test_sales_tax_template
+from restaurant.tests.fixtures import get_test_item_tax_template, get_test_sales_tax_template, set_till_taxes
 
 
 class TestOrderInvoiceTotals(FrappeTestCase):
@@ -115,13 +115,13 @@ vm.runInContext(code + "\\n;globalThis.LeafRestaurantPOS = LeafRestaurantPOS;", 
         net_tpl = get_test_sales_tax_template(company, included_in_print_rate=0, include_18=True)
         incl_tpl = get_test_sales_tax_template(company, included_in_print_rate=1, include_18=True)
 
-        frappe.db.set_value("POS Profile", profile_name, "taxes_and_charges", net_tpl)
+        set_till_taxes(profile_name, net_tpl, False)
         net_boot = pos.get_pos_bootstrap()
         self.assertIs(net_boot["tax_inclusive"], False)
         net_prof = next(p for p in net_boot["pos_profiles"] if p["name"] == profile_name)
         self.assertIs(net_prof["tax_inclusive"], False)
 
-        frappe.db.set_value("POS Profile", profile_name, "taxes_and_charges", incl_tpl)
+        set_till_taxes(profile_name, incl_tpl, True)
         incl_boot = pos.get_pos_bootstrap()
         self.assertIs(incl_boot["tax_inclusive"], True)
         incl_prof = next(p for p in incl_boot["pos_profiles"] if p["name"] == profile_name)
@@ -132,7 +132,7 @@ vm.runInContext(code + "\\n;globalThis.LeafRestaurantPOS = LeafRestaurantPOS;", 
         profile_name = self.checkout.sale.profile
         incl_tpl = get_test_sales_tax_template(company, included_in_print_rate=1, include_18=True)
         net_tpl = get_test_sales_tax_template(company, included_in_print_rate=0, include_18=True)
-        frappe.db.set_value("POS Profile", profile_name, "taxes_and_charges", incl_tpl)
+        set_till_taxes(profile_name, incl_tpl, True)
 
         baleada_code = self.checkout.sale.make_item(
             f"BALEADA-45-{uuid4().hex[:6]}",
@@ -266,4 +266,4 @@ vm.runInContext(code + "\\n;globalThis.LeafRestaurantPOS = LeafRestaurantPOS;", 
         self.assertEqual(flt(exo_invoice.grand_total, 2), 39.13)
 
         # Restore net template for any cleanups
-        frappe.db.set_value("POS Profile", profile_name, "taxes_and_charges", net_tpl)
+        set_till_taxes(profile_name, net_tpl, False)

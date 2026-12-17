@@ -32,7 +32,7 @@ from restaurant.pos_context import (
     _clear_pin_failures,
     _enforce_pin_rate_limit,
     _get_active_opening_shift,
-    _get_active_user_branch,
+    _get_working_branch,
     _get_default_company,
     _get_order_company,
     _record_pin_failure,
@@ -51,6 +51,27 @@ from restaurant.pos_settings.stations import (
     next_station_ticket_number,
     send_escpos_ticket,
 )
+from restaurant.utils import is_row_cancelled
+
+
+EDITABLE_ORDER_FIELDS = (
+    "order_name",
+    "reference_note",
+    "service_type",
+    "restaurant_area",
+    "restaurant_table",
+    "guests",
+    "waiter",
+    "customer",
+    "tax_id",
+    "pos_profile",
+    "pos_opening_shift",
+    "selling_price_list",
+    "scheduled_time",
+    "customer_note",
+    "tip_percentage",
+    "tip_amount",
+)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -67,228 +88,239 @@ def save_pos_order(order):
         )
 
     active_shift = _get_active_opening_shift(frappe.session.user)
+    company = _get_company_to_save(payload, active_shift)
+    doc = _load_order_to_save(payload, company)
+    doc.company = company
+    rpos_cfg = _get_effective_rpos_config(
+        payload.get("pos_profile")
+        or doc.pos_profile
+        or (active_shift["pos_profile"] if active_shift else None)
+    )
+
+    linked_waiter = get_linked_employee_for_user() if is_waiter_only() else None
+    _check_order_owner(doc, rpos_cfg)
+    if is_waiter_only():
+        _check_waiter_access(doc, payload, linked_waiter)
+    _check_tips_and_discounts(payload, rpos_cfg)
+    if is_waiter_only():
+        _check_waiter_price_list(doc, payload)
+
+    _set_order_fields(doc, payload, linked_waiter, active_shift)
+    if isinstance(payload.get("items"), list):
+        _set_order_items(doc, payload["items"])
+
+    is_new = doc.is_new()
+    doc.save()
+    # The branch is resolved from the table or the till while saving; a foreign one rolls the request back.
+    _check_order_company(doc, company)
+    if is_new and doc.waiter:
+        mark_order_unlocked_for_session(doc.name)
+
+    return {
+        "order": _serialize_order(doc),
+        "areas": _get_areas_with_live_tables(),
+    }
+
+
+def _get_company_to_save(payload, active_shift):
+    """The company comes from the open shift; the browser can only confirm it."""
     company = active_shift["company"] if active_shift else _get_default_company()
     if not company or (payload.get("company") and payload["company"] != company):
         frappe.throw(_("La empresa indicada no coincide con la empresa activa."), frappe.PermissionError)
     for field, doctype in (("pos_profile", "POS Profile"), ("pos_opening_shift", "POS Opening Shift")):
         if payload.get(field) and frappe.db.get_value(doctype, payload[field], "company") != company:
             frappe.throw(_("El perfil o turno no pertenece a la empresa activa."), frappe.PermissionError)
+    return company
 
+
+def _load_order_to_save(payload, company):
+    """Return the stored order, locked and still editable, or a new one."""
     order_id = cstr(payload.get("name") or "").strip()
-    if order_id:
-        if not frappe.db.get_value("Restaurant Order", order_id, "name", for_update=True):
-            frappe.throw(_("La cuenta u orden solicitada no existe."), frappe.DoesNotExistError)
-        doc = frappe.get_doc("Restaurant Order", order_id, for_update=True)
-        _check_order_company(doc, company)
-        doc.check_permission("write")
-        if doc.status == "Facturada":
-            frappe.throw(_("Esta orden ya fue facturada y no puede modificarse."))
-        token = cstr(payload.get("expected_modified") or payload.get("modified") or "").strip()
-        if "expected_modified" in payload or "modified" in payload:
-            try:
-                token_matches = bool(token) and get_datetime(token) == get_datetime(doc.modified)
-            except (TypeError, ValueError, OverflowError):
-                token_matches = False
-            if not token_matches:
-                frappe.throw(
-                    _("Esta orden fue modificada recientemente por otro usuario. Recarga la cuenta antes de guardar cambios."),
-                    frappe.TimestampMismatchError,
-                )
-    else:
+    if not order_id:
         if not frappe.has_permission("Restaurant Order", "create"):
             frappe.throw(_("No tienes permisos para abrir cuentas u órdenes."), frappe.PermissionError)
-        doc = frappe.new_doc("Restaurant Order")
+        return frappe.new_doc("Restaurant Order")
 
-    doc.company = company
-    effective_profile = (
-        payload.get("pos_profile")
-        or doc.pos_profile
-        or (active_shift["pos_profile"] if active_shift else None)
-    )
-    rpos_cfg = _get_effective_rpos_config(effective_profile)
+    if not frappe.db.get_value("Restaurant Order", order_id, "name", for_update=True):
+        frappe.throw(_("La cuenta u orden solicitada no existe."), frappe.DoesNotExistError)
+    doc = frappe.get_doc("Restaurant Order", order_id, for_update=True)
+    _check_order_company(doc, company)
+    doc.check_permission("write")
+    if doc.status == "Facturada":
+        frappe.throw(_("Esta orden ya fue facturada y no puede modificarse."))
+    if "expected_modified" in payload or "modified" in payload:
+        token = cstr(payload.get("expected_modified") or payload.get("modified") or "").strip()
+        try:
+            token_matches = bool(token) and get_datetime(token) == get_datetime(doc.modified)
+        except (TypeError, ValueError, OverflowError):
+            token_matches = False
+        if not token_matches:
+            frappe.throw(
+                _("Esta orden fue modificada recientemente por otro usuario. Recarga la cuenta antes de guardar cambios."),
+                frappe.TimestampMismatchError,
+            )
+    return doc
 
-    if order_id and not cint(rpos_cfg.get("share_open_orders", 1)) and doc.owner != frappe.session.user:
-        user_roles = set(frappe.get_roles(frappe.session.user))
-        if not (user_roles & {"System Manager", "Restaurant Manager", "Administrator"}):
-            frappe.throw(_("No tienes autorización para modificar órdenes abiertas de otro usuario."), frappe.PermissionError)
+
+def _check_order_owner(doc, rpos_cfg):
+    """Without shared open orders, only their author or a manager can change them."""
+    if doc.is_new() or cint(rpos_cfg.get("share_open_orders", 1)) or doc.owner == frappe.session.user:
+        return
+    if not set(frappe.get_roles()) & {"System Manager", "Restaurant Manager", "Administrator"}:
+        frappe.throw(_("No tienes autorización para modificar órdenes abiertas de otro usuario."), frappe.PermissionError)
 
 
-    linked_waiter = get_linked_employee_for_user()
-    if is_waiter_only():
-        if linked_waiter:
-            if order_id and doc.waiter and doc.waiter != linked_waiter["name"]:
-                frappe.throw(
-                    _("Esta cuenta pertenece a otro mesero y no puedes modificarla."),
-                    frappe.PermissionError,
-                )
-        elif order_id and doc.waiter and employee_has_pin(doc.waiter):
-            if not is_order_unlocked_for_session(doc.name):
-                waiter_pin = payload.get("waiter_pin")
-                pin_cache_key = _enforce_pin_rate_limit(f"waiter:{doc.waiter}")
-                if waiter_pin and verify_employee_pin(doc.waiter, waiter_pin):
-                    _clear_pin_failures(pin_cache_key)
-                    mark_order_unlocked_for_session(doc.name)
-                else:
-                    _record_pin_failure(pin_cache_key)
-                    frappe.throw(
-                        _("Código incorrecto. Solo el mesero asignado ({0}) o un supervisor puede abrir esta cuenta.").format(
-                            doc.waiter_name or doc.waiter
-                        ),
-                        frappe.PermissionError,
-                    )
+def _check_waiter_access(doc, payload, linked_waiter):
+    """A waiter changes only their own orders; on a shared user, the PIN of the assigned waiter decides."""
+    if doc.is_new() or not doc.waiter:
+        return
+    if linked_waiter:
+        if doc.waiter != linked_waiter["name"]:
+            frappe.throw(
+                _("Esta cuenta pertenece a otro mesero y no puedes modificarla."),
+                frappe.PermissionError,
+            )
+        return
+    if not employee_has_pin(doc.waiter) or is_order_unlocked_for_session(doc.name):
+        return
 
-    if not cint(rpos_cfg.get("tips_enabled", 1)):
-        if flt(payload.get("tip_amount")) > 0 or flt(payload.get("tip_percentage")) > 0:
-            frappe.throw(_("Las propinas están deshabilitadas en la configuración del POS."))
+    waiter_pin = payload.get("waiter_pin")
+    pin_cache_key = _enforce_pin_rate_limit(f"waiter:{doc.waiter}")
+    if not waiter_pin or not verify_employee_pin(doc.waiter, waiter_pin):
+        _record_pin_failure(pin_cache_key)
+        frappe.throw(
+            _("Código incorrecto. Solo el mesero asignado ({0}) o un supervisor puede abrir esta cuenta.").format(
+                doc.waiter_name or doc.waiter
+            ),
+            frappe.PermissionError,
+        )
+    _clear_pin_failures(pin_cache_key)
+    mark_order_unlocked_for_session(doc.name)
 
-    if not cint(rpos_cfg.get("allow_line_discount", 1)):
-        for row in (payload.get("items") or []):
-            if isinstance(row, dict) and flt(row.get("discount_percentage")) > 0:
-                frappe.throw(_("Los descuentos por línea están deshabilitados en la configuración del POS."), frappe.PermissionError)
 
-    if is_waiter_only() and "selling_price_list" in payload:
-        incoming_pl = cstr(payload.get("selling_price_list") or "").strip()
-        current_pl = cstr(doc.selling_price_list or "").strip()
-        if order_id and incoming_pl and current_pl and incoming_pl != current_pl:
-            frappe.throw(_("Tu rol de mesero no tiene permiso para cambiar la lista de precios."), frappe.PermissionError)
+def _check_tips_and_discounts(payload, rpos_cfg):
+    if not cint(rpos_cfg.get("tips_enabled", 1)) and (
+        flt(payload.get("tip_amount")) > 0 or flt(payload.get("tip_percentage")) > 0
+    ):
+        frappe.throw(_("Las propinas están deshabilitadas en la configuración del POS."))
+    if not cint(rpos_cfg.get("allow_line_discount", 1)) and any(
+        isinstance(row, dict) and flt(row.get("discount_percentage")) > 0 for row in payload.get("items") or []
+    ):
+        frappe.throw(_("Los descuentos por línea están deshabilitados en la configuración del POS."), frappe.PermissionError)
 
-    editable_fields = (
-        "order_name",
-        "reference_note",
-        "service_type",
-        "restaurant_area",
-        "restaurant_table",
-        "guests",
-        "waiter",
-        "customer",
-        "tax_id",
-        "pos_profile",
-        "pos_opening_shift",
-        "selling_price_list",
-        "scheduled_time",
-        "customer_note",
-        "tip_percentage",
-        "tip_amount",
-    )
-    for field in editable_fields:
+
+def _check_waiter_price_list(doc, payload):
+    incoming = cstr(payload.get("selling_price_list") or "").strip()
+    current = cstr(doc.selling_price_list or "").strip()
+    if not doc.is_new() and incoming and current and incoming != current:
+        frappe.throw(_("Tu rol de mesero no tiene permiso para cambiar la lista de precios."), frappe.PermissionError)
+
+
+def _set_order_fields(doc, payload, linked_waiter, active_shift):
+    for field in EDITABLE_ORDER_FIELDS:
         if field in payload:
             doc.set(field, payload.get(field))
 
-    if is_waiter_only() and linked_waiter and not order_id:
+    if linked_waiter and doc.is_new():
         doc.waiter = linked_waiter["name"]
 
     # Old POS placeholders ("Orden 1234") count as no name: validation assigns the table or today's number.
     if re.match(r"^orden\s+\d{4}$", cstr(doc.order_name).strip(), flags=re.IGNORECASE):
         doc.order_name = ""
 
-    if active_shift and (not order_id or not doc.pos_opening_shift):
+    if active_shift and (doc.is_new() or not doc.pos_opening_shift):
         doc.pos_opening_shift = active_shift["name"]
         doc.pos_profile = active_shift["pos_profile"]
 
-    if "items" in payload and isinstance(payload.get("items"), list):
-        existing_rows = {r.name: r for r in (doc.items or []) if getattr(r, "name", None)}
-        incoming_names = {
-            cstr(r.get("name") or "").strip()
-            for r in payload["items"]
-            if isinstance(r, dict) and r.get("item_code") and cstr(r.get("name") or "").strip()
-        }
-        for old_name, old_row in existing_rows.items():
-            old_kds = cstr(getattr(old_row, "kds_status", "") or "Pendiente")
-            old_cancelled = cint(getattr(old_row, "is_cancelled", 0)) or old_kds == "Cancelado"
-            if old_kds not in ("", "Pendiente") and not old_cancelled and old_name not in incoming_names:
-                log_restaurant_audit(
-                    "Intento de eliminar producto enviado a cocina",
-                    f"Usuario {frappe.session.user} intentó eliminar {old_row.item_name or old_row.item_code} sin autorización.",
-                    order_name=doc.name,
-                    result="Bloqueado",
-                    item_code=old_row.item_code,
-                    item_name=old_row.item_name,
-                    affected_qty=old_row.qty,
-                    previous_state=old_kds,
-                    resulting_state=old_kds,
-                )
-                frappe.throw(
-                    _("No puedes eliminar '{0}' porque ya fue enviado a cocina. Solicita autorización de un supervisor.").format(
-                        old_row.item_name or old_row.item_code
-                    ),
-                    frappe.PermissionError,
-                )
 
-        item_rows = []
-        for raw_row in payload["items"]:
-            if not isinstance(raw_row, dict) or not raw_row.get("item_code"):
-                continue
-            row_name = cstr(raw_row.get("name") or "").strip()
-            old_row = existing_rows.get(row_name)
-            if old_row and (cint(getattr(old_row, "is_cancelled", 0)) or old_row.kds_status == "Cancelado"):
-                item_rows.append(old_row)
-                continue
+def _set_order_items(doc, incoming):
+    """Replace the rows with the incoming ones; what the kitchen already received stays as it was."""
+    incoming = [row for row in incoming if isinstance(row, dict) and row.get("item_code")]
+    stored = {row.name: row for row in doc.items if row.name}
+    incoming_names = {cstr(row.get("name") or "").strip() for row in incoming}
+    omitted = [row for name, row in stored.items() if name not in incoming_names]
+    for row in omitted:
+        if not is_row_cancelled(row) and row.kds_status not in (None, "", "Pendiente"):
+            _block_sent_item_removal(doc, row)
 
-            selected_options = raw_row.get("selected_options") or []
-            if isinstance(selected_options, str):
-                try:
-                    selected_options = json.loads(selected_options)
-                except Exception:
-                    selected_options = []
-            options_rate = 0.0
-            summary_parts = []
-            for opt in selected_options:
-                if isinstance(opt, dict):
-                    label = cstr(opt.get("option_label") or "").strip()
-                    add_amt = flt(opt.get("additional_amount"), 2)
-                    options_rate += add_amt
-                    if label:
-                        summary_parts.append(
-                            f"{label} (+L {add_amt:.2f})" if add_amt > 0 else label
-                        )
-            if raw_row.get("options_rate") is not None and not selected_options:
-                options_rate = flt(raw_row.get("options_rate"), 2)
+    rows = []
+    for raw_row in incoming:
+        old_row = stored.get(cstr(raw_row.get("name") or "").strip())
+        rows.append(old_row if old_row and is_row_cancelled(old_row) else _build_item_row(raw_row, old_row))
+    doc.set("items", rows + [row for row in omitted if is_row_cancelled(row)])
 
-            qty = flt(raw_row.get("qty") or 1)
-            kds_status = raw_row.get("kds_status") or "Pendiente"
-            if old_row:
-                if old_row.kds_status not in (None, "", "Pendiente"):
-                    if abs(flt(old_row.qty) - qty) > 0.001:
-                        frappe.throw(_("No se puede modificar la cantidad de un platillo que ya fue enviado a cocina."), frappe.ValidationError)
-                    kds_status = old_row.kds_status
 
-            row_data = {
-                "item_code": raw_row.get("item_code"),
-                "item_name": raw_row.get("item_name"),
-                "item_group": raw_row.get("item_group"),
-                "qty": qty,
-                "uom": raw_row.get("uom"),
-                "base_rate": flt(raw_row.get("base_rate") if raw_row.get("base_rate") is not None else raw_row.get("rate") or 0),
-                "options_rate": flt(options_rate, 2),
-                "discount_percentage": flt(raw_row.get("discount_percentage") or 0),
-                "tax_rate": raw_row.get("tax_rate"),
-                "options_summary": raw_row.get("options_summary") or ", ".join(summary_parts),
-                "selected_options_json": json.dumps(selected_options, ensure_ascii=False),
-                "note": cstr(raw_row.get("note") or "").strip(),
-                "command_station": raw_row.get("command_station"),
-                "kds_status": kds_status,
-            }
-            if old_row:
-                row_data["name"] = old_row.name
-            item_rows.append(row_data)
+def _block_sent_item_removal(doc, row):
+    item_label = row.item_name or row.item_code
+    log_restaurant_audit(
+        "Intento de eliminar producto enviado a cocina",
+        f"Usuario {frappe.session.user} intentó eliminar {item_label} sin autorización.",
+        order_name=doc.name,
+        result="Bloqueado",
+        item_code=row.item_code,
+        item_name=row.item_name,
+        affected_qty=row.qty,
+        previous_state=row.kds_status,
+        resulting_state=row.kds_status,
+    )
+    frappe.throw(
+        _("No puedes eliminar '{0}' porque ya fue enviado a cocina. Solicita autorización de un supervisor.").format(item_label),
+        frappe.PermissionError,
+    )
 
-        for old_name, old_row in existing_rows.items():
-            if (cint(getattr(old_row, "is_cancelled", 0)) or old_row.kds_status == "Cancelado") and old_name not in incoming_names:
-                item_rows.append(old_row)
 
-        doc.set("items", item_rows)
+def _build_item_row(raw_row, old_row):
+    qty = flt(raw_row.get("qty") or 1)
+    kds_status = raw_row.get("kds_status") or "Pendiente"
+    if old_row and old_row.kds_status not in (None, "", "Pendiente"):
+        if abs(flt(old_row.qty) - qty) > 0.001:
+            frappe.throw(_("No se puede modificar la cantidad de un platillo que ya fue enviado a cocina."), frappe.ValidationError)
+        kds_status = old_row.kds_status
 
-    if doc.is_new():
-        doc.insert()
-        if doc.waiter:
-            mark_order_unlocked_for_session(doc.name)
-    else:
-        doc.save()
-
-    return {
-        "order": _serialize_order(doc),
-        "areas": _get_areas_with_live_tables(),
+    selected_options, options_rate, options_summary = _read_selected_options(raw_row)
+    base_rate = raw_row.get("base_rate") if raw_row.get("base_rate") is not None else raw_row.get("rate")
+    row = {
+        "item_code": raw_row.get("item_code"),
+        "item_name": raw_row.get("item_name"),
+        "item_group": raw_row.get("item_group"),
+        "qty": qty,
+        "uom": raw_row.get("uom"),
+        "base_rate": flt(base_rate),
+        "options_rate": flt(options_rate, 2),
+        "discount_percentage": flt(raw_row.get("discount_percentage") or 0),
+        "tax_rate": raw_row.get("tax_rate"),
+        "options_summary": options_summary,
+        "selected_options_json": json.dumps(selected_options, ensure_ascii=False),
+        "note": cstr(raw_row.get("note") or "").strip(),
+        "command_station": raw_row.get("command_station"),
+        "kds_status": kds_status,
     }
+    if old_row:
+        row["name"] = old_row.name
+    return row
+
+
+def _read_selected_options(raw_row):
+    """Return the chosen options with their extra charge and the text printed on tickets."""
+    options = raw_row.get("selected_options") or []
+    if isinstance(options, str):
+        try:
+            options = json.loads(options)
+        except ValueError:
+            options = []
+    rate = 0.0
+    labels = []
+    for option in options:
+        if not isinstance(option, dict):
+            continue
+        amount = flt(option.get("additional_amount"), 2)
+        rate += amount
+        label = cstr(option.get("option_label") or "").strip()
+        if label:
+            labels.append(f"{label} (+L {amount:.2f})" if amount > 0 else label)
+    if not options and raw_row.get("options_rate") is not None:
+        rate = flt(raw_row.get("options_rate"), 2)
+    return options, rate, raw_row.get("options_summary") or ", ".join(labels)
 
 
 def _dispatch_station_print_jobs(doc, stations, sent_at, reprint=False):
@@ -566,7 +598,7 @@ def get_emitted_commands(limit=40):
     """Return orders that already have emitted kitchen commands for reprinting."""
     _require_pos_user()
     cmd_filters = {"status": ["in", ["En curso", "Facturada"]], "company": _get_order_company()}
-    active_branch = _get_active_user_branch()
+    active_branch = _get_working_branch()
     if active_branch and frappe.get_meta("Restaurant Order").has_field("branch"):
         cmd_filters["branch"] = active_branch
     order_docs = _load_orders_batch(

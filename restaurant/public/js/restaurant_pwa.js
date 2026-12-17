@@ -31,6 +31,8 @@
         document.head.appendChild(meta);
     }
 
+    // Frappe writes lang="en" in its base template; the texts of this site are in Spanish.
+    document.documentElement.lang = "es";
     ensureLink("manifest", "/assets/restaurant/manifest.json?v=2");
     ensureLink("apple-touch-icon", "/assets/restaurant/images/apple-touch-icon-180.png?v=2", { sizes: "180x180" });
     ensureMeta("theme-color", "#04254a");

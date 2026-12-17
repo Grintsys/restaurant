@@ -8,6 +8,7 @@ from frappe.utils import flt, now_datetime
 
 from restaurant import pos
 from restaurant.tests import test_checkout_acceptance
+from restaurant.tests.fixtures import assign_test_branch
 
 class TestPhase1KnownDefects(FrappeTestCase):
     def setUp(self):
@@ -45,6 +46,7 @@ class TestPhase1KnownDefects(FrappeTestCase):
             "pos_profile": self.sale.profile,
             "balance_details": [{"mode_of_payment": self.checkout.cash, "opening_amount": 0}],
         }).insert(ignore_permissions=True).submit()
+        assign_test_branch(user.name)
         self.addCleanup(frappe.set_user, "Administrator")
         return user.name
 

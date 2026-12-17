@@ -13,39 +13,47 @@ def ensure_restaurant_roles():
 
 
 # Link targets each role may pick in a field without opening the record.
-# Supervisors also pick POS Profiles for kitchen displays, the Currency of cash denominations
-# and, in the Restaurant reports, the Company filter and the UOM column of product sales.
+# Supervisors also pick the Currency of cash denominations and, in the Restaurant reports, the Company filter and the UOM column of product sales.
 LINK_SELECT_DOCTYPES = {
-    "Restaurant Manager": ("Branch", "Employee", "Item Group", "POS Profile", "Currency", "Company", "UOM"),
+    "Restaurant Manager": ("Branch", "Employee", "Item Group", "Currency", "Company", "UOM"),
     "Restaurant User": ("Branch", "Employee", "Item Group"),
 }
 
 
+# Supervisors configure their till; validate_profile_editor keeps accounting, taxes and fiscal data out of reach.
+EDIT_DOCTYPES = {"Restaurant Manager": ("POS Profile",)}
+
+
 def ensure_link_permissions():
-    """Install this app's select-only policy, preserving other roles' rules."""
+    """Install this app's select and edit policy, preserving other roles' rules."""
     from frappe.permissions import add_permission, rights
 
     ensure_restaurant_roles()
-    for role_name, doctypes in LINK_SELECT_DOCTYPES.items():
-        for doctype in doctypes:
-            filters = {
-                "parent": doctype, "role": role_name, "permlevel": 0, "if_owner": 0,
-            }
-            permission_name = frappe.db.get_value("Custom DocPerm", filters, "name")
-            if not permission_name:
-                permission_name = add_permission(doctype, role_name, ptype="select")
-            if permission_name:
-                permission = frappe.get_doc("Custom DocPerm", permission_name)
-                expected = {right: int(right == "select") for right in rights}
-                if any(permission.get(right) != value for right, value in expected.items()):
-                    # Custom DocPerm has permissive defaults; explicitly zero every other right.
-                    permission.update(expected)
-                    permission.save()
-                frappe.clear_cache(doctype=doctype)
+    policies = [(LINK_SELECT_DOCTYPES, {"select"}), (EDIT_DOCTYPES, {"select", "read", "write"})]
+    targets = [
+        (role_name, doctype, granted)
+        for doctypes_by_role, granted in policies
+        for role_name, doctypes in doctypes_by_role.items()
+        for doctype in doctypes
+    ]
+    for role_name, doctype, granted in targets:
+        filters = {
+            "parent": doctype, "role": role_name, "permlevel": 0, "if_owner": 0,
+        }
+        permission_name = frappe.db.get_value("Custom DocPerm", filters, "name")
+        if not permission_name:
+            permission_name = add_permission(doctype, role_name, ptype="select")
+        if permission_name:
+            permission = frappe.get_doc("Custom DocPerm", permission_name)
+            expected = {right: int(right in granted) for right in rights}
+            if any(permission.get(right) != value for right, value in expected.items()):
+                # Custom DocPerm has permissive defaults; explicitly zero every other right.
+                permission.update(expected)
+                permission.save()
+            frappe.clear_cache(doctype=doctype)
     ensure_cashier_permissions()
     ensure_restaurant_operational_permissions()
     ensure_cash_denominations()
-    ensure_exact_sar_rounding()
     ensure_restaurant_role_profiles()
     ensure_waiter_module_profile()
     from restaurant.website_seo import ensure_website_seo_settings
@@ -292,15 +300,3 @@ def ensure_cash_denominations():
             "sort_order": order,
             "enabled": 1,
         }).insert(ignore_permissions=True)
-
-
-def ensure_exact_sar_rounding():
-    """Keep exact SAR centavos: the restaurant rounded total stays disabled."""
-    # Disable automatic whole-unit rounding for exact Honduras SAR Lempiras with centavos.
-    if frappe.db.exists("DocType", "Restaurant Settings"):
-        try:
-            current_val = frappe.db.get_single_value("Restaurant Settings", "enable_rounded_total")
-            if current_val in (1, "1"):
-                frappe.db.set_value("Restaurant Settings", None, "enable_rounded_total", 0)
-        except Exception:
-            frappe.log_error("Restaurant: disabling rounded total failed")

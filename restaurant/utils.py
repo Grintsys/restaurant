@@ -7,7 +7,7 @@ from urllib.parse import unquote, urlsplit
 
 import frappe
 from frappe import _
-from frappe.utils import cstr
+from frappe.utils import cint, cstr
 from PIL import Image
 
 # Roles that manage the restaurant: reports, kitchen screen clean-up and similar sensitive actions.
@@ -27,6 +27,11 @@ def parse_whole_number(value, label, minimum=0, maximum=2147483647):
 	if number > maximum:
 		frappe.throw(_("{0} no puede superar {1}.").format(label, maximum))
 	return int(number)
+
+
+def is_row_cancelled(row):
+	"""A cancelled order line stays as evidence, but it is never charged, cooked or counted."""
+	return bool(cint(getattr(row, "is_cancelled", 0))) or row.kds_status == "Cancelado"
 
 
 def validate_bool_flag(value, label, allow_none=False):

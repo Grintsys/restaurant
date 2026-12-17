@@ -7,6 +7,7 @@ import unittest
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from frappe.website.website_components.metatags import MetaTags
 
 from restaurant.website_seo import (
     DEFAULT_DESCRIPTION,
@@ -33,6 +34,21 @@ class TestWebsiteSeoAndPwa(FrappeTestCase):
         self.assertEqual(metatags["og:locale"], "es_HN")
         self.assertTrue(bool(context.get("favicon")))
 
+    def test_login_replaces_the_tags_frappe_already_filled(self):
+        context = frappe._dict({"title": "Login"})
+        context["metatags"] = MetaTags("login", context).tags
+        self.assertEqual(context["metatags"]["og:title"], "Login")
+        apply_website_context(context)
+        self.assertEqual(context["metatags"]["og:title"], "LEAF Restaurante — Una operación conectada")
+        self.assertEqual(context["metatags"]["og:type"], "website")
+        self.assertEqual(context["title"], "Iniciar sesión — LEAF Restaurante")
+
+    def test_welcome_shares_an_absolute_image(self):
+        path = os.path.join(frappe.get_app_path("restaurant"), "www", "restaurant-welcome.html")
+        with open(path, encoding="utf-8") as handle:
+            html = frappe.render_template(handle.read(), {})
+        self.assertIn(f'<meta property="og:image" content="{frappe.utils.get_url(OG_IMAGE_PATH)}">', html)
+
     def test_apply_website_context_preserves_existing_page_metatags(self):
         context = frappe._dict({
             "title": "Política de privacidad",
@@ -44,6 +60,14 @@ class TestWebsiteSeoAndPwa(FrappeTestCase):
             "Descripción propia de la página de privacidad del sistema.",
         )
         self.assertEqual(context["metatags"]["og:title"], "Política de privacidad — LEAF Restaurante")
+
+    def test_service_worker_covers_the_pos_offline_without_storing_pages(self):
+        path = os.path.join(frappe.get_app_path("restaurant"), "www", "sw.js")
+        with open(path, encoding="utf-8") as handle:
+            source = handle.read()
+        self.assertNotIn('startsWith("/app")', source)
+        self.assertIn('startsWith("/api/")', source)
+        self.assertNotIn("cache.put", source)
 
     def test_custom_404_sets_http_404_and_spanish_template(self):
         context = frappe._dict()

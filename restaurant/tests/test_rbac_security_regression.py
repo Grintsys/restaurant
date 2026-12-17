@@ -109,13 +109,14 @@ class TestRBACSecurityRegression(FrappeTestCase):
     def test_manager_can_pick_pos_profile_and_currency(self):
         # Given a supervisor who configures kitchen displays and cash denominations, and a waiter who does not,
         # When each one looks up POS Profiles and Currencies,
-        # Then only the supervisor may select them, and neither may change them.
+        # Then only the supervisor configures the till, and neither creates tills or changes currencies.
         manager = self._make_user("qa-manager-pos", ["Restaurant Manager"])
         waiter = self._make_user("qa-waiter-pos", ["Restaurant User"])
         frappe.set_user(manager)
         self.assertTrue(frappe.has_permission("POS Profile", "select"))
-        self.assertFalse(frappe.has_permission("POS Profile", "read"))
-        self.assertFalse(frappe.has_permission("POS Profile", "write"))
+        self.assertTrue(frappe.has_permission("POS Profile", "write"))
+        self.assertFalse(frappe.has_permission("POS Profile", "create"))
+        self.assertFalse(frappe.has_permission("POS Profile", "delete"))
         self.assertTrue(frappe.has_permission("Currency", "select"))
         self.assertFalse(frappe.has_permission("Currency", "write"))
         frappe.set_user(waiter)

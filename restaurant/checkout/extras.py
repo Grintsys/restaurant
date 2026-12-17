@@ -17,7 +17,7 @@ from restaurant.pos_settings.config import _get_effective_rpos_config
 
 
 @frappe.whitelist()
-def validate_coupon_code(coupon_code, order_total=0, customer=None):
+def validate_coupon_code(coupon_code):
     """Validate an ERPNext Coupon Code / Pricing Rule for POS discount application."""
     _require_pos_user()
     active_shift = _get_active_opening_shift(frappe.session.user)

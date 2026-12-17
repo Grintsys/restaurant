@@ -24,6 +24,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         if (!perms.can_manage_tables && this.activeTab === "Mesas") {
             this.activeTab = "Caja";
         }
+        const restoreScroll = this.keepScroll();
         this.shell.innerHTML = `
             <header class="rpos-topbar">
                 <div class="rpos-topbar-left">
@@ -49,7 +50,10 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     <span class="rpos-brand-leaf" aria-hidden="true">
                         ${this.brandLeafLogoHtml()}
                     </span>
-                    <span class="rpos-brand-title">LEAF RESTAURANT</span>
+                    <span class="rpos-brand-text">
+                        <span class="rpos-brand-title">LEAF RESTAURANT</span>
+                        <span class="rpos-brand-place" title="${this.escape(this.formatWorkplace())}">${this.escape(this.formatWorkplace())}</span>
+                    </span>
                 </div>
 
                 <div class="rpos-topbar-right">
@@ -86,7 +90,32 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
         this.bindEvents();
         this.bindSplitEvents();
+        restoreScroll();
         this.fitOrderPageToScreen();
+    }
+
+    // Drawing again starts every list at the top: put the products and the account back where the
+    // user left them, unless the list itself changed.
+    keepScroll() {
+        const view = [this.activeTab, this.selectedAreaName, this.ticketOpen, this.selectedCategory, this.productSearch].join("|");
+        const isSameView = view === this.drawnView;
+        this.drawnView = view;
+        if (!isSameView) return () => {};
+        const positions = [".rpos-products-grid", ".rpos-categories-bar", ".rpos-ticket-lines", ".rpos-floor-wrap"].map(selector => {
+            const list = this.shell.querySelector(selector);
+            return { selector, top: list?.scrollTop || 0, left: list?.scrollLeft || 0 };
+        });
+        return () => positions.forEach(({ selector, top, left }) => {
+            const list = this.shell.querySelector(selector);
+            if (list) Object.assign(list, { scrollTop: top, scrollLeft: left });
+        });
+    }
+
+    // Branch and till the session works in, as the server resolved them.
+    formatWorkplace() {
+        const branch = this.bootstrap?.active_branch || "Todas las sucursales";
+        const till = this.bootstrap?.opening_shift?.pos_profile || (this.canInvoice() ? "Sin turno abierto" : "");
+        return till ? `${branch} · ${till}` : branch;
     }
 
     // Show as many orders per page as the screen can hold, so the list has no empty space below.
@@ -99,7 +128,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         }
         const list = this.shell.querySelector(".rpos-orders-list");
         const row = list?.querySelector(".rpos-order-row");
-        if (!list || !row) return;
+        // A phone hides the list while an order is open; there is nothing to measure then.
+        if (!row?.offsetHeight) return;
         const fitting = Math.max(5, Math.floor(list.clientHeight / row.offsetHeight));
         if (fitting === this.orderPageSize) return;
         const firstShown = ((this.orderPage || 1) - 1) * (this.orderPageSize || 14);
@@ -135,7 +165,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const status = tbl.status || "Disponible";
         const seats = Number(tbl.seats) || 4;
         const live = tbl.active_order;
-        const liveDetail = live ? ` · ${this.formatMoney(live.grand_total)}` : "";
+        const liveDetail = live ? ` · ${this.formatMoney(live.grand_total).replace(/ /g, "&nbsp;")}` : "";
         return `
             <button type="button"
                 class="rtm-assign-btn is-assigned status-${this.escape(status)}"
@@ -143,7 +173,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 data-table="${this.escape(tbl.name)}"
                 data-status="${this.escape(status)}">
                 MESA ${this.escape(tbl.table_number || fallbackLabel)}
-                <small>${seats} asientos · ${this.escape(status)}${liveDetail}</small>
+                <small><span class="rtm-seats">${seats} asientos · </span>${this.escape(status)}${liveDetail}</small>
             </button>
         `;
     }
@@ -187,10 +217,19 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
         const elements = currentArea?.elements || [];
         let floorItemsHtml = "";
+        let floorWidth = 960;
+        let floorHeight = 540;
+        let tablesWidth = 960;
+        // A phone has no room for the empty side of a plan: draw only as wide as its furthest element.
+        const minFloorWidth = window.matchMedia("(max-width: 760px)").matches ? 320 : 960;
 
         if (elements.length) {
-            const refW = Math.max(960, ...elements.map(e => (Number(e.x) || 0) + (Number(e.width) || 90) + 40));
+            const refW = Math.max(minFloorWidth, ...elements.map(e => (Number(e.x) || 0) + (Number(e.width) || 90) + 40));
+            floorWidth = refW;
             const refH = Math.max(540, ...elements.map(e => (Number(e.y) || 0) + (Number(e.height) || 90) + 40));
+            floorHeight = refH;
+            // Up to the last table; under 400 the few tables of a small plan would look oversized.
+            tablesWidth = Math.max(400, ...elements.filter(e => e.category === "tables").map(e => (Number(e.x) || 0) + (Number(e.width) || 90) + 16));
             floorItemsHtml = elements.map(el => {
                 const isTable = el.category === "tables";
                 const tbl = isTable && el.table_name ? tablesByName[el.table_name] : null;
@@ -269,7 +308,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 </div>
             </div>
             <div class="rpos-floor-wrap">
-                <div class="rtm-canvas ${bgClass}" style="${frappe.restaurant_floor.imageStyle(currentArea?.floor_background, currentArea?.floor_image)}" data-role="canvas" data-bg="${this.escape(currentArea?.floor_background || frappe.restaurant_floor.DEFAULT)}">
+                <div class="rtm-canvas ${bgClass}" style="--floor-width:${floorWidth}px;--floor-height:${floorHeight}px;--floor-fit:${((floorWidth / tablesWidth) * 100).toFixed(1)}%;${frappe.restaurant_floor.imageStyle(currentArea?.floor_background, currentArea?.floor_image)}" data-role="canvas" data-bg="${this.escape(currentArea?.floor_background || frappe.restaurant_floor.DEFAULT)}">
                     ${floorItemsHtml}
                 </div>
             </div>
@@ -327,10 +366,16 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             pendingByGroup[grp] = (pendingByGroup[grp] || 0) + Number(row.qty || 1);
         });
         const pendingGroupEntries = Object.entries(pendingByGroup);
+        // The button fits two rows: with more groups, show the first one and add up the rest.
+        const pendingGroupRows = pendingGroupEntries.length <= 2 ? pendingGroupEntries : [
+            pendingGroupEntries[0],
+            [`+${pendingGroupEntries.length - 1} más`, pendingGroupEntries.slice(1).reduce((sum, [, count]) => sum + count, 0)],
+        ];
         const applicableCombo = this.detectApplicableCombo();
+        const productCount = activeOrderLines.reduce((sum, row) => sum + Number(row.qty || 0), 0);
 
         return `
-            <div class="rpos-caja-body">
+            <div class="rpos-caja-body ${this.ticketOpen ? "is-ticket-open" : ""}">
                 <!-- Left Ticket & Controls -->
                 <aside class="rpos-ticket-pane">
                     <div class="rpos-ticket-header">
@@ -370,7 +415,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         }).join("") : `
                             <div class="rpos-ticket-empty">
                                 <div style="font-size:28px;margin-bottom:8px;">🍽️</div>
-                                <div>Selecciona platillos o bebidas a la derecha para agregarlos a la cuenta.</div>
+                                <div>Selecciona platillos o bebidas para agregarlos a la cuenta.</div>
                             </div>
                         `}
                     </div>
@@ -447,11 +492,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         ${pendingGroupEntries.length ? `
                             <button type="button" class="rpos-bottom-btn is-plum" data-action="send-kds" style="grid-column:span 2;flex-direction:row;justify-content:space-between;padding:8px 14px;background:#2F8500;border-color:#236600;">
                                 <span style="font-size:15px;font-weight:800;">Enviar</span>
-                                <span style="display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-size:11.5px;">
-                                    ${pendingGroupEntries.slice(0, 3).map(([grpName, grpCnt]) => `
-                                        <span style="display:inline-flex;align-items:center;gap:6px;">
+                                <span class="rpos-send-groups">
+                                    ${pendingGroupRows.map(([grpName, grpCnt]) => `
+                                        <span class="rpos-send-group" title="${this.escape(grpName)}">
                                             <span>${this.escape(grpName)}</span>
-                                            <strong style="background:rgba(0,0,0,0.28);padding:1px 6px;border-radius:4px;">${grpCnt}</strong>
+                                            <strong>${grpCnt}</strong>
                                         </span>
                                     `).join("")}
                                 </span>
@@ -563,6 +608,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         `;
             })()}
                 </section>
+
+                <!-- Phone only: switch between the products and the account -->
+                <button type="button" class="rpos-ticket-toggle" data-action="toggle-ticket">
+                    <span>${this.ticketOpen ? "‹ Seguir agregando" : `Ver cuenta (${productCount.toLocaleString("es-HN")})`}</span>
+                    <strong>${this.formatMoney(this.currentOrder.grand_total)}</strong>
+                </button>
             </div>
         `;
     }
@@ -810,6 +861,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 ${selectedOrd ? `
                 <aside class="rpos-ticket-pane">
                         <div class="rpos-ticket-header">
+                            <button type="button" class="rpos-orders-back" data-nav="Órdenes">‹ Ver órdenes</button>
                             <div><strong>${this.escape(selectedOrd.order_name || "Venta directa")}</strong> ${!selectedOrd.is_draft_row ? `(${this.escape(selectedOrd.name)})` : ""}</div>
                             <div>${this.escape(selectedOrd.status)}</div>
                         </div>

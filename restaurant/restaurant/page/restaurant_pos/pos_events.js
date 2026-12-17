@@ -7,6 +7,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 if (this.operationBusy) return;
                 this.closeSplitView(false);
                 this.activeTab = btn.dataset.nav;
+                this.ticketOpen = false;
                 if (this.activeTab === "Órdenes") {
                     this.selectedOrderPreviewName = "";
                 }
@@ -204,6 +205,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         if (action.startsWith("pay-screen-")) return this.handlePaymentScreenAction(action, el);
         if (action === "assign-table") {
             this.activeTab = "Mesas";
+            this.render();
+            return;
+        }
+        if (action === "toggle-ticket") {
+            this.ticketOpen = !this.ticketOpen;
             this.render();
             return;
         }

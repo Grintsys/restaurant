@@ -40,7 +40,7 @@ class TestOrderValidationRules(FrappeTestCase):
         validate_order(frappe.get_doc(payload))
 
     def with_tax_inclusive(self, inclusive):
-        return patch("restaurant.catalog.taxes.is_tax_template_inclusive", return_value=inclusive)
+        return patch("restaurant.catalog.taxes.are_prices_tax_inclusive", return_value=inclusive)
 
     # Header rules
 

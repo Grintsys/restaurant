@@ -198,6 +198,7 @@
 }
 @media (max-width: 1200px) { .rd-row { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 768px) {
+    #page-restaurant-dashboard .page-actions .btn { white-space: nowrap; }
     .rd-kpis, .rd-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .rd-row-even, .rd-funnel-body { grid-template-columns: minmax(0, 1fr); }
     .rd-hero { padding: 20px; }

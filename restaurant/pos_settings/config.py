@@ -30,6 +30,7 @@ PROFILE_CHECKS = {
     "enable_self_invoicing": 0,
     "idle_wallpaper_enabled": 1,
     "idle_wallpaper_show_clock": 1,
+    "display_show_menu": 1,
 }
 
 ALL_CHANNELS = "Ambos canales"
@@ -38,6 +39,8 @@ KIOSK_CHANNEL = "Autopedido por kiosco"
 PRICE_WITH_TAX = "Precio con impuesto incluido"
 DEFAULT_BACKGROUND = "/assets/restaurant/images/background-light.svg"
 DEFAULT_IDLE_MINUTES = 2.0
+DEFAULT_DISPLAY_SECONDS = 8
+DISPLAY_IMAGES = ("display_image_1", "display_image_2", "display_image_3")
 
 # Native fields a restaurant supervisor may change besides the "restaurant_" ones; the rest is accounting or fiscal.
 SUPERVISOR_FIELDS = {"hide_images", "disable_rounded_total", "payments", "item_groups"}
@@ -82,6 +85,8 @@ def _get_effective_rpos_config(pos_profile=None):
         "idle_wallpaper_timeout": max(5, int(round(flt(saved("idle_wallpaper_minutes") or DEFAULT_IDLE_MINUTES) * 60))),
         "idle_wallpaper_background_url": saved("idle_wallpaper_background") or DEFAULT_BACKGROUND,
         "idle_wallpaper_logo_url": saved("idle_wallpaper_logo") or "",
+        "display_images": [saved(key) for key in DISPLAY_IMAGES if saved(key)],
+        "display_seconds": max(3, cint(saved("display_seconds")) or DEFAULT_DISPLAY_SECONDS),
     })
     return cfg
 
@@ -94,6 +99,15 @@ def get_idle_settings(cfg):
         "background_url": cfg["idle_wallpaper_background_url"],
         "logo_url": cfg["idle_wallpaper_logo_url"],
         "show_clock": cfg["idle_wallpaper_show_clock"],
+    }
+
+
+def get_customer_display_settings(cfg):
+    """Advertising of the customer display of one till, in the shape the POS screen reads."""
+    return {
+        "images": cfg["display_images"],
+        "seconds": cfg["display_seconds"],
+        "show_menu": cfg["display_show_menu"],
     }
 
 
@@ -134,13 +148,14 @@ def validate_profile_editor(doc, method=None):
             )
 
 
-def validate_profile_screen_saver(doc, method=None):
-    """POS Profile hook: the screen saver needs a usable time and real images."""
+def validate_profile_images(doc, method=None):
+    """POS Profile hook: the screen saver needs a usable time, and every uploaded image must be a real one."""
     if not doc.meta.has_field("restaurant_idle_wallpaper_minutes"):
         return
     if flt(doc.restaurant_idle_wallpaper_minutes) < 0.1:
         doc.restaurant_idle_wallpaper_minutes = DEFAULT_IDLE_MINUTES
-    for fieldname in ("restaurant_idle_wallpaper_background", "restaurant_idle_wallpaper_logo"):
+    for key in ("idle_wallpaper_background", "idle_wallpaper_logo", *DISPLAY_IMAGES):
+        fieldname = f"restaurant_{key}"
         # Only a changed image is checked, so an old one never blocks saving the till.
         if doc.get(fieldname) and (doc.is_new() or doc.has_value_changed(fieldname)):
             validate_image_upload(doc.get(fieldname))

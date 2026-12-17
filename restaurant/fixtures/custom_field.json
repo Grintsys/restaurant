@@ -663,5 +663,85 @@
   "name": "POS Profile-restaurant_idle_wallpaper_logo",
   "module": "Restaurant",
   "is_system_generated": 1
+ },
+ {
+  "dt": "POS Profile",
+  "fieldname": "restaurant_display_section",
+  "fieldtype": "Section Break",
+  "label": "Pantalla del cliente",
+  "insert_after": "restaurant_idle_wallpaper_logo",
+  "doctype": "Custom Field",
+  "name": "POS Profile-restaurant_display_section",
+  "module": "Restaurant",
+  "is_system_generated": 1
+ },
+ {
+  "dt": "POS Profile",
+  "fieldname": "restaurant_display_show_menu",
+  "fieldtype": "Check",
+  "label": "Mostrar fotos del menú",
+  "insert_after": "restaurant_display_section",
+  "default": "1",
+  "description": "Se usan cuando no hay imágenes de publicidad.",
+  "doctype": "Custom Field",
+  "name": "POS Profile-restaurant_display_show_menu",
+  "module": "Restaurant",
+  "is_system_generated": 1
+ },
+ {
+  "dt": "POS Profile",
+  "fieldname": "restaurant_display_seconds",
+  "fieldtype": "Int",
+  "label": "Segundos por imagen",
+  "insert_after": "restaurant_display_show_menu",
+  "default": "8",
+  "non_negative": 1,
+  "doctype": "Custom Field",
+  "name": "POS Profile-restaurant_display_seconds",
+  "module": "Restaurant",
+  "is_system_generated": 1
+ },
+ {
+  "dt": "POS Profile",
+  "fieldname": "restaurant_display_column",
+  "fieldtype": "Column Break",
+  "insert_after": "restaurant_display_seconds",
+  "doctype": "Custom Field",
+  "name": "POS Profile-restaurant_display_column",
+  "module": "Restaurant",
+  "is_system_generated": 1
+ },
+ {
+  "dt": "POS Profile",
+  "fieldname": "restaurant_display_image_1",
+  "fieldtype": "Attach Image",
+  "label": "Imagen de publicidad 1",
+  "insert_after": "restaurant_display_column",
+  "doctype": "Custom Field",
+  "name": "POS Profile-restaurant_display_image_1",
+  "module": "Restaurant",
+  "is_system_generated": 1
+ },
+ {
+  "dt": "POS Profile",
+  "fieldname": "restaurant_display_image_2",
+  "fieldtype": "Attach Image",
+  "label": "Imagen de publicidad 2",
+  "insert_after": "restaurant_display_image_1",
+  "doctype": "Custom Field",
+  "name": "POS Profile-restaurant_display_image_2",
+  "module": "Restaurant",
+  "is_system_generated": 1
+ },
+ {
+  "dt": "POS Profile",
+  "fieldname": "restaurant_display_image_3",
+  "fieldtype": "Attach Image",
+  "label": "Imagen de publicidad 3",
+  "insert_after": "restaurant_display_image_2",
+  "doctype": "Custom Field",
+  "name": "POS Profile-restaurant_display_image_3",
+  "module": "Restaurant",
+  "is_system_generated": 1
  }
 ]

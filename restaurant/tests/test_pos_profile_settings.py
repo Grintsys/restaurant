@@ -11,7 +11,7 @@ from restaurant.cash.shift import open_pos_shift
 from restaurant.catalog.taxes import are_prices_tax_inclusive, resolve_sales_tax_template
 from restaurant.patches.v14_0 import move_settings_to_pos_profile as patch
 from restaurant.pos_context import _get_reserved_profiles
-from restaurant.pos_settings.config import _get_effective_rpos_config, get_idle_settings
+from restaurant.pos_settings.config import _get_effective_rpos_config, get_customer_display_settings, get_idle_settings
 from restaurant.tests import test_checkout_acceptance as acceptance
 from restaurant.tests.fixtures import get_test_sales_tax_template, set_till_taxes
 
@@ -147,6 +147,25 @@ class TestPosProfileSettings(FrappeTestCase):
         till.restaurant_idle_wallpaper_minutes = 0
         till.save(ignore_permissions=True)
         self.assertEqual(till.restaurant_idle_wallpaper_minutes, 2)
+
+    # Customer display
+
+    def test_customer_display_shows_the_advertising_of_its_own_till(self):
+        other = self.copy_till()
+        self.set_profile(
+            restaurant_display_image_1="/files/promo.png", restaurant_display_image_3="/files/menu.png",
+            restaurant_display_seconds=12,
+        )
+        self.assertEqual(get_customer_display_settings(_get_effective_rpos_config(self.profile)), {
+            "images": ["/files/promo.png", "/files/menu.png"], "seconds": 12, "show_menu": 1,
+        })
+        self.assertEqual(get_customer_display_settings(_get_effective_rpos_config(other))["images"], [])
+
+    def test_customer_display_rejects_a_file_that_is_not_an_image_of_the_site(self):
+        till = frappe.get_doc("POS Profile", self.profile)
+        till.restaurant_display_image_1 = "https://example.com/promo.png"
+        with self.assertRaisesRegex(frappe.ValidationError, "imagen cargada en este sitio"):
+            till.save(ignore_permissions=True)
 
     # Moving the old copies
 

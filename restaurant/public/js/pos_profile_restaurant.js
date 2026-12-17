@@ -7,7 +7,7 @@
     ];
     const RESTAURANT_SECTIONS = [
         "restaurant_operation_section", "restaurant_interface_section", "restaurant_pricing_section",
-        "restaurant_receipts_section", "restaurant_idle_section",
+        "restaurant_receipts_section", "restaurant_idle_section", "restaurant_display_section",
     ];
     // Fields of hidden POS Awesome sections that the restaurant does use, shown next to a related field.
     const MOVED = {
@@ -94,7 +94,12 @@
 
     frappe.ui.form.on("POS Profile", {
         setup(frm) {
-            frm.set_query("print_format", printFormatQuery("POS Invoice", "Sales Invoice"));
+            // In Restaurante the till chooses among the invoice designs of this app.
+            frm.set_query("print_format", () => ({
+                filters: inRestaurant()
+                    ? { doc_type: "Sales Invoice", disabled: 0, name: ["like", "Restaurante Formato%"] }
+                    : { doc_type: "POS Invoice", disabled: 0 },
+            }));
             frm.set_query("cash_movements_format", printFormatQuery("Retiro de efectivo", "Retiro de efectivo"));
             frm.set_query("close_pos_format", printFormatQuery("POS Closing Shift", "POS Closing Shift"));
             frm.set_query("restaurant_default_preset", () => ({ filters: { enabled: 1 } }));

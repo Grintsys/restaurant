@@ -37,6 +37,8 @@ from restaurant.pos_context import (  # noqa: F401
     _get_order_company,
 )
 from restaurant.cash.shift import (  # noqa: F401
+    DEFAULT_CLOSING_FORMAT,
+    DEFAULT_MOVEMENT_FORMAT,
     open_pos_shift,
     get_shift_cash_movements,
     create_cash_movement,
@@ -45,10 +47,12 @@ from restaurant.cash.shift import (  # noqa: F401
 )
 from restaurant.pos_settings.config import (  # noqa: F401
     _get_effective_rpos_config,
+    get_customer_display_settings,
     get_idle_settings,
     get_self_order_config,
 )
 from restaurant.pos_settings.stations import (  # noqa: F401
+    get_company_logo,
     get_command_stations,
     get_order_presets,
 )
@@ -89,6 +93,7 @@ from restaurant.orders.changes import (  # noqa: F401
 from restaurant.checkout.accounts import (  # noqa: F401
     _resolve_sar_fiscal_info,
 )
+from restaurant.checkout.sar_format import DEFAULT_INVOICE_FORMAT
 from restaurant.checkout.stock import (  # noqa: F401
     validate_restaurant_invoice_stock,
 )
@@ -130,7 +135,6 @@ def get_pos_bootstrap():
         "hide_expected_amount",
         "close_pos_format",
         "cash_movements_format",
-        "print_format_for_online",
         "letter_head",
         "taxes_and_charges",
     )
@@ -185,12 +189,11 @@ def get_pos_bootstrap():
             "default_customer": prof.customer or default_customer_fallback,
             "prefix": prof.get("prefix") or "",
             "company_address": prof.get("company_address") or "",
-            "print_format": prof.get("print_format") or "Ticket",
+            "print_format": prof.get("print_format") or DEFAULT_INVOICE_FORMAT,
             "disable_rounded_total": cint(prof.get("disable_rounded_total") if prof.get("disable_rounded_total") is not None else 1),
             "hide_expected_amount": cint(prof.get("hide_expected_amount") or 0),
-            "close_pos_format": prof.get("close_pos_format") or "",
-            "cash_movements_format": prof.get("cash_movements_format") or "",
-            "print_format_for_online": prof.get("print_format_for_online") or "",
+            "close_pos_format": prof.get("close_pos_format") or DEFAULT_CLOSING_FORMAT,
+            "cash_movements_format": prof.get("cash_movements_format") or DEFAULT_MOVEMENT_FORMAT,
             "letter_head": prof.get("letter_head") or "",
             "tax_inclusive": are_prices_tax_inclusive(
                 prof.name, resolve_sales_tax_template(prof.company, pos_profile=prof.name, raise_if_missing=False)
@@ -344,6 +347,7 @@ def get_pos_bootstrap():
         "company": {
             "name": company or "Empresa Demostrativa",
             "tax_id": fiscal_info["company_tax_id"],
+            "company_logo": get_company_logo(company),
             "currency": "HNL",
         },
         "opening_shift": opening_shift,
@@ -360,6 +364,7 @@ def get_pos_bootstrap():
         "command_stations": get_command_stations(active_branch),
         "presets": presets,
         "idle_wallpaper": get_idle_settings(rpos_config),
+        "customer_display": get_customer_display_settings(rpos_config),
         "rounding_method": frappe.get_system_settings("rounding_method") or "Banker's Rounding (legacy)",
         "tax_inclusive": tax_inclusive,
         "rpos_config": rpos_config,

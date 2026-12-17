@@ -280,7 +280,7 @@
 
 @media (max-width: 960px) {
     .rpos-arq-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -371,6 +371,7 @@
 
 .rpos-arq-stepper {
     display: inline-flex;
+    min-width: max-content;
     align-items: center;
     background: #ffffff;
     border: 1px solid #cbd5e1;
@@ -403,6 +404,18 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     background: #ffffff;
+}
+
+@media (max-width: 420px) {
+    .rpos-arq-denom-row {
+        grid-template-columns: minmax(0, 1fr) auto 72px;
+        gap: 6px;
+        padding: 5px 6px;
+    }
+
+    .rpos-arq-qty-input {
+        width: 40px;
+    }
 }
 
 .rpos-arq-denom-sub {

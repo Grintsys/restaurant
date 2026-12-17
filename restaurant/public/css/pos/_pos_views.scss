@@ -504,6 +504,36 @@
     background: #0c7fc7;
 }
 
+.rpos-send-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    margin-left: 10px;
+    font-size: 11.5px;
+}
+
+.rpos-send-group {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+}
+
+.rpos-send-group > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rpos-send-group > strong {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.28);
+}
+
 .rpos-bottom-btn.is-pay {
     background: #f1f5f9;
     color: #0f172a;

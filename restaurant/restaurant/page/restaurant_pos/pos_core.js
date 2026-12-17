@@ -14,6 +14,8 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         $(wrapper).find(".page-head").hide();
 
         this.activeTab = "Caja";
+        // On a phone, Caja shows either the products or the account; wider screens show both.
+        this.ticketOpen = false;
         this.selectedAreaName = "";
         this.selectedCategory = "ALL";
         this.productSearch = "";

@@ -1061,6 +1061,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
     resetCajaForNextOrder(render = true) {
         this.currentOrder = this.createBlankOrder();
+        this.ticketOpen = false;
         this.selectedLineIndex = -1;
         this.numpadBuffer = "";
         this.selectedOrderPreviewName = "";

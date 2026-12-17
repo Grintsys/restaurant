@@ -771,12 +771,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         backdrop.className = "rpos-modal-backdrop";
         backdrop.innerHTML = `
             <div class="rpos-modal" style="max-width:780px;">
-                <div class="rpos-modal-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid #e2e8f0;">
+                <div class="rpos-modal-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 18px;border-bottom:1px solid #e2e8f0;">
                     <div style="display:flex;align-items:center;gap:12px;">
                         <button type="button" class="rpos-btn-primary" data-cust-create-btn style="background:#002456;border-color:#002456;padding:8px 16px;">Crear</button>
                         <h3 style="margin:0;font-size:18px;">Elige un cliente</h3>
                     </div>
-                    <div style="display:flex;align-items:center;gap:10px;flex:1;max-width:300px;">
+                    <div style="display:flex;align-items:center;gap:10px;flex:1 1 180px;max-width:300px;">
                         <input type="search" data-cust-search-inp aria-label="Buscar clientes" placeholder="🔍 Buscar clientes..." style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:13.5px;">
                     </div>
                 </div>

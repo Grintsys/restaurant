@@ -1,9 +1,37 @@
 /*
  * Inject PWA manifest/icons metadata and register the static-shell Service Worker
- * on Frappe-rendered public web pages (such as /login and /privacidad) without modifying core.
+ * on the restaurant POS and public pages without modifying core.
  */
 (function () {
     "use strict";
+
+    let installPrompt;
+    let installed = window.matchMedia("(display-mode: standalone)").matches
+        || navigator.standalone === true;
+
+    window.addEventListener("beforeinstallprompt", function (event) {
+        installPrompt = event;
+    });
+    window.addEventListener("appinstalled", function () {
+        installed = true;
+        installPrompt = undefined;
+    });
+
+    window.LeafRestaurantPwa = {
+        async requestInstall() {
+            if (installed) return "installed";
+            if (!installPrompt) return "unavailable";
+
+            const promptEvent = installPrompt;
+            installPrompt = undefined;
+            try {
+                const choice = await promptEvent.prompt();
+                return choice?.outcome || (await promptEvent.userChoice)?.outcome;
+            } catch {
+                return "unavailable";
+            }
+        },
+    };
 
     function ensureLink(rel, href, extraAttrs) {
         var selector = 'link[rel="' + rel + '"]';

@@ -42,7 +42,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 <div class="rpos-receipt-paper" id="rpos-printable-precuenta">
                     <h4>${this.escape(data.company_name)}</h4>
                     <div style="text-align:center;font-size:11.5px;">RTN: ${this.escape(data.company_rtn)}</div>
-                    <div style="text-align:center;font-weight:800;margin:6px 0;padding:3px;background:#f1f5f9;border:1px solid #cbd5e1;">
+                    <div style="text-align:center;font-weight:800;margin:6px 0;padding:3px;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);">
                         PRE-CUENTA (NO ES FACTURA FISCAL)
                     </div>
                     <div><strong>Fecha:</strong> ${this.escape(data.printed_at)}</div>
@@ -190,19 +190,19 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         ` : ""}
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:12px;padding-top:16px;">
-                        <button type="button" data-action="pay-screen-back-done" style="flex:1;min-width:120px;height:52px;justify-content:center;font-size:14px;font-weight:700;background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:7px;cursor:pointer;">
+                        <button type="button" data-action="pay-screen-back-done" style="flex:1;min-width:120px;height:52px;justify-content:center;font-size:14px;font-weight:700;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);color:var(--rpos-text, #1e293b);border-radius:7px;cursor:pointer;">
                             ‹ Regresar
                         </button>
-                        <button type="button" data-action="pay-screen-print-invoice" style="flex:1;min-width:120px;height:52px;justify-content:center;font-size:14px;font-weight:700;background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:7px;cursor:pointer;">
+                        <button type="button" data-action="pay-screen-print-invoice" style="flex:1;min-width:120px;height:52px;justify-content:center;font-size:14px;font-weight:700;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);color:var(--rpos-text, #1e293b);border-radius:7px;cursor:pointer;">
                             🖨 Imprimir
                         </button>
                         ${cfg.allow_email_invoice !== 0 ? `
-                            <button type="button" data-action="pay-screen-email-receipt" style="flex:1;min-width:140px;height:52px;justify-content:center;font-size:14px;font-weight:700;background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:7px;cursor:pointer;">
+                            <button type="button" data-action="pay-screen-email-receipt" style="flex:1;min-width:140px;height:52px;justify-content:center;font-size:14px;font-weight:700;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);color:var(--rpos-text, #1e293b);border-radius:7px;cursor:pointer;">
                                 ✉️ Enviar por Correo
                             </button>
                         ` : ""}
                         ${cfg.allow_whatsapp_invoice ? `
-                            <button type="button" data-action="pay-screen-whatsapp-receipt" style="flex:1;min-width:150px;height:52px;justify-content:center;font-size:14px;font-weight:700;background:#effbe9;border:1px solid #a4ce87;color:#2f8500;border-radius:7px;cursor:pointer;">
+                            <button type="button" data-action="pay-screen-whatsapp-receipt" style="flex:1;min-width:150px;height:52px;justify-content:center;font-size:14px;font-weight:700;background:var(--rpos-tint-green, #effbe9);border:1px solid #a4ce87;color:var(--rpos-ink-green, #2f8500);border-radius:7px;cursor:pointer;">
                                 💬 Enviar por WhatsApp
                             </button>
                         ` : ""}
@@ -240,8 +240,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                 <span>${this.escape(mc.label)}</span>
                             </button>
                         `).join("")}
-                        ${st.couponCode ? `<div style="padding:6px 10px;background:#effbe9;border:1px solid #a4ce87;border-radius:6px;font-size:12px;font-weight:700;color:#2f8500;">Cupón: ${this.escape(st.couponCode)}</div>` : ""}
-                        ${st.giftCardCode ? `<div style="padding:6px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:12px;font-weight:700;color:#002456;">Certificado: ${this.escape(st.giftCardMaskedCode)} (${this.formatMoney(st.giftCardAmount)})</div>` : ""}
+                        ${st.couponCode ? `<div style="padding:6px 10px;background:var(--rpos-tint-green, #effbe9);border:1px solid #a4ce87;border-radius:6px;font-size:12px;font-weight:700;color:var(--rpos-ink-green, #2f8500);">Cupón: ${this.escape(st.couponCode)}</div>` : ""}
+                        ${st.giftCardCode ? `<div style="padding:6px 10px;background:var(--rpos-tint-blue, #eff6ff);border:1px solid #bfdbfe;border-radius:6px;font-size:12px;font-weight:700;color:var(--rpos-ink-blue, #002456);">Certificado: ${this.escape(st.giftCardMaskedCode)} (${this.formatMoney(st.giftCardAmount)})</div>` : ""}
                     </div>
 
                     <div class="rpos-pay-actions">
@@ -715,15 +715,15 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     </div>
                     <div class="rpos-field">
                         <label for="rpos-pay-change">Cambio a entregar</label>
-                        <input id="rpos-pay-change" type="text" data-pay-change readonly value="L 0.00" style="color:#16a34a;font-weight:800;">
+                        <input id="rpos-pay-change" type="text" data-pay-change readonly value="L 0.00" style="color:var(--rpos-ink-green, #16a34a);font-weight:800;">
                     </div>
                 </div>
 
                 <div style="margin:6px 0;">
-                    <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--rpos-muted, #475569);cursor:pointer;">
                         <input type="checkbox" data-pay-is-exo> Factura Exonerada (OC Exenta / Constancia SAR / Reg. Sec. Agro)
                     </label>
-                    <div data-pay-exo-box style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;padding:10px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:6px;">
+                    <div data-pay-exo-box style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;padding:10px;background:var(--rpos-soft, #f8fafc);border:1px dashed #94a3b8;border-radius:6px;">
                         <div class="rpos-field" style="margin:0;">
                             <label for="rpos-pay-oc-exenta">No. OC Exenta</label>
                             <input id="rpos-pay-oc-exenta" type="text" data-pay-oc-exenta placeholder="Opcional">
@@ -743,20 +743,20 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     </div>
                 </div>
 
-                <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-top:6px;">
-                    <div style="display:flex;justify-content:space-between;font-size:13px;color:#475569;">
+                <div style="background:var(--rpos-soft, #f8fafc);border:1px solid var(--rpos-line, #cbd5e1);border-radius:8px;padding:12px;margin-top:6px;">
+                    <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--rpos-muted, #475569);">
                         <span data-pay-subtotal-title>Subtotal gravado / exento:</span>
                         <span data-pay-subtotal-label>${this.formatMoney(this.currentOrder.subtotal)}</span>
                     </div>
-                    <div style="display:flex;justify-content:space-between;font-size:13px;color:#475569;">
+                    <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--rpos-muted, #475569);">
                         <span data-pay-tax-breakdown>ISV 15% (${this.formatMoney(this.currentOrder.isv_15)}) + ISV 18% (${this.formatMoney(this.currentOrder.isv_18)}):</span>
                         <span data-pay-tax-label>${this.formatMoney(this.currentOrder.tax_amount)}</span>
                     </div>
-                    <div data-pay-discount-row style="display:none;justify-content:space-between;font-size:13px;color:#0f766e;">
+                    <div data-pay-discount-row style="display:none;justify-content:space-between;font-size:13px;color:var(--rpos-ink-teal, #0f766e);">
                         <span data-pay-discount-title>Descuento global:</span>
                         <span data-pay-discount-label>-L 0.00</span>
                     </div>
-                    <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:800;color:#0f172a;margin-top:6px;padding-top:6px;border-top:1px solid #cbd5e1;">
+                    <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:800;color:var(--rpos-text, #0f172a);margin-top:6px;padding-top:6px;border-top:1px solid var(--rpos-line, #cbd5e1);">
                         <span>Total Factura SAR:</span>
                         <span data-pay-grand-label>${this.formatMoney(this.currentOrder.grand_total)}</span>
                     </div>
@@ -909,18 +909,18 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
     }
 
     showInvoiceReceiptModal(invoice, order) {
-        const printFormat = invoice?.print_format || this.getActivePosProfileObj().print_format || "Ticket";
+        const printFormat = invoice?.print_format || this.getActivePosProfileObj().print_format || "Restaurante Formato 1";
         const baseUrl = frappe.urllib.get_base_url();
         const previewUrl = `${baseUrl}/printview?doctype=${encodeURIComponent("Sales Invoice")}&name=${encodeURIComponent(invoice.name)}&format=${encodeURIComponent(printFormat)}&no_letterhead=1`;
         const backdrop = this.createModal(
             `Factura Fiscal SAR · ${this.escape(invoice.name)}`,
             `
-                <div style="display:flex;justify-content:center;background:#e2e8f0;padding:12px;border-radius:8px;max-height:70vh;overflow:auto;">
+                <div style="display:flex;justify-content:center;background:var(--rpos-fill, #e2e8f0);padding:12px;border-radius:8px;max-height:70vh;overflow:auto;">
                     <iframe
                         id="rpos-sar-ticket-frame"
                         src="${this.escape(previewUrl)}"
                         title="Ticket SAR ${this.escape(invoice.name)}"
-                        style="width:330px;min-height:540px;height:66vh;border:1px solid #cbd5e1;background:#ffffff;box-shadow:0 4px 16px rgba(15,23,42,0.12);"
+                        style="width:330px;min-height:540px;height:66vh;border:1px solid var(--rpos-line, #cbd5e1);background:var(--rpos-surface, #ffffff);box-shadow:0 4px 16px rgba(15,23,42,0.12);"
                     ></iframe>
                 </div>
             `,

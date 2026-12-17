@@ -51,15 +51,9 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         this.bootstrapRefreshing = false;
         this.kdsSendBusy = false;
         this.payBusy = false;
-        this.darkMode = false;
-        try {
-            this.darkMode = window.localStorage?.getItem("rpos_dark_mode") === "1";
-        } catch (e) {
-            this.darkMode = false;
-        }
 
         this.shell = document.createElement("div");
-        this.shell.className = `rpos-shell${this.darkMode ? " is-dark-mode" : ""}`;
+        this.shell.className = "rpos-shell";
         this.page.main[0].appendChild(this.shell);
     }
 
@@ -240,17 +234,17 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         const itemLabel = options.itemLabel || "";
         const requester = frappe.session.user || "";
         const warningBanner = options.warningText
-            ? `<div style="background:#FEE2E2;border:1px solid #EF4444;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:#991B1B;font-size:12.5px;">${this.escape(options.warningText)}</div>`
+            ? `<div style="background:var(--rpos-tint-red, #FEE2E2);border:1px solid #EF4444;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:var(--rpos-ink-red, #991B1B);font-size:12.5px;">${this.escape(options.warningText)}</div>`
             : "";
         return new Promise(resolve => {
             const backdrop = this.createModal(
                 "Autorización de supervisor requerida",
                 `
-                    <div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:#92400E;font-size:13px;">
+                    <div style="background:var(--rpos-tint-amber, #FEF3C7);border:1px solid #F59E0B;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:var(--rpos-ink-amber, #92400E);font-size:13px;">
                         Esta operación requiere autorización de un supervisor. Ingrese el código de seguridad para continuar.
                     </div>
                     ${warningBanner}
-                    <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:#334155;display:grid;gap:4px;">
+                    <div style="background:var(--rpos-soft, #F8FAFC);border:1px solid var(--rpos-line, #E2E8F0);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:var(--rpos-text, #334155);display:grid;gap:4px;">
                         <div><strong>Operación solicitada:</strong> ${this.escape(actionLabel)}</div>
                         <div><strong>Cuenta u orden afectada:</strong> ${this.escape(orderLabel)}</div>
                         ${itemLabel ? `<div><strong>Producto afectado:</strong> ${this.escape(itemLabel)}</div>` : ""}
@@ -334,7 +328,7 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
             const backdrop = this.createModal(
                 "Cuenta Protegida por Mesero",
                 `
-                    <div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:#1E3A8A;font-size:13px;">
+                    <div style="background:var(--rpos-tint-blue, #EFF6FF);border:1px solid #93C5FD;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:var(--rpos-ink-blue, #1E3A8A);font-size:13px;">
                         Esta cuenta está asignada a <strong>${this.escape(waiterLabel)}</strong>. Ingresa tu código/PIN de mesero para abrirla.
                     </div>
                     <div class="rpos-field">

@@ -57,6 +57,13 @@
         enter(route) { pendingRoute = routeKey(route); if (!isShared(route) && !isOwn(route)) active = false; },
         clear() { active = false; workspace = false; pendingRoute = null; modalOrigin = false; apply(); },
         refresh: update,
+        isDark: () => document.documentElement.getAttribute("data-theme") === "dark",
+        toggleDark() {
+            // Same switch as the native theme dialog: desk.js applies data-theme-mode, switch_theme saves it on the user.
+            const theme = this.isDark() ? "Light" : "Dark";
+            document.documentElement.setAttribute("data-theme-mode", theme.toLowerCase());
+            frappe.xcall("frappe.core.doctype.user.user.switch_theme", { theme });
+        },
     };
     if (!frappe.leaf_loader) {
         frappe.leaf_loader = {

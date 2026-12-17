@@ -1,4 +1,5 @@
 // The Restaurant POS screen, one file per area; pos_class.js must stay last.
+import "./restaurant_pwa.js";
 import "../../restaurant/page/restaurant_pos/pos_core.js";
 import "../../restaurant/page/restaurant_pos/pos_views.js";
 import "../../restaurant/page/restaurant_pos/pos_events.js";

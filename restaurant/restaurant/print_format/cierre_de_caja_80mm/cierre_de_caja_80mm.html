@@ -1,0 +1,54 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{%- import "restaurant/templates/print_formats/cash_ticket_macros.html" as cash -%}
+{#- A till that hides the expected amount from the cashier must not reveal it on paper either. -#}
+{%- set hide_expected = frappe.db.get_value("POS Profile", doc.pos_profile, "hide_expected_amount") | int -%}
+{%- set expected = doc.payment_reconciliation | sum(attribute="expected_amount") -%}
+{%- set counted = doc.payment_reconciliation | sum(attribute="closing_amount") -%}
+{{ sar.base_style() }}
+{{ cash.style() }}
+<div class="st st-cash">
+  {{ cash.heading(doc.company, doc.pos_profile, "CIERRE DE CAJA", doc.name) }}
+  <table class="st-block">
+    {{ cash.row("Caja:", doc.pos_profile) }}
+    {{ cash.row("Cajero:", cash.person(doc.user)) }}
+    {{ cash.row("Apertura:", cash.moment(doc.period_start_date)) }}
+    {{ cash.row("Cierre:", cash.moment(doc.period_end_date)) }}
+    {{ cash.row("Turno:", doc.pos_opening_shift) }}
+  </table>
+  {% if not hide_expected %}
+  <div class="st-section">VENTAS DEL TURNO</div>
+  <table>
+    <tr><td>Facturas:</td><td class="st-right">{{ doc.pos_transactions | length }}</td></tr>
+    {{ sar.total_row("Venta neta:", doc.net_total) }}
+    {% for tax in doc.taxes %}{{ sar.total_row((tax.account_head or "Impuesto") | e, tax.amount) }}{% endfor %}
+    {{ sar.total_row("Total vendido:", doc.grand_total, True) }}
+  </table>
+  {% endif %}
+  {% for title, rows in (("ENTRADAS DE EFECTIVO", doc.cash_income), ("SALIDAS DE EFECTIVO", doc.cash_witdrawel)) if rows %}
+  <div class="st-section">{{ title }}</div>
+  <table>
+    {% for movement in rows %}{{ sar.total_row((movement.note or "Sin motivo") | e, movement.amount) }}{% endfor %}
+    {{ sar.total_row("Total:", rows | sum(attribute="amount"), True) }}
+  </table>
+  {% endfor %}
+  <div class="st-section">CONTEO POR FORMA DE PAGO</div>
+  {% for payment in doc.payment_reconciliation %}
+  <table class="st-block">
+    <tr class="st-strong"><td colspan="2">{{ payment.mode_of_payment | e }}</td></tr>
+    {{ sar.total_row("Fondo inicial:", payment.opening_amount) }}
+    {% if not hide_expected %}{{ sar.total_row("Esperado:", payment.expected_amount) }}{% endif %}
+    {{ sar.total_row("Contado:", payment.closing_amount) }}
+    {% if not hide_expected %}{{ sar.total_row("Diferencia:", payment.difference) }}{% endif %}
+  </table>
+  {% endfor %}
+  <div class="st-section">RESUMEN</div>
+  <table>
+    {{ sar.total_row("Total contado:", counted, True) }}
+    {% if not hide_expected %}
+    {{ sar.total_row("Total esperado:", expected) }}
+    {{ sar.total_row("Diferencia:", counted - expected, True) }}
+    {% endif %}
+  </table>
+  <div class="st-sign">Firma del cajero</div>
+  <div class="st-sign">Firma del supervisor</div>
+</div>

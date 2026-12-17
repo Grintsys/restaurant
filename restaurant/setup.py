@@ -120,7 +120,8 @@ def ensure_cashier_permissions():
     cashier_matrix = {
         "Restaurant Manager": {
             "POS Opening Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
-            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
+            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
+            "Retiro de efectivo": {"read": 1, "print": 1},
             "Sales Invoice": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1, "report": 1, "print": 1},
             "Restaurant Cash Count": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1, "print": 1},
             **sar_series_records,
@@ -144,7 +145,8 @@ def ensure_cashier_permissions():
             "Restaurant Preparation Stage": {"read": 1, "select": 1},
             "Restaurant Cash Count": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
             "POS Opening Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
-            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
+            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
+            "Retiro de efectivo": {"read": 1, "print": 1},
             **sar_series_records,
         },
         "Restaurant Direct Cashier": {
@@ -153,7 +155,8 @@ def ensure_cashier_permissions():
             "Restaurant Order": {"read": 1, "write": 1, "create": 1, "select": 1, "report": 1, "print": 1},
             "Restaurant Cash Count": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
             "POS Opening Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
-            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
+            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
+            "Retiro de efectivo": {"read": 1, "print": 1},
             **sar_series_records,
         },
     }

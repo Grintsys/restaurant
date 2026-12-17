@@ -1,0 +1,30 @@
+{#- Shared pieces of the cash tickets: movement and shift closing. -#}
+{%- macro style() -%}
+<style>
+  .st-cash { font-family: Arial, Helvetica, sans-serif; }
+  .st-cash .st-name { font-size: 16px; font-weight: 700; }
+  .st-cash .st-title { font-size: 14px; font-weight: 700; margin-top: 6px; }
+  .st-cash .st-block { margin: 7px 0; }
+  .st-cash .st-section { border-top: 1px solid #000; margin-top: 8px; padding-top: 5px; font-weight: 700; }
+  .st-cash .st-amount { border: 2px solid #000; border-radius: 4px; padding: 6px; margin: 8px 0; font-size: 18px; font-weight: 700; }
+  .st-cash .st-sign { border-top: 1px solid #000; margin-top: 38px; padding-top: 3px; text-align: center; }
+</style>
+{%- endmacro -%}
+
+{%- macro heading(company, pos_profile, title, number) -%}
+{%- set branch = frappe.db.get_value("POS Profile", pos_profile, "branch") if pos_profile else "" -%}
+<div class="st-center">
+  <div class="st-name">{{ (company or "") | e }}</div>
+  {% if branch %}<div>{{ branch | e }}</div>{% endif %}
+  <div class="st-title">{{ title }}</div>
+  <div>{{ number | e }}</div>
+</div>
+{%- endmacro -%}
+
+{%- macro row(label, value) -%}
+<tr><td style="width:38%">{{ label }}</td><td>{{ (value or "") | e }}</td></tr>
+{%- endmacro -%}
+
+{%- macro person(user) -%}{{ frappe.db.get_value("User", user, "full_name") or user or "" }}{%- endmacro -%}
+
+{%- macro moment(value) -%}{{ frappe.utils.format_datetime(value, "dd/MM/yyyy hh:mm a") if value else "" }}{%- endmacro -%}

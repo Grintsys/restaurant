@@ -106,9 +106,24 @@ class TestInvoiceSharing(TestCase):
             result = extras.send_invoice_email("SINV-1")
 
         document.check_permission.assert_called_once_with("read")
-        self.assertEqual(attach_print.call_args.kwargs["print_format"], "Ticket")
+        self.assertEqual(attach_print.call_args.kwargs["print_format"], "Restaurante Formato 1")
         self.assertEqual(sendmail.call_args.kwargs["recipients"], ["ana@example.com"])
         self.assertEqual(result, {"status": "sent", "recipient": "ana@example.com", "invoice": "SINV-1"})
+
+    def test_email_uses_the_print_format_of_the_till(self):
+        document = invoice_doc()
+        document.pos_profile = "POS 01"
+        with (
+            pos_session({"allow_email_invoice": 1}, {"Sales Invoice": document}, customer_value="ana@example.com"),
+            patch.object(extras.frappe.db, "get_value", side_effect=lambda doctype, *_args, **_kwargs: (
+                "Restaurante Formato 2" if doctype == "POS Profile" else "ana@example.com"
+            )),
+            patch.object(frappe, "attach_print", return_value={"fname": "SINV-1.pdf"}) as attach_print,
+            patch.object(frappe, "sendmail"),
+        ):
+            extras.send_invoice_email("SINV-1")
+
+        self.assertEqual(attach_print.call_args.kwargs["print_format"], "Restaurante Formato 2")
 
     def test_email_without_an_address_is_not_sent(self):
         with (

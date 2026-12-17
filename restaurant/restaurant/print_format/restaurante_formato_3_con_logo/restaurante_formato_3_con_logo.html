@@ -1,0 +1,81 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{%- set t = get_sar_ticket_context(doc) -%}
+{{ sar.base_style() }}
+<style>
+  .st-logo { font-family: Arial, Helvetica, sans-serif; }
+  .st-logo .st-image { max-width: 52mm; max-height: 28mm; object-fit: contain; }
+  .st-logo .st-name { font-size: 13px; font-weight: 700; }
+  .st-logo .st-number { font-size: 13px; font-weight: 700; border-top: 1px solid #000; margin-top: 3px; padding-top: 3px; }
+  .st-logo .st-double { border-top: 3px double #000; margin: 4px 0; }
+  .st-logo .st-line td { padding-left: 8px !important; }
+  .st-logo .st-strong td { font-size: 14px; }
+  .st-logo .st-block { margin: 7px 0; }
+  .st-logo .st-cur { width: 14px; white-space: nowrap; }
+</style>
+{%- macro money_row(label, value, strong=False) -%}
+<tr{% if strong %} class="st-strong"{% endif %}><td>{{ label }}</td><td class="st-cur">L.</td><td class="st-right">{{ sar.money(value) }}</td></tr>
+{%- endmacro %}
+<div class="st st-logo">
+  <div class="st-center">
+    {% if t.company_logo %}<img class="st-image" src="{{ t.company_logo | e }}" alt="{{ t.company_legal_name | e }}">{% endif %}
+    {% if t.commercial_name %}<div class="st-name">{{ t.commercial_name | e }}</div>{% endif %}
+    <div class="st-name">{{ t.company_legal_name | e }}</div>
+    {% if t.branch_lines or t.company_phone %}<div>{{ t.branch_lines | join(', ') | e }}{% if t.company_phone %} Tel. {{ t.company_phone | e }}{% endif %}</div>{% endif %}
+    {% if t.company_email %}<div>Email. {{ t.company_email | e }}</div>{% endif %}
+    <div>RTN: {{ t.company_rtn | e }}</div>
+    <div>CAI {{ t.cai | e }}</div>
+    <div class="st-number">Factura # {{ t.invoice_no | e }}</div>
+  </div>
+  <table>
+    <tr><td style="width:38%">FECHA:</td><td>{{ t.posting_date_long }}</td></tr>
+    <tr><td>CLIENTE:</td><td>{{ t.customer_name | e }}</td></tr>
+    <tr><td>R.T.N.</td><td>{{ t.customer_rtn | e }}</td></tr>
+    {% if t.order_number %}<tr><td>ORDEN:</td><td>{{ t.order_number | e }}</td></tr>{% endif %}
+    {% if t.waiter_name %}<tr><td>MESERO:</td><td>{{ t.waiter_name | e }}</td></tr>{% endif %}
+    <tr><td>CAJERO:</td><td>{{ t.cashier_name | e }}</td></tr>
+    {% if t.cash_register %}<tr><td>CAJA:</td><td>{{ t.cash_register | e }}</td></tr>{% endif %}
+  </table>
+  <div class="st-center">Transacción al {{ 'CRÉDITO' if t.outstanding_amount > 0 else 'CONTADO' }}</div>
+  <table>
+    <tr><th colspan="4" class="st-mid">DESCRIPCIÓN</th></tr>
+    <tr><th>CANT</th><th class="st-right">PRECIO UNIT</th><th class="st-right">DESCTO UNIT</th><th class="st-right">TOTAL</th></tr>
+  </table>
+  <div class="st-double" style="margin-top:0"></div>
+  <table>
+    {% for item in t["items"] %}
+    <tr><td colspan="4">{{ item.item_name | e }}{{ sar.sublines(item) }}</td></tr>
+    <tr class="st-line"><td>{{ item.qty_display }} &nbsp;X</td><td class="st-right">{{ sar.money(item.net_price) }} &nbsp;-</td><td class="st-right">{{ sar.money(item.net_discount) }} &nbsp;=</td><td class="st-right">{{ sar.money(item.net_amount) }}</td></tr>
+    {% endfor %}
+  </table>
+  <div class="st-double"></div>
+  <table>
+    {{ money_row('SUB TOTAL', t.net_total + t.invoice_discount) }}
+    {{ money_row('(-) DESCUENTOS Y REBAJAS OTORGADOS', t.invoice_discount) }}
+    {{ money_row('IMPORTE EXONERADO:', t.exonerated_amount) }}
+    {{ money_row('IMPORTE EXENTO:', t.exempt_amount) }}
+    {{ money_row('SERVICIO SUGERIDO', t.tip_amount) }}
+    {{ money_row('IMPORTE GRAVADO AL 15%', t.taxed_amount_15) }}
+    {{ money_row('IMPORTE GRAVADO AL 18%', t.taxed_amount_18) }}
+    {{ money_row('I.S.V. 15%', t.isv_15) }}
+    {{ money_row('I.S.V. 18%', t.isv_18) }}
+    {{ money_row('TOTAL A PAGAR', t.grand_total, True) }}
+    {% for payment in t.payments if payment.amount %}{{ money_row((payment.mode_of_payment | e) ~ ':', payment.amount) }}{% endfor %}
+    {{ money_row('TOTAL PAGADO:', t.paid_amount) }}
+    {{ money_row('CAMBIO:', t.change_amount) }}
+    {{ money_row('PENDIENTE DE PAGO:', t.outstanding_amount) }}
+  </table>
+  <div class="st-center">
+    <div>Son: {{ t.amount_in_words_cents }}</div>
+    <div class="st-block">Rango Autorizado<div>{{ t.authorized_range_from | e }} al {{ t.authorized_range_to | e }}</div></div>
+    <div>Fecha Límite de Emisión: {{ t.due_date_cai_fmt }}</div>
+    <div>Datos del Adquiriente Exonerado</div>
+  </div>
+  {{ sar.fill_line('No. Orden de Compra Exenta:', t.oc_exenta) }}
+  {{ sar.fill_line('No. Constancia del Registro Exonerado:', t.cr_exonerado) }}
+  {{ sar.fill_line('No. Identificativo del Registro de la SAG:', t.reg_sag) }}
+  {{ sar.exoneration_details(t) }}
+  <div class="st-center st-block"><i>"La Factura es beneficio de todos, ¡Exíjala!"</i></div>
+  <table><tr><td><i>Original / Cliente</i></td><td class="st-right"><i>Copia Obligado Tributario</i></td></tr></table>
+  <div class="st-center"><i>Síguenos en nuestras Redes Sociales{% if t.company_website %}: {{ t.company_website | e }}{% endif %}</i></div>
+  <div class="st-center st-block"><i>** LEAF ERP **</i></div>
+</div>

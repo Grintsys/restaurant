@@ -1,0 +1,41 @@
+{#- Shared pieces of the SAR ticket print formats. Data comes from get_sar_ticket_context(doc). -#}
+{%- macro money(value) -%}{{ '{:,.2f}'.format(value or 0) }}{%- endmacro -%}
+
+{%- macro total_row(label, value, strong=False) -%}
+<tr{% if strong %} class="st-strong"{% endif %}><td>{{ label }}</td><td class="st-right">{{ money(value) }}</td></tr>
+{%- endmacro -%}
+
+{%- macro fill_line(label, value) -%}
+<div class="st-fill"><span>{{ label }}</span><b>{{ (value or '') | e }}</b></div>
+{%- endmacro -%}
+
+{#- Only some exonerated customers have these two, so they take no space on the other tickets. -#}
+{%- macro exoneration_details(t) -%}
+{%- if t.diplomatic_card %}{{ fill_line('No. Carnet Diplomático:', t.diplomatic_card) }}{% endif -%}
+{%- if t.exoneration_subtype %}{{ fill_line('Subtipo de Exoneración:', t.exoneration_subtype) }}{% endif -%}
+{%- endmacro -%}
+
+{%- macro sublines(item) -%}
+{%- for line in item.sublines %}<div class="st-subline">{{ line | e }}</div>{% endfor -%}
+{%- endmacro -%}
+
+{%- macro base_style() -%}
+<style>
+  @media print {
+    @page { size: 80mm auto; margin: 3mm 2.5mm; }
+    .print-format { width: 74mm; margin: 0 auto; padding: 0; }
+  }
+  .st { width: 100%; max-width: 74mm; margin: 0 auto; font-size: 11px; line-height: 1.35; color: #000; background: #fff; overflow-wrap: anywhere; }
+  .st * { font-family: inherit; color: #000 !important; box-sizing: border-box; }
+  .st table { width: 100%; border-collapse: collapse; margin: 0; }
+  .st td, .st th { padding: 1px 0 !important; border: 0 !important; vertical-align: top; font-size: inherit; background: transparent !important; text-align: left; }
+  .st .st-right { text-align: right; white-space: nowrap; padding-left: 6px !important; }
+  .st .st-mid { text-align: center; white-space: nowrap; padding: 1px 6px !important; }
+  .st .st-center { text-align: center; }
+  .st .st-strong td { font-weight: 700; }
+  .st .st-subline { padding-left: 10px; }
+  .st .st-fill { display: table; width: 100%; }
+  .st .st-fill span { display: table-cell; white-space: nowrap; padding-right: 4px; }
+  .st .st-fill b { display: table-cell; width: 100%; font-weight: 400; }
+</style>
+{%- endmacro -%}

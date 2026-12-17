@@ -4,7 +4,11 @@ import re
 from decimal import Decimal, ROUND_HALF_UP
 
 import frappe
-from frappe.utils import cstr, flt, formatdate
+from babel.dates import format_date
+from frappe.utils import cstr, flt, formatdate, get_fullname, getdate
+
+# Printed when the till (POS Profile) has not chosen one of the invoice designs of this app.
+DEFAULT_INVOICE_FORMAT = "Restaurante Formato 1"
 
 _UNITS = (
     "",
@@ -138,6 +142,49 @@ def format_lempiras_in_words(amount):
         exact_label = "EXACTO" if whole == 1 else "EXACTOS"
         return f"**{words} {currency_label} {exact_label}**"
     return f"**{words} {currency_label} CON {cents:02d}/100**"
+
+
+def format_amount_words_with_cents(amount):
+    """Amount in words with the cents always written, as in "CIEN CON 00/100 LEMPIRAS"."""
+    whole, cents = f"{abs(flt(amount, 2)):.2f}".split(".")
+    return f"{integer_to_spanish_words(int(whole))} CON {cents}/100 {'LEMPIRA' if int(whole) == 1 else 'LEMPIRAS'}"
+
+
+def _get_net_lines(doc):
+    """Item prices and discounts without ISV, read from the net values ERPNext already stored.
+
+    ERPNext spreads the invoice discount over net_rate, so it is added back here to print
+    subtotal - discounts = taxed + exempt + exonerated. Taxes are never recalculated.
+    """
+    discount = flt(doc.get("discount_amount"))
+    net_total = flt(doc.get("net_total"))
+    base = net_total
+    if doc.get("apply_discount_on") != "Net Total":
+        base += flt(doc.get("isv_15")) + flt(doc.get("isv_18"))
+    # Share of the price left after the invoice discount; 0 means the whole invoice was discounted.
+    kept = base / (base + discount) if discount > 0 and base + discount else 1
+
+    lines = []
+    for row in doc.get("items") or []:
+        rate = flt(row.get("rate"))
+        net_rate = flt(row.get("net_rate")) / kept if kept else rate
+        line_discount = max(flt(row.get("discount_amount")), 0)
+        net_discount = line_discount * net_rate / rate if rate else line_discount
+        lines.append({
+            "net_price": flt(net_rate + net_discount, 2),
+            "net_discount": flt(net_discount, 2),
+            "net_amount": flt(net_rate * flt(row.get("qty")), 2),
+            "net_gross_amount": flt((net_rate + net_discount) * flt(row.get("qty")), 2),
+        })
+
+    if not discount:
+        invoice_discount = 0.0
+    elif kept:
+        invoice_discount = flt(net_total / kept - net_total, 2)
+    else:
+        invoice_discount = flt(discount, 2)
+    line_discounts = sum(line["net_gross_amount"] - line["net_amount"] for line in lines)
+    return lines, invoice_discount, flt(line_discounts, 2)
 
 
 def _format_address_lines(addr_doc):
@@ -320,16 +367,26 @@ def get_sar_ticket_context(doc):
 
     auth_from, auth_to = _split_authorized_range(doc.get("authorized_range"))
 
+    posting_time_12h = ""
+    if posting_time_fmt:
+        hour, minute = (int(part) for part in posting_time_fmt.split(":")[:2])
+        posting_time_12h = f"{hour % 12 or 12}:{minute:02d} {'am' if hour < 12 else 'pm'}"
+
     is_exonerated = cstr(doc.get("tax_category") or "").strip() == "Exonerado"
     oc_exenta = cstr(doc.get("custom_orden_compra_exenta") or "").strip() if is_exonerated else ""
     cr_exonerado = cstr(doc.get("custom_constancia_exonerado") or "").strip() if is_exonerated else ""
     reg_sag = cstr(doc.get("custom_registro_sag") or "").strip() if is_exonerated else ""
+    diplomatic_card = cstr(doc.get("custom_carnet_diplomatico") or "").strip() if is_exonerated else ""
+    exoneration_subtype = cstr(doc.get("custom_subtipo_exonerado") or "").strip() if is_exonerated else ""
 
     legacy = _parse_posa_notes(doc.get("posa_notes"))
     order_number = cstr(doc.get("restaurant_order_number") or legacy["order_number"] or "").strip()
     table_label = cstr(doc.get("restaurant_table_label") or legacy["table_label"] or "").strip()
     service_type = cstr(doc.get("restaurant_service_type") or "").strip()
 
+    order_source = frappe.db.get_value(
+        "Restaurant Order", {"sales_invoice": doc.name}, ["name", "branch", "waiter_name"], as_dict=True
+    ) or frappe._dict()
     if (not order_number or not service_type) and frappe.db.exists("DocType", "Restaurant Order"):
         linked_ord = frappe.db.get_value(
             "Restaurant Order",
@@ -342,8 +399,9 @@ def get_sar_ticket_context(doc):
             table_label = table_label or cstr(linked_ord.get("table_label") or "").strip()
             service_type = service_type or cstr(linked_ord.get("service_type") or "").strip()
 
+    net_lines, invoice_discount, line_discounts = _get_net_lines(doc)
     items = []
-    for row in (doc.get("items") or []):
+    for row, net_line in zip(doc.get("items") or [], net_lines):
         sublines = []
         raw_desc = cstr(row.get("description") or "").strip()
         if " | " in raw_desc:
@@ -363,6 +421,7 @@ def get_sar_ticket_context(doc):
             "rate": flt(row.get("rate"), 2),
             "amount": flt(row.get("amount"), 2),
             "sublines": sublines,
+            **net_line,
         })
 
     tip_amount = 0.0
@@ -389,6 +448,8 @@ def get_sar_ticket_context(doc):
     return {
         "company_legal_name": company_legal_name.upper(),
         "commercial_name": commercial_name.upper(),
+        "company_logo": cstr(company_doc.company_logo if company_doc else ""),
+        "company_website": cstr(company_doc.website if company_doc else ""),
         "branch_lines": branch_lines,
         "casa_matriz_lines": casa_matriz_lines,
         "company_phone": company_phone,
@@ -396,18 +457,36 @@ def get_sar_ticket_context(doc):
         "company_rtn": company_rtn,
         "invoice_no": cstr(doc.name or ""),
         "posting_date_fmt": posting_date_fmt,
+        "posting_date_long": (
+            format_date(getdate(doc.posting_date), "EEEE d 'de' MMMM 'de' yyyy", locale="es") if doc.posting_date else ""
+        ),
         "posting_time_fmt": posting_time_fmt,
+        "posting_time_12h": posting_time_12h,
+        # Who billed the invoice; the cashier of the order is only who opened the account.
+        "cashier_name": cstr(get_fullname(doc.get("cashier") or doc.owner)),
+        "waiter_name": cstr(
+            doc.get("restaurant_waiter_name") or legacy["waiter_name"] or order_source.waiter_name or ""
+        ).strip(),
+        "cash_register": cstr(doc.get("pos_profile") or ""),
+        "order_reference": cstr(order_source.name or ""),
+        "branch_name": cstr(order_source.branch or "").upper(),
         "cai": cstr(doc.get("cai") or ""),
         "customer_name": customer_name.upper(),
         "customer_rtn": customer_rtn,
         "oc_exenta": oc_exenta,
         "cr_exonerado": cr_exonerado,
         "reg_sag": reg_sag,
+        "diplomatic_card": diplomatic_card,
+        "exoneration_subtype": exoneration_subtype,
         "order_number": order_number,
         "table_label": table_label.upper() if table_label and table_label.upper() != "N/A" else "",
         "service_badge": _format_service_badge(service_type),
         "items": items,
         "discount_amount": flt(doc.get("discount_amount"), 2),
+        "net_total": flt(doc.get("net_total"), 2),
+        "invoice_discount": invoice_discount,
+        "total_discount": flt(invoice_discount + line_discounts, 2),
+        "outstanding_amount": flt(doc.get("outstanding_amount"), 2),
         "exempt_amount": flt(doc.get("exempt_amount"), 2),
         "exonerated_amount": flt(doc.get("exonerated_amount"), 2),
         "taxed_amount_15": flt(doc.get("taxed_amount_15"), 2),
@@ -420,6 +499,7 @@ def get_sar_ticket_context(doc):
         "change_amount": change_amount,
         "payments": payments,
         "amount_in_words": format_lempiras_in_words(doc.get("grand_total")),
+        "amount_in_words_cents": format_amount_words_with_cents(doc.get("grand_total")),
         "authorized_range_from": auth_from,
         "authorized_range_to": auth_to,
         "due_date_cai_fmt": due_date_cai_fmt,

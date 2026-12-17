@@ -16,6 +16,14 @@ from restaurant.integrations.notifications import (
     send_telegram_alert,
 )
 from restaurant.reports.funnel import export_order_funnel_csv, get_order_funnel
+from restaurant.tests.fixtures import make_test_item
+
+
+def make_order(order_name, company, item):
+    return frappe.get_doc({
+        "doctype": "Restaurant Order", "order_name": order_name, "company": company,
+        "service_type": "Para llevar", "items": [{"item_code": item, "qty": 1, "base_rate": 10}],
+    }).insert()
 
 
 class TestOrderFunnelAndNotifications(FrappeTestCase):
@@ -44,7 +52,8 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
         self.assertEqual((result["direct_sales"], result["invoiced_without_completion"]), (2, 1))
 
     def test_funnel_steps_never_grow_and_add_up_with_real_orders(self):
-        company = frappe.get_all("Restaurant Order", limit=1, pluck="company", order_by="creation desc")[0]
+        company = frappe.get_all("Company", limit=1, pluck="name")[0]
+        make_order("QA Embudo", company, make_test_item())
         result = get_order_funnel(from_date="2020-01-01", company=company)
         counts = [stage["count"] for stage in result["stages"]]
         self.assertGreater(counts[0], 0)
@@ -82,12 +91,9 @@ class TestOrderFunnelAndNotifications(FrappeTestCase):
             frappe.get_doc({"doctype": "Branch", "branch": f"QA Embudo {frappe.generate_hash(length=8)}"}).insert().name
             for _index in range(2)
         ]
-        item = frappe.db.get_value("Item", {"disabled": 0, "is_sales_item": 1}, "name")
+        item = make_test_item()
         for branch in branches:
-            order = frappe.get_doc({
-                "doctype": "Restaurant Order", "order_name": branch, "company": company,
-                "service_type": "Para llevar", "items": [{"item_code": item, "qty": 1, "base_rate": 10}],
-            }).insert()
+            order = make_order(branch, company, item)
             order.db_set("branch", branch)
         manager = frappe.get_doc({
             "doctype": "User", "email": f"qa-embudo-{frappe.generate_hash(length=8)}@example.com",

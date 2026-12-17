@@ -110,3 +110,29 @@ La información permite establecer una dirección inicial, pero no demuestra tod
 - Preparar, en etapas siguientes, un plan de implementación y validación.
 
 La visión documenta el punto de partida de análisis, no el estado de desarrollo alcanzado en semanas posteriores.
+
+## 11. Actualización del 17 de diciembre de 2026
+
+Las secciones anteriores son mi entrega de la semana 1 y las conservo como evidencia. Al revisarlas antes de la defensa encontré tres vacíos, y los completo aquí con su fecha real.
+
+### 11.1 Hipótesis con métrica y umbral
+
+En la semana 1 no fijé cómo medir cada hipótesis. Es una limitación: en la semana 5 tuve que decidir sin un umbral acordado antes de las pruebas.
+
+| Hipótesis | Métrica | Umbral para darla por válida | Estado al 17/12/2026 |
+| :--- | :--- | :--- | :--- |
+| **H1** · Coordinar salón, cocina y caja es una necesidad real | Participantes que terminan las tareas de su rol sin ayuda | 80 % por tarea, con 3 a 5 personas | **Se ajusta.** Dos participantes usaron el flujo completo; la muestra no alcanza. |
+| **H2** · Integrarse a ERPNext da continuidad a los datos | Órdenes cuya factura, impuesto y cobro coinciden | 100 %, sin duplicados | **Se sostiene en pruebas.** Las pruebas automáticas comparan orden, factura y cierre. Falta medirlo en un restaurante real. |
+| **H3** · Se puede construir por etapas | Flujos completos de principio a fin, con pruebas | 6 flujos | **Se cumple:** [7 flujos con pruebas](bitacora/semana-9.md#3-flujos-completos-del-piso-con-pruebas-automatizadas-ci-verde). |
+
+El detalle de las sesiones y mi decisión están en [`pruebas-usuarios.md`](pruebas-usuarios.md).
+
+### 11.2 Métrica clave
+
+En el Lean Canvas quedó «por definir». La definí en la semana 9: **cuentas completadas y facturadas sin error en el período**. Se consulta en el Tablero y se explica en [`operacion.md`](operacion.md#3-decisión-de-negocio-basada-en-el-panel-clase-4).
+
+### 11.3 Evidencia del problema
+
+- **Semanas 1 y 2:** observé reuniones de Grintsys con clientes. No fueron entrevistas mías sobre restaurantes.
+- **Semana 5:** trabajé con dos participantes: un dueño de restaurante interesado en el módulo y un responsable de Grintsys que usó el punto de venta como encargado. Solo el primero pertenece al segmento. Sus pedidos están en [`pruebas-usuarios.md`](pruebas-usuarios.md#6-participantes-del-segmento--semana-5-9-al-15-de-noviembre-de-2026).
+- **Lo que falta:** dos conversaciones más con personas del segmento. Es el primer paso antes de ofrecer el producto.

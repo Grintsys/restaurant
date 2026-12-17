@@ -8,24 +8,25 @@ MIT
 
 ---
 
-## Entregas académicas (Semanas 1 a 5)
+## Entregas académicas (Semanas 1 a 10)
 
 - Participante: **Manuel Padilla**, Ingeniería en Sistemas, CEUTEC.
 - Token de identificación de la entrega: **`LEARN-CAP-57D6DFA7`**.
 - Repositorio principal (Upstream académico): `https://github.com/SOLFAHSA/restaurant.git`
-- App en línea (HTTPS): `https://demo.grintsys.com/login`
+- App en línea (HTTPS): [bienvenida](https://demo.grintsys.com/restaurant-welcome) · [inicio de sesión](https://demo.grintsys.com/login)
 - Rama activa de desarrollo: `feature/modulo-restaurante`
-- [Visión, evidencia, Lean Canvas, hipótesis y alcance](docs/vision.md).
-- [Mapa de historias y planificación](docs/mapa-historias.md) · [Plan de entregas](docs/plan.md).
-- [Modelo de datos y diccionario](docs/modelo-datos.md).
-- [Matriz de permisos, roles y propiedad del dato (`docs/permisos.md`)](docs/permisos.md).
-- [Pruebas con usuarios reales, guion, hallazgos y decisión sobre hipótesis (`docs/pruebas-usuarios.md`)](docs/pruebas-usuarios.md).
-- Bitácoras semanales:
-  - [Bitácora de la semana 1](docs/bitacora/semana-1.md)
-  - [Bitácora de la semana 2](docs/bitacora/semana-2.md)
-  - [Bitácora de la semana 3](docs/bitacora/semana-3.md)
-  - [Bitácora de la semana 4](docs/bitacora/semana-4.md)
-  - [Bitácora de la semana 5](docs/bitacora/semana-5.md)
+
+| Módulo | Documento | Bitácora |
+| :--- | :--- | :--- |
+| 1 · De la idea al primer despliegue | [Visión, Lean Canvas e hipótesis](docs/vision.md) | [Semana 1](docs/bitacora/semana-1.md) |
+| 2 · Del cliente al backlog | [Mapa de historias](docs/mapa-historias.md) · [Plan](docs/plan.md) | [Semana 2](docs/bitacora/semana-2.md) |
+| 3 · Datos que sostienen el negocio | [Modelo de datos](docs/modelo-datos.md) · [Export de la base](docs/db-export.json) | [Semana 3](docs/bitacora/semana-3.md) |
+| 4 · Usuarios, cuentas y roles | [Matriz de permisos](docs/permisos.md) | [Semana 4](docs/bitacora/semana-4.md) |
+| 5 · El MVP en manos de usuarios | [Pruebas con usuarios](docs/pruebas-usuarios.md) | [Semana 5](docs/bitacora/semana-5.md) |
+| 6 · Arquitectura y oficio diario | [Arquitectura](docs/arquitectura.md) · [Decisiones](docs/decisiones/) | [Semana 6](docs/bitacora/semana-6.md) |
+| 7 · Calidad comprobable | [Estrategia de pruebas](docs/pruebas.md) | [Semana 7](docs/bitacora/semana-7.md) |
+| 8 · Seguridad y confianza | [Revisión de seguridad](docs/seguridad.md) | [Semana 8](docs/bitacora/semana-8.md) |
+| 9 · Listo para el mercado | [Operación y rendimiento](docs/operacion.md) | [Semana 9](docs/bitacora/semana-9.md) |
 
 Este token identifica la entrega académica del participante; no modifica la
 licencia ni la atribución del proyecto Grintsys.
@@ -33,6 +34,77 @@ licencia ni la atribución del proyecto Grintsys.
 **Estado:** repositorio de la Custom App estructurado bajo control del autor en
 `SOLFAHSA/restaurant` para evaluación docente y preparado para integración vía
 **Fork / Merge** hacia la organización **Grintsys**, con entorno en línea publicado bajo HTTPS en `https://demo.grintsys.com/login`.
+
+---
+
+## Qué hace hoy
+
+El módulo cubre el servicio completo de un restaurante y deja la parte contable en ERPNext:
+
+- **Salón:** áreas, mapa de mesas, cuentas, traslado, unión y división de cuentas.
+- **Cocina:** comandas por estación y pantalla de cocina (KDS) con etapas y tiempos.
+- **Caja:** turno, cobro, factura SAR con CAI e ISV, entradas y salidas de efectivo, arqueo y cierre con su ticket impreso.
+- **Pantalla del cliente:** la cuenta en vivo en un segundo monitor, con la publicidad de cada caja o las fotos del menú.
+- **Gerencia:** tablero, reportes con exportación y bitácora de auditoría.
+- **Configuración:** cada caja se configura en su Perfil de POS ([decisión 007](docs/decisiones/007-configuracion-en-el-perfil-de-pos.md)).
+
+**Pendiente a propósito:** el autopedido del comensal por celular o kiosco. Las casillas existen en el Perfil de POS, pero todavía no hay una pantalla para el comensal.
+
+---
+
+## Tecnologías y por qué las elegí
+
+Grintsys desarrolla LEAF ERP sobre Frappe y ERPNext v14, así que el módulo debía vivir ahí. Dentro de ese marco, cada pieza tiene una razón:
+
+| Pieza | Para qué la uso | Por qué |
+| :--- | :--- | :--- |
+| **Frappe Framework v14** | Servidor, API, permisos y pantallas | Es la base de LEAF ERP: usuarios, roles, sesiones y formularios ya vienen resueltos. |
+| **ERPNext v14 (Grintsys)** | Factura, impuestos, contabilidad e inventario | Ya cumple las reglas fiscales de Honduras; duplicarlas sería un riesgo contable. |
+| **POS Awesome v14** | Apertura, cierre y movimientos de caja | Grintsys ya lo usa; aprovecho sus documentos de turno. |
+| **Python 3.11** | Reglas del negocio | Es la versión que usa el entorno de LEAF con Frappe v14. |
+| **JavaScript y SCSS con `bench build`** | Pantallas de caja, cocina y mesas | Frappe los compila sin agregar otro framework ([decisión 006](docs/decisiones/006-pos-en-partes-con-bundle-de-esbuild.md)). |
+| **MariaDB** | Base de datos | Es la base que usa LEAF ERP. |
+| **Redis y Socket.IO** | Caché, colas y avisos en vivo a cocina | Vienen con Frappe. |
+| **Docker** | Entorno de desarrollo | Es el entorno oficial de Grintsys y evita diferencias entre computadoras. |
+| **GitHub Actions y Playwright** | Pruebas automáticas en cada cambio | Corren el flujo real en un navegador antes de mezclar. |
+| **Telegram y correo** | Avisos de descuadre, errores y contraseñas | Servicios externos sencillos, con reintento si Telegram falla. |
+
+**Lo que no usé y por qué**
+
+- **Una app separada con su propia base de datos:** obligaría a duplicar productos, clientes, impuestos y facturas.
+- **Vue o React para la pantalla de caja:** el bundle de Frappe alcanza y mantiene un solo estilo de código.
+- **Modificar el núcleo de ERPNext o de Frappe:** cada actualización de Grintsys chocaría con mis cambios.
+- **Un motor propio de impuestos o numeración fiscal:** es responsabilidad de ERPNext.
+
+---
+
+## Definición de Hecho
+
+Doy una historia por terminada cuando:
+
+- [ ] cumple sus criterios de aceptación con datos guardados en la base;
+- [ ] el servidor valida sus permisos y reglas, no solo la pantalla;
+- [ ] tiene pruebas automáticas y el pipeline está en verde;
+- [ ] entró por un pull request con descripción y autorrevisión;
+- [ ] está documentada, y la decisión importante tiene su registro;
+- [ ] la comprobé en la app publicada.
+
+---
+
+## Configuración y claves
+
+Frappe no usa un archivo `.env`. La configuración privada de cada sitio está en `sites/<sitio>/site_config.json`, que **nunca se sube a Git**. Estos son los nombres, sin valores:
+
+| Clave o pantalla | Para qué sirve |
+| :--- | :--- |
+| `db_name`, `db_password`, `db_host` | Conexión con MariaDB. Las crea `bench new-site`. |
+| `encryption_key` | Cifra los secretos guardados. Sin ella no se recuperan al restaurar un respaldo. |
+| `host_name` | Dirección pública del sitio, usada en los enlaces de los correos. |
+| `developer_mode` | Solo `1` en desarrollo. En producción, apagado. |
+| Pantalla **Alertas de Telegram** | Token del bot y chat. El token se guarda cifrado ([decisión 008](docs/decisiones/008-alertas-de-telegram-en-una-pantalla-propia.md)). |
+| Pantalla **Cuenta de correo** | Servidor de salida para facturas, contraseñas y errores. |
+
+Las pruebas de navegador leen sus usuarios y contraseñas de variables de entorno, descritas en [`e2e/README.md`](e2e/README.md).
 
 ---
 
@@ -155,7 +227,7 @@ Si se omite, el POS sigue mostrando la versión anterior o no abre porque no enc
 
 ## Página de bienvenida
 
-La pantalla actual utiliza una plantilla Jinja de Frappe; todavía no contiene una aplicación Vue ni requiere compilar un bundle JavaScript.
+La página utiliza una plantilla Jinja de Frappe y no requiere compilar un bundle.
 
 - Plantilla: `restaurant/www/restaurant-welcome.html`.
 - Ruta web: `/restaurant-welcome`.
@@ -218,7 +290,7 @@ El acceso **Restaurante → Configuración → Áreas** abre una pantalla Desk
 propia en `/app/restaurant-location`, respaldada por el nuevo DocType independiente
 `Restaurant Area`, módulo `Restaurant`. La pantalla reproduce la estructura y
 los colores del mockup, con información general, vista previa, configuración
-operativa y una sección para futuras mesas vinculadas.
+operativa y las mesas vinculadas.
 
 Esta decisión responde a la solicitud explícita de mantener las áreas operativas
 exclusivas del restaurante. `Location` y sus campos previos se conservan para
@@ -232,8 +304,8 @@ Para registrar un área:
 2. Abre **Áreas** y pulsa **Nueva área**.
 3. Completa nombre del área, sucursal y capacidad; el nombre es único en el
    sitio. Usa nombres como **Centro - Terraza** y **Norte - Terraza** si corresponde.
-4. Selecciona estado, visibilidad, orden, color e icono o imagen. La impresora y el
-   mesero son opcionales; el mesero debe estar activo, tener cargo **Mesero** y
+4. Selecciona estado, visibilidad, orden, color e icono o imagen. El mesero
+   es opcional; debe estar activo, tener cargo **Mesero** y
    pertenecer a la sucursal elegida.
 5. Pulsa **Guardar área**. El registro se puede reabrir desde el listado.
 
@@ -242,9 +314,8 @@ El formulario nativo sigue disponible en `/app/restaurant-area`; su botón
 se adaptan a móvil. Los roles autorizados son `System Manager` y
 `Restaurant Manager`, respetando las restricciones por sucursal.
 
-KDS y vinculación de mesas permanecen deshabilitados hasta contar con sus
-catálogos e integración. Las opciones de POS, cuentas e impresora guardan
-configuración y no ejecutan facturación, cobros ni impresión de comandas.
+Las mesas de cada área se crean y se acomodan en el **Mapa de mesas**, y sus
+comandas llegan a la **Cocina KDS**. La impresión se define en cada comanda, no en el área.
 
 Para instalar esta versión en un sitio autorizado, ejecuta desde el Bench:
 
@@ -268,17 +339,11 @@ conservan su presentación nativa. Los iconos provienen del sprite SVG de Frappe
 del conjunto Font Awesome incluido en LEAF y del icono de restaurante existente.
 
 Los accesos de productos, grupos, precios, meseros y clientes abren los
-documentos nativos. Áreas abre el editor de `Restaurant Area`. **Punto de venta** abre el POS Awesome ya instalado; no
-representa la implementación del nuevo POS táctil gastronómico. **Reportes**
-ofrece los reportes nativos de ventas. **Configuración** conserva los accesos a
-sucursales, listas de precios, unidades de medida y bienvenida. Los filtros y
-permisos existentes se mantienen.
-
-Las tarjetas de Cuentas, Nueva cuenta, Mesas, Mapa de mesas, Comandas y Cocina KDS
-son referencias visuales pendientes de desarrollo. Su título indica el estado
-y al pulsarlas se informa que todavía no están habilitadas; no crean cuentas
-ni documentos. La tarjeta Mapa de mesas se incluye para reproducir el último
-mockup y no agrega un mapa ni modifica el alcance del POS gastronómico.
+documentos nativos. **Punto de venta** abre la caja del restaurante
+(`/app/restaurant-pos`), con las vistas Mesas, Caja y Órdenes. **Mapa de mesas**,
+**Comandas**, **Cocina KDS**, **Áreas**, **Tablero** y **Reportes** abren las pantallas
+de este módulo. **Configuración** conserva los accesos a sucursales, listas de
+precios y unidades de medida. Cada acceso respeta los permisos del usuario.
 
 Para editar esta portada desde Desk, utiliza el registro **Custom HTML Block →
 Restaurant Dashboard**, modifica sus campos HTML/CSS/JavaScript y exporta los
@@ -321,8 +386,8 @@ Consulta el [contrato, las pruebas y los límites de paginación](docs/paginacio
 
 El [modelo de datos](docs/modelo-datos.md) reúne diagramas entidad–relación en
 Mermaid, el diccionario de campos, restricciones y políticas de eliminación.
-Distingue las entidades nativas de ERPNext, Restaurant Area implementado y
-las propuestas de atención y cocina pendientes de desarrollo.
+Conserva la entrega de la semana 3 y agrega en la sección 11 las 23 entidades
+propias que existen hoy. El [export de la base](docs/db-export.json) sale de la base real.
 
 ## Configuración de platillos en Producto
 
@@ -334,7 +399,7 @@ entrada rápida global de Item.
 Después de guardar el producto se pueden configurar componentes con cantidades y
 unidades, y grupos de selección con adicionales cero o positivos. La receta se
 conserva en un Product Bundle nativo deshabilitado; los grupos pertenecen a la app.
-Esta entrega no implementa un POS ni genera movimientos de inventario o facturas.
-No carga productos de ejemplo y preserva los registros existentes.
+Al facturar, los insumos salen del inventario con la factura nativa
+([decisión 003](docs/decisiones/003-componentes-de-combo-en-la-factura.md)).
 
 Consulta la [guía de configuración e ingreso manual](docs/configuracion-platillos.md).

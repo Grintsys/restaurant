@@ -1,7 +1,7 @@
 # Arquitectura del módulo Restaurante
 
 **Proyecto:** Módulo Restaurante para LEAF ERP v14 (Grintsys)
-**Última revisión:** 16/12/2026 (semana 10, revisión de orden y código repetido)
+**Última revisión:** 17/12/2026 (semana 10: pantalla del cliente, modo oscuro y tickets de caja)
 **Decisiones registradas:** [`docs/decisiones/`](decisiones/)
 
 El módulo es una *Custom App* de Frappe llamada `restaurant`. Orquesta la operación de salón, cocina y caja, y delega en ERPNext todo lo transaccional: facturación, impuestos, contabilidad, inventario y numeración fiscal. La regla del proyecto es **reutilizar lo nativo y crear solo lo que no existe**.
@@ -196,7 +196,17 @@ Desde el PR #125 la pantalla del POS ya no es un solo archivo. Cada área tiene 
 | `pos_cash.js` | Movimientos de caja, arqueo y cierre |
 | `pos_class.js` | Une la clase base con todas las partes; va siempre al final |
 
-Cómo se cargan:
+### Pantalla del cliente, modo oscuro y tickets de caja
+
+Los agregué el 17/12/2026 y los tres reutilizan lo que ya existía:
+
+| Función | Cómo funciona | Dónde está |
+| :--- | :--- | :--- |
+| **Pantalla del cliente** | Se abre en un segundo monitor desde el menú de la caja y muestra la cuenta en vivo. Sin cuenta activa muestra las imágenes de publicidad de esa caja; si no hay, las fotos del menú con su precio; y si tampoco hay, el logo. | `pos_menu.js`; campos `restaurant_display_*` del Perfil de POS |
+| **Modo oscuro** | Usa el tema nativo de Frappe, guardado en cada usuario. El módulo no tiene otro interruptor: caja, cocina y mesas siguen el mismo tema. | `public/js/restaurant_theme.js` y variables `--rpos-*` en `public/css/pos/_pos_base.scss` |
+| **Tickets de caja** | Formatos de impresión de 80 mm para el movimiento de efectivo y el cierre. Cada caja puede elegir otro en su Perfil de POS. | `restaurant/print_format/` y `templates/print_formats/cash_ticket_macros.html` |
+
+Cómo se cargan las partes del POS:
 
 ```mermaid
 flowchart LR

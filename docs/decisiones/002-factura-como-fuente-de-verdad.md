@@ -23,4 +23,4 @@ Cuando la factura queda emitida, la orden copia sus totales: base gravada, ISV 1
 - Antes de cobrar, la precuenta aún no refleja un descuento global, porque este se aplica en el cobro. Mostrarlo en la precuenta queda como mejora para una próxima fase.
 - Si recalcular la orden al anular falla (por ejemplo, un producto quedó sin plantilla de impuesto), la anulación nativa no se bloquea: el problema se reporta en el siguiente guardado de la orden.
 
-**Evidencia:** `restaurant/pos.py` (`_sync_order_totals_from_invoice`), `restaurant/invoice_events.py` (`_restore_order_totals`), pruebas `restaurant/tests/test_order_invoice_totals.py`.
+**Evidencia:** `restaurant/checkout/invoice.py` (`_sync_order_totals_from_invoice`), `restaurant/checkout/invoice_events.py` (`_restore_order_totals`), pruebas `restaurant/tests/test_order_invoice_totals.py`.

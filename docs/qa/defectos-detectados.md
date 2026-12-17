@@ -123,7 +123,7 @@
 
 ## DEF-2026-017 - Descuento global del 100% conserva base, ISV y cobro anteriores
 
-**Estado actual** Corregido y verificado en development el 18/11/2026, con autorización de Manuel.
+**Estado actual** Corregido y verificado en development el 18/11/2026, con mi aprobación.
 
 **Severidad** Alta cuando se usa descuento global del 100%.
 
@@ -137,7 +137,7 @@ Una venta original de L 115 con base L 100 e ISV L 15, descuento global del 100%
 
 ANALYZED. El resumen SAR recupera amount cuando net_amount vale cero. La normalización de pagos omite la fila de importe cero y construye el pago por defecto desde el total original de la orden.
 
-PROPOSED. Respetar el cero en el resumen y resolver el pago predeterminado según el total final nativo. La corrección fue autorizada por Manuel y aplicada respetando el cálculo nativo de Sales Invoice.
+PROPOSED. Respetar el cero en el resumen y resolver el pago predeterminado según el total final nativo. Aprobé la corrección y la apliqué respetando el cálculo nativo de Sales Invoice.
 
 [Informe y reproducción](aceptacion-cobro-caja-2026-11-18.md).
 

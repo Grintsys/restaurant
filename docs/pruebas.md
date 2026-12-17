@@ -1,7 +1,7 @@
 # Estrategia de pruebas — Módulo Restaurante (semana 7)
 
 **Proyecto:** Módulo Restaurante para LEAF ERP (Frappe v14 + ERPNext Grintsys + POS Awesome)
-**Autor:** Manuel Padilla · **Fecha:** 25/11/2026
+**Autor:** Manuel Padilla · **Fecha:** 25/11/2026 · **Última actualización:** 17/12/2026
 
 ## 1. Principio
 
@@ -19,6 +19,7 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | Pago mixto: varios métodos en una factura; **solo el efectivo da cambio** | Integración | `test_mixed_payment` (2) |
 | Numeración fiscal SAR: CAI vigente, folio y serie | Integración | `test_fiscal_numbering` (11), `test_sar_ticket` (7) |
 | El inventario sale al facturar y regresa al anular; los combos descuentan sus componentes | Integración | `test_invoice_stock` (7), `test_combo_stock` (5) |
+| Tickets de movimiento y cierre: importes correctos y monto esperado oculto cuando la caja lo pide | Integración | `test_cash_tickets` (4) |
 | Arqueo y cierre de caja: faltantes y sobrantes, totales que no se pueden manipular y cierre del turno nativo | Integración | `test_restaurant_cash_count` (6), `test_restaurant_cash_denomination` (2) |
 
 ### 2.2 Permisos y propiedad del dato
@@ -60,16 +61,20 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | La cocina marca un pedido y avanza de etapa **desde el navegador** | **Extremo a extremo** | `e2e/tests/cocina.spec.js` |
 | El cajero cierra la caja y el POS avisa las diferencias **desde el navegador** | **Extremo a extremo** | `e2e/tests/cierre-caja.spec.js` |
 | El supervisor consulta y descarga los reportes; el mesero no entra **desde el navegador** | **Extremo a extremo** | `e2e/tests/reportes.spec.js` |
+| El mesero abre, edita, envía y traslada una cuenta **desde el navegador** | **Extremo a extremo** | `e2e/tests/mesero.spec.js` |
+| El supervisor configura áreas, mesas, cocina y denominaciones **desde el navegador** | **Extremo a extremo** | `e2e/tests/configuracion.spec.js` |
+| El administrador crea productos, ISV y recetas **desde el navegador** | **Extremo a extremo** | `e2e/tests/catalogo.spec.js` |
+| El punto de venta se puede usar en un teléfono de 360 px | **Extremo a extremo** | `e2e/tests/accesibilidad-360.spec.js` |
 
 ## 3. Niveles de prueba y pirámide
 
-| Nivel | Qué prueba | Herramienta | Cantidad hoy |
+| Nivel | Qué prueba | Herramienta | Cantidad al 17/12/2026 |
 | :--- | :--- | :--- | :--- |
-| Unitaria | Una regla aislada, en milisegundos | Node (`node:test`) para la lógica de pantalla; el pipeline las corre desde el 10/12/2026 | 6 |
-| Integración | El caso de uso con la base de datos de prueba: orden, factura nativa, contabilidad e inventario | `FrappeTestCase` | 274 |
-| Extremo a extremo | La app completa en un navegador, como un usuario | Playwright 1.49.1 (`e2e/`) | 2 (ver `e2e/README.md`) |
+| Unitaria | Una regla aislada, en milisegundos | Node (`node:test`) para la lógica de pantalla; el pipeline las corre desde el 10/12/2026 | 23 |
+| Integración | El caso de uso con la base de datos de prueba: orden, factura nativa, contabilidad e inventario | `FrappeTestCase` | 543 |
+| Extremo a extremo | La app completa en un navegador, como un usuario | Playwright 1.55.1 (`e2e/`) | 33 (ver `e2e/README.md`) |
 
-**Lectura honesta:** la pirámide del proyecto está cargada hacia la integración. Es esperable en un módulo de ERP, porque casi cada regla depende de documentos nativos (factura, impuestos, inventario) que solo existen en la base de datos. Las reglas de cálculo que no tocan la base se irán separando en pruebas unitarias. Las de extremo a extremo serán **pocas**: solo el flujo central y el permiso crítico.
+**Lectura honesta:** la pirámide del proyecto está cargada hacia la integración. Es esperable en un módulo de ERP, porque casi cada regla depende de documentos nativos (factura, impuestos, inventario) que solo existen en la base de datos. Las reglas de cálculo que no tocan la base se irán separando en pruebas unitarias. Las de extremo a extremo son **pocas** frente al total: cubren los flujos completos, los permisos críticos y el uso desde el teléfono.
 
 ## 4. Cómo se escriben las pruebas
 
@@ -106,11 +111,22 @@ Prueba unitaria de pantalla: `node restaurant/tests/ui/precuenta_state.cjs`.
 | Brecha | Plan |
 | :--- | :--- |
 | Las pruebas de navegador no corren: Playwright no está instalado | ✅ Corregido el 28/11/2026: Playwright 1.49.1 en `e2e/` con 2 pruebas (flujo central del cajero y permiso del mesero), ambas OK contra `development` |
-| No hay pipeline de integración continua | Crear `.github/workflows/` con los 5 pasos (descargar, instalar, estilo, pruebas, construir) y proteger la rama principal |
+| No hay pipeline de integración continua | ✅ Corregido: `.github/workflows/ci.yml` corre estilo, secretos, pruebas del módulo y pruebas de navegador en cada pull request |
 | `test_order_company_isolation` se omite | Agregar una segunda empresa con perfil de POS a los datos semilla del sitio de pruebas |
 | Varias instrucciones antiguas mandaban correr las pruebas contra `development` sin `--skip-before-tests` | ✅ Corregido el 25/11/2026 en `comandas.md`, `kds-verificacion.md`, `pos-arranque.md` y `qa/como-ejecutar-pruebas.md` |
 | La prueba del ticket promedio del tablero calculaba el valor esperado con la misma fórmula del código | ✅ Corregido el 25/11/2026: ahora usa L 345.00 en 3 facturas = L 115.00 |
 | `test_fiscal_numbering` depende de cambios en el ERPNext de Grintsys que aún no están aprobados | Reportarlos a Grintsys y ajustar las pruebas según su decisión |
+
+### Última corrida local (17/12/2026)
+
+- **Navegador:** 33 de 33.
+- **Pantalla (Node):** 23 de 23.
+- **Módulo:** 543 pruebas, con 15 que no pasan en mi computadora:
+  - 11 de `test_fiscal_numbering`, ya justificadas en [`known_test_failures.txt`](../.github/known_test_failures.txt).
+  - 3 de `test_sar_ticket`, porque el CAI del sitio local de pruebas está vencido.
+  - 1 de `test_sar_ticket`, porque busca el importe de una factura antigua que en mi sitio local tiene otro valor.
+
+Las 4 de `test_sar_ticket` dependen de los datos del sitio. La última corrida del pipeline en GitHub, con una base nueva, terminó en verde.
 
 ## 7. Regla del pipeline
 

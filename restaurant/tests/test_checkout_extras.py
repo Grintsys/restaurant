@@ -81,16 +81,29 @@ class TestCouponCodes(TestCase):
 
 
 class TestInvoiceSharing(TestCase):
-    def test_whatsapp_link_uses_a_clean_phone_and_never_sends_by_itself(self):
+    def whatsapp(self, phone):
         document = invoice_doc()
-        with pos_session({"allow_whatsapp_invoice": 1}, {"Sales Invoice": document}):
-            result = extras.get_whatsapp_invoice_share_link("SINV-1", phone="+504 9999-0000")
-
+        with (
+            pos_session({"allow_whatsapp_invoice": 1}, {"Sales Invoice": document}),
+            patch.object(extras, "get_public_invoice_url", return_value="https://demo/factura?key=abc") as public_url,
+        ):
+            result = extras.get_whatsapp_invoice_share_link("SINV-1", phone=phone)
         document.check_permission.assert_called_once_with("read")
+        public_url.assert_called_once_with(document)
+        return result
+
+    def test_whatsapp_link_uses_a_clean_phone_and_never_sends_by_itself(self):
+        result = self.whatsapp("+504 9999-0000")
         self.assertTrue(result["url"].startswith("https://wa.me/50499990000?text="))
         text = unquote(result["url"].split("text=", 1)[1])
         self.assertIn("Total: HNL 1,234.50", text)
-        self.assertIn("CAI: CAI-123", text)
+
+    def test_whatsapp_message_carries_the_same_link_as_the_qr(self):
+        text = unquote(self.whatsapp("9999-0000")["url"].split("text=", 1)[1])
+        self.assertIn("https://demo/factura?key=abc", text)
+
+    def test_an_eight_digit_number_gets_the_honduras_code(self):
+        self.assertTrue(self.whatsapp("9999-0000")["url"].startswith("https://wa.me/50499990000?text="))
 
     def test_whatsapp_can_be_disabled_in_the_pos(self):
         with pos_session({"allow_whatsapp_invoice": 0}, {}), self.assertRaises(frappe.ValidationError):

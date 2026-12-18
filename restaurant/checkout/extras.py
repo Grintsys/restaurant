@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, nowdate
 
-from restaurant.checkout.sar_format import DEFAULT_INVOICE_FORMAT
+from restaurant.checkout.invoice_share import get_invoice_print_format, get_public_invoice_url
 from restaurant.pos_auth import user_can_invoice
 from restaurant.pos_context import (
     _get_active_opening_shift,
@@ -15,6 +15,10 @@ from restaurant.pos_context import (
     _require_pos_user,
 )
 from restaurant.pos_settings.config import _get_effective_rpos_config
+
+# Honduran mobile numbers have 8 digits; WhatsApp needs them with the country code.
+HONDURAS_LOCAL_DIGITS = 8
+HONDURAS_CODE = "504"
 
 
 @frappe.whitelist()
@@ -124,12 +128,11 @@ def send_invoice_email(invoice_name, recipient_email=None):
     if not target_email:
         frappe.throw(_("El cliente no tiene un correo electrónico configurado."))
 
-    till_format = frappe.db.get_value("POS Profile", si.pos_profile, "print_format") if si.pos_profile else None
     attachment = frappe.attach_print(
         "Sales Invoice",
         si.name,
         file_name=f"{si.name}.pdf",
-        print_format=till_format or DEFAULT_INVOICE_FORMAT,
+        print_format=get_invoice_print_format(si),
     )
     frappe.sendmail(
         recipients=[target_email],
@@ -158,11 +161,13 @@ def get_whatsapp_invoice_share_link(invoice_name, phone=None):
     si = frappe.get_doc("Sales Invoice", invoice_name)
     si.check_permission("read")
     clean_phone = re.sub(r"[^\d]", "", cstr(phone or frappe.db.get_value("Customer", si.customer, "mobile_no") or ""))
+    if len(clean_phone) == HONDURAS_LOCAL_DIGITS:
+        clean_phone = HONDURAS_CODE + clean_phone
     text = (
         f"Comprobante {si.name} - {si.company}\n"
         f"Cliente: {si.customer_name}\n"
         f"Total: {si.currency} {flt(si.grand_total, 2):,.2f}\n"
-        f"CAI: {si.get('cai') or 'N/A'}"
+        f"Vea o descargue su factura aquí:\n{get_public_invoice_url(si)}"
     )
     from urllib.parse import quote
 

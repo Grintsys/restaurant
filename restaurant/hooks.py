@@ -24,6 +24,7 @@ jinja = {
         "restaurant.checkout.sar_format.get_sar_ticket_context",
         "restaurant.checkout.sar_format.format_lempiras_in_words",
         "restaurant.checkout.precuenta_format.get_precuenta_context",
+        "restaurant.checkout.invoice_share.get_invoice_qr",
     ]
 }
 

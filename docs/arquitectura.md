@@ -167,6 +167,7 @@ El código va en inglés (regla del proyecto); este es su significado:
 | `checkout/stock.py` | Inventario | Revisión de existencias antes de facturar |
 | `checkout/accounts.py` | Cuentas | Cuentas contables y datos fiscales SAR |
 | `checkout/extras.py` | Extras del cobro | Cupones, puntos, correo, WhatsApp y recibo |
+| `checkout/invoice_share.py` | Enlace público de la factura | Enlace con clave y código QR, compartidos por el formato 4, WhatsApp y correo |
 | `checkout/gift_certificates.py` | Certificados | Certificados de regalo de Grintsys en el cobro |
 | `checkout/sar_format.py` | Ticket SAR | Formato del ticket fiscal de Honduras |
 | `catalog/menu.py` | Catálogo / menú | Categorías, productos y precios de venta |
@@ -202,8 +203,11 @@ Los agregué el 17/12/2026 y los tres reutilizan lo que ya existía:
 
 | Función | Cómo funciona | Dónde está |
 | :--- | :--- | :--- |
-| **Pantalla del cliente** | Se abre en un segundo monitor desde el menú de la caja y muestra la cuenta en vivo. Sin cuenta activa muestra las imágenes de publicidad de esa caja; si no hay, las fotos del menú con su precio; y si tampoco hay, el logo. | `pos_menu.js`; campos `restaurant_display_*` del Perfil de POS |
+| **Pantalla del cliente** | Se abre en un segundo monitor desde el menú de la caja y muestra la cuenta en vivo. Al lado pasan las imágenes de publicidad de esa caja; si no hay, las fotos del menú con su precio; y si esa opción está apagada, el logo de la empresa centrado. Se acomoda al monitor, la tableta o el teléfono. | `pos_menu.js`; campos `restaurant_display_*` del Perfil de POS |
 | **Modo oscuro** | Usa el tema nativo de Frappe, guardado en cada usuario. El módulo no tiene otro interruptor: caja, cocina y mesas siguen el mismo tema. | `public/js/restaurant_theme.js` y variables `--rpos-*` en `public/css/pos/_pos_base.scss` |
+| **Precuentas** | Dos formatos de 80 mm: `Precuenta` (corta) y `Precuenta Detallada` (propinas a elegir, datos fiscales y datos para descuentos). Cada caja elige el suyo en su Perfil de POS. Muestran los totales guardados en la orden y llevan su propio número `PRE-00001`, que no es fiscal. | `checkout/precuenta_format.py` y `restaurant/print_format/` |
+| **Propina en la factura** | En `Restaurante Formato 3 con Logo`, el total a pagar es solo el consumo. La propina voluntaria y el total con propina van al final, después de la parte fiscal. Si no hubo propina, imprime L. 0.00 y el mismo total. La factura registrada en ERPNext conserva el total con propina. Todos los tickets se ven en pantalla con el ancho del rollo de 80 mm. | `restaurant/print_format/restaurante_formato_3_con_logo/` |
+| **Factura con QR** | `Restaurante Formato 4 QR` imprime un código QR que abre el PDF de la factura sin iniciar sesión. El enlace reutiliza la clave y el servicio de descarga que ERPNext de Grintsys ya ofrece en su botón «Compartir»; el mensaje de WhatsApp lleva el mismo enlace y el correo adjunta el PDF. Sin la clave correcta, el enlace no abre nada. | `checkout/invoice_share.py`, `restaurant/print_format/restaurante_formato_4_qr/` |
 | **Tickets de caja** | Formatos de impresión de 80 mm para el movimiento de efectivo y el cierre. Cada caja puede elegir otro en su Perfil de POS. | `restaurant/print_format/` y `templates/print_formats/cash_ticket_macros.html` |
 
 Cómo se cargan las partes del POS:

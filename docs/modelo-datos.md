@@ -1728,6 +1728,7 @@ Cuenta del cliente, desde que se abre hasta que se factura. Documento.
 | `grand_total` | Total general | Moneda | No |
 | `sales_invoice` | Factura de venta (SAR) | Enlace a `Sales Invoice` | No |
 | `precuenta_printed` | Precuenta generada | Casilla | No |
+| `precuenta_number` | Número de precuenta | Texto | No |
 | `cai` | CAI | Texto | No |
 | `due_date_cai` | Fecha límite de emisión CAI | Fecha | No |
 | `pos_profile` | Punto de venta | Enlace a `POS Profile` | No |

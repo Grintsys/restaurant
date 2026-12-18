@@ -3,12 +3,12 @@
  * Strictly NEVER caches /api/ requests, Desk pages, or user/fiscal data.
  */
 
-const CACHE_NAME = "leaf-restaurant-shell-v3";
+const CACHE_NAME = "leaf-restaurant-shell-v4";
 const OFFLINE_URL = "/offline";
 const SHELL_ASSETS = [
   OFFLINE_URL,
   "/assets/restaurant/manifest.json?v=2",
-  "/assets/restaurant/images/leaf-icon.png",
+  "/assets/restaurant/images/leaf-icon.png?v=2",
   "/assets/restaurant/images/restaurant-offline.jpg",
   "/assets/restaurant/images/pwa-icon-192.png?v=2",
   "/assets/restaurant/images/pwa-icon-512.png?v=2",

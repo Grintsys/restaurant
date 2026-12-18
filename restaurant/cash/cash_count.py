@@ -35,6 +35,7 @@ _ACCENT_MAP = str.maketrans("áéíóúüÁÉÍÓÚÜ", "aeiouuAEIOUU")
 _DETAIL_KIND_LABELS = {
     "card": "Tarjeta",
     "transfer": "Transferencia",
+    "check": "Cheque",
     "other": "Otro",
 }
 
@@ -45,10 +46,12 @@ def _normalize_label(value):
 
 
 def _classify_payment_method(mode_of_payment, mop_type=None, cash_mop=None):
-    """Classify a Mode of Payment into 'cash', 'card', 'transfer', or 'other'."""
+    """Classify a Mode of Payment into 'cash', 'check', 'card', 'transfer', or 'other'."""
     norm = _normalize_label(mode_of_payment)
     if (cash_mop and mode_of_payment == cash_mop) or mop_type == "Cash":
         return "cash"
+    if any(tok in norm for tok in ("cheque", "check")):
+        return "check"
     # Card and transfer are only display groups of non-cash modes; cash always comes from the native type.
     if any(tok in norm for tok in ("tarjeta", "card", "credito", "debito", "visa", "mastercard", "pos")):
         return "card"
@@ -208,12 +211,12 @@ def build_cash_count_snapshot(pos_opening_shift=None):
         if mop and mop not in combined_mops:
             combined_mops.append(mop)
     cash_mop = resolve_cash_mode_of_payment(opening_doc.pos_profile, combined_mops)
-    kind_order = {"cash": 0, "card": 1, "transfer": 2, "other": 3}
+    kind_order = {"cash": 0, "check": 1, "card": 2, "transfer": 3, "other": 4}
     ordered_mops = sorted(
         combined_mops,
         key=lambda mop: kind_order.get(
             _classify_payment_method(mop, mop_type=mop_type_map.get(mop), cash_mop=cash_mop),
-            3,
+            4,
         ),
     )
 
@@ -326,6 +329,8 @@ def recalculate_cash_count_doc(doc, use_denomination_cash_total=False):
     doc.cash_bills_total = flt(bills_total, 2)
     doc.cash_coins_total = flt(coins_total, 2)
     doc.cash_counted_total = flt(bills_total + coins_total, 2)
+    # The cashier declares the opening fund apart from the bills counted, as on the paper count.
+    doc.counted_opening_amount = max(0.0, flt(doc.get("counted_opening_amount"), 2))
 
     # 2. Validate payment method detail lines (Card POS / Bank transfers / etc.).
     cash_mop = snapshot["cash_mode_of_payment"]
@@ -341,20 +346,18 @@ def recalculate_cash_count_doc(doc, use_denomination_cash_total=False):
         if not mop or mop == cash_mop:
             continue
         amt = max(0.0, flt(getattr(row, "amount", 0), 2))
-        pos_term = cstr(getattr(row, "pos_terminal", "") or "").strip()[:100]
         bank = cstr(getattr(row, "bank_name", "") or "").strip()[:100]
         ref = cstr(getattr(row, "reference", "") or "").strip()[:100]
-        if amt <= 0 and not pos_term and not bank and not ref:
+        if amt <= 0 and not bank and not ref:
             continue
         kind_key = snap_kind_map.get(mop) or _classify_payment_method(mop, cash_mop=cash_mop)
-        if kind_key == "card":
-            bank = ""
-        else:
-            pos_term = ""
+        if bank and not frappe.db.exists("Bank", bank):
+            frappe.throw(
+                _("El banco {0} no está registrado. Regístralo en Bancos antes de usarlo en el arqueo.").format(bank)
+            )
         valid_details.append({
             "mode_of_payment": mop,
             "detail_kind": _DETAIL_KIND_LABELS.get(kind_key, "Otro"),
-            "pos_terminal": pos_term,
             "bank_name": bank,
             "reference": ref,
             "amount": amt,
@@ -381,8 +384,8 @@ def recalculate_cash_count_doc(doc, use_denomination_cash_total=False):
     for snap_row in snapshot["payment_methods"]:
         mop = snap_row["mode_of_payment"]
         entered = submitted_by_mop.get(mop, {})
-        if mop == cash_mop and (use_denomination_cash_total or has_nonzero_qty):
-            counted_amt = doc.cash_counted_total
+        if mop == cash_mop and (use_denomination_cash_total or has_nonzero_qty or doc.counted_opening_amount):
+            counted_amt = flt(doc.counted_opening_amount + doc.cash_counted_total, 2)
         elif mop in detail_totals:
             counted_amt = flt(detail_totals[mop], 2)
         else:
@@ -465,7 +468,8 @@ def register_cash_count_movement(type_transaction, amount, note, pos_opening_shi
         note=note,
         pos_opening_shift=pos_opening_shift,
     )
-    return build_cash_count_snapshot(pos_opening_shift)
+    # Same masking as the first preview, so a blind till never learns the expected amounts.
+    return get_cash_count_preview(pos_opening_shift)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -493,6 +497,7 @@ def save_and_submit_cash_count(payload):
     doc.pos_opening_shift = pos_opening_shift
     doc.posting_date = now_datetime()
     doc.notes = cstr(data.get("notes") or "").strip()
+    doc.counted_opening_amount = max(0.0, flt(data.get("counted_opening_amount"), 2))
     doc.flags.use_denomination_cash_total = True
 
     allowed_units = {
@@ -533,7 +538,6 @@ def save_and_submit_cash_count(payload):
                 continue
             doc.append("payment_details", {
                 "mode_of_payment": cstr(d.get("mode_of_payment")),
-                "pos_terminal": cstr(d.get("pos_terminal") or "").strip()[:100],
                 "bank_name": cstr(d.get("bank_name") or "").strip()[:100],
                 "reference": cstr(d.get("reference") or "").strip()[:100],
                 "amount": max(0.0, flt(d.get("amount"), 2)),
@@ -543,17 +547,35 @@ def save_and_submit_cash_count(payload):
     doc.submit()
     doc.reload()
 
+    from restaurant.pos_auth import is_supervisor
+
+    # A blind till only tells the cashier whether it balanced, never the system amounts.
+    show_system = not cint(frappe.db.get_value("POS Profile", doc.pos_profile, "hide_expected_amount")) or is_supervisor()
     return {
         "cash_count": {
             "name": doc.name,
             "count_type": doc.count_type,
             "status": doc.status,
+            "posting_date": str(doc.posting_date),
             "pos_opening_shift": doc.pos_opening_shift,
             "pos_closing_shift": doc.pos_closing_shift or "",
+            "counted_opening_amount": flt(doc.counted_opening_amount, 2),
             "cash_counted_total": flt(doc.cash_counted_total, 2),
-            "total_expected": flt(doc.total_expected, 2),
+            "total_expected": flt(doc.total_expected, 2) if show_system else None,
             "total_counted": flt(doc.total_counted, 2),
-            "total_difference": flt(doc.total_difference, 2),
+            "total_difference": flt(doc.total_difference, 2) if show_system else None,
+            "total_income": flt(doc.total_income, 2),
+            "total_expense": flt(doc.total_expense, 2),
+            "show_system": cint(show_system),
+            "payment_methods": [
+                {
+                    "mode_of_payment": row.mode_of_payment,
+                    "opening_amount": flt(row.opening_amount, 2) if show_system else None,
+                    "expected_amount": flt(row.expected_amount, 2) if show_system else None,
+                    "counted_amount": flt(row.counted_amount, 2),
+                }
+                for row in doc.payment_methods
+            ],
             "currency": doc.currency,
         },
         "print_formats": {

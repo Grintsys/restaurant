@@ -26,6 +26,7 @@ jinja = {
         "restaurant.checkout.precuenta_format.get_precuenta_context",
         "restaurant.checkout.invoice_share.get_invoice_qr",
         "restaurant.cash.closing_report.get_closing_report",
+        "restaurant.cash.cash_count_print.get_cash_count_print",
     ]
 }
 

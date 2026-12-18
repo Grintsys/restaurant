@@ -593,714 +593,436 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             return;
         }
 
-        const previewRes = await frappe.call({
+        const loadPreview = async () => (await frappe.call({
             method: "restaurant.cash.cash_count.get_cash_count_preview",
             args: { pos_opening_shift: shift.name },
             freeze: true,
-            freeze_message: "Cargando arqueo de caja y datos del turno...",
-        });
-        let snapshot = previewRes.message;
+            freeze_message: "Cargando el arqueo de caja...",
+        })).message;
+        let snapshot = await loadPreview();
         if (!snapshot) return;
 
+        const esc = (value) => this.escape(value == null ? "" : String(value));
+        const money = (value) => Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const toNumber = (value) => Math.max(0, Number(value || 0)) || 0;
+        const round2 = (value) => Number(Number(value || 0).toFixed(2));
+        const userMoment = (value) => (value ? frappe.datetime.str_to_user(value) : "");
+        const REFERENCE_LABELS = { check: "No. de cheque", card: "POS o lote", transfer: "No. de transferencia" };
+
         let countType = defaultType === "Arqueo Parcial" ? "Arqueo Parcial" : "Arqueo de Cierre";
-        const hideExpected = Boolean(Number(snapshot.hide_expected_amount || 0));
-        const denomState = (snapshot.denominations || []).map(d => ({
+        let fund = 0;
+        let notes = "";
+        let saved = null;
+        let showImport = false;
+        let showNewMovement = false;
+        const imported = [];
+        const denoms = (snapshot.denominations || []).map((d, idx, all) => ({
+            code: all.length - idx,
             denomination_type: d.denomination_type,
             unit_value: Number(d.unit_value || 0),
             denomination_label: d.denomination_label,
-            quantity: Math.max(0, Math.floor(Number(d.quantity || 0))),
+            quantity: 0,
         }));
-        const methodDetails = {};
-        (snapshot.payment_methods || []).forEach(m => {
-            if (!Number(m.is_cash)) {
-                methodDetails[m.mode_of_payment] = [
-                    { pos_terminal: "", bank_name: "", reference: "", amount: 0 },
-                ];
-            }
-        });
-        const commonHondurasBanks = [
-            "BAC Credomatic",
-            "Banco Atlántida",
-            "Banco Ficohsa",
-            "Banco de Occidente",
-            "Banpaís",
-            "Davivienda",
-            "Banco Promerica",
-            "Banco Lafise",
-        ];
-        const bankOptions = Array.from(
-            new Set([...(snapshot.banks || []), ...commonHondurasBanks].filter(Boolean))
-        );
-        const posTerminalOptions = [
-            "BAC Credomatic",
-            "Banco Ficohsa",
-            "Banco Atlántida",
-            "Banpaís",
-            "POS Principal",
-            "POS Caja 2",
-        ];
-        let notesText = "";
+        const methods = () => snapshot.payment_methods || [];
+        const details = {};
+        methods().filter(m => !Number(m.is_cash)).forEach(m => { details[m.mode_of_payment] = [{ bank_name: "", reference: "", amount: 0 }]; });
+        let activeTab = methods().find(m => Number(m.is_cash))?.mode_of_payment || methods()[0]?.mode_of_payment || "";
+        const banks = snapshot.banks || [];
 
-        const formatCurrency = (val) => `${snapshot.currency || "L"} ${Number(val || 0).toFixed(2)}`;
         const backdrop = this.createModal(
-            "Arqueo de Caja · LEAF Restaurant",
-            `<div data-arq-root></div>`,
-            `<div data-arq-footer style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;flex-wrap:wrap;"></div>`,
+            "Arqueo de Caja",
+            `<div class="rpos-arq" data-arq-root></div>`,
+            `<div class="rpos-arq-footer" data-arq-footer></div>`,
             "1180px"
         );
         const rootEl = backdrop.querySelector("[data-arq-root]");
         const footerEl = backdrop.querySelector("[data-arq-footer]");
 
-        const computeTotals = () => {
-            let billsTotal = 0;
-            let coinsTotal = 0;
-            denomState.forEach(d => {
-                const qty = Math.max(0, Math.floor(Number(d.quantity || 0)));
-                const sub = Number((qty * d.unit_value).toFixed(2));
-                if (d.denomination_type === "Moneda") coinsTotal += sub;
-                else billsTotal += sub;
+        const totals = () => {
+            let bills = 0;
+            let coins = 0;
+            denoms.forEach(d => {
+                const sub = d.quantity * d.unit_value;
+                if (d.denomination_type === "Moneda") coins += sub; else bills += sub;
             });
-            billsTotal = Number(billsTotal.toFixed(2));
-            coinsTotal = Number(coinsTotal.toFixed(2));
-            const cashTotal = Number((billsTotal + coinsTotal).toFixed(2));
-
-            let totalExpected = 0;
-            let totalCounted = 0;
-            const methods = (snapshot.payment_methods || []).map(m => {
-                const isCash = Boolean(Number(m.is_cash));
-                const detailRows = methodDetails[m.mode_of_payment] || [];
-                const detailSum = Number(
-                    detailRows
-                        .reduce((acc, row) => acc + Math.max(0, Number(row.amount || 0)), 0)
-                        .toFixed(2)
-                );
-                const counted = isCash ? cashTotal : detailSum;
-                const expected = Number(m.expected_amount || 0);
-                const diff = Number((counted - expected).toFixed(2));
-                totalExpected += expected;
-                totalCounted += counted;
-                return {
-                    ...m,
-                    isCash,
-                    detail_kind: m.detail_kind || (isCash ? "cash" : "other"),
-                    counted_amount: counted,
-                    difference: diff,
-                };
+            const counted = {};
+            methods().forEach(m => {
+                counted[m.mode_of_payment] = Number(m.is_cash)
+                    ? round2(bills + coins)
+                    : round2((details[m.mode_of_payment] || []).reduce((acc, row) => acc + toNumber(row.amount), 0));
             });
-            totalExpected = Number(totalExpected.toFixed(2));
-            totalCounted = Number(totalCounted.toFixed(2));
-            const rawDiff = Number((totalCounted - totalExpected).toFixed(2));
-            const totalDiff = Math.abs(rawDiff) < 0.01 ? 0 : rawDiff;
-            let status = "Cuadrado";
-            let statusClass = "is-status-ok";
-            if (totalDiff > 0) {
-                status = "Sobrante";
-                statusClass = "is-status-over";
-            } else if (totalDiff < 0) {
-                status = "Faltante";
-                statusClass = "is-status-short";
-            }
-            return {
-                billsTotal,
-                coinsTotal,
-                cashTotal,
-                totalExpected,
-                totalCounted,
-                totalDiff,
-                status,
-                statusClass,
-                methods,
-            };
+            const income = round2(fund + Object.values(counted).reduce((acc, v) => acc + v, 0));
+            return { bills: round2(bills), coins: round2(coins), counted, income };
         };
 
-        const updateLiveDom = () => {
-            const calc = computeTotals();
-            const setText = (sel, val) => {
-                const el = rootEl.querySelector(sel);
-                if (el) el.textContent = val;
-            };
-            denomState.forEach((d, idx) => {
-                const subEl = rootEl.querySelector(`[data-denom-sub="${idx}"]`);
-                if (subEl) subEl.textContent = formatCurrency(d.quantity * d.unit_value);
-            });
-            setText("[data-arq-bills]", formatCurrency(calc.billsTotal));
-            setText("[data-arq-cash]", formatCurrency(calc.cashTotal));
-            setText("[data-arq-kpi-cash]", formatCurrency(calc.cashTotal));
-            setText("[data-arq-kpi-counted]", formatCurrency(calc.totalCounted));
-            if (!hideExpected) {
-                setText("[data-arq-kpi-diff]", formatCurrency(calc.totalDiff));
-                setText("[data-arq-kpi-status]", calc.status);
-                const statusBox = rootEl.querySelector("[data-arq-kpi-status-box]");
-                if (statusBox) {
-                    statusBox.classList.remove("is-status-ok", "is-status-over", "is-status-short");
-                    statusBox.classList.add(calc.statusClass);
-                }
-            }
+        const movementRows = () => (snapshot.movements || []).filter(mv => imported.includes(mv.name));
+        const movementTotals = () => movementRows().reduce((acc, mv) => {
+            acc[mv.type_transaction === "Ingreso" ? "income" : "expense"] += Number(mv.amount || 0);
+            return acc;
+        }, { income: 0, expense: 0 });
 
-            calc.methods.forEach(m => {
-                const countedInput = rootEl.querySelector(`[data-arq-mop-counted="${CSS.escape(m.mode_of_payment)}"]`);
-                if (countedInput) countedInput.value = m.counted_amount.toFixed(2);
-                const detailSub = rootEl.querySelector(`[data-arq-detail-sub="${CSS.escape(m.mode_of_payment)}"]`);
-                if (detailSub) detailSub.textContent = formatCurrency(m.counted_amount);
+        const systemOf = (mop) => saved?.payment_methods?.find(row => row.mode_of_payment === mop);
+        const showSystem = () => Boolean(saved && Number(saved.show_system));
+        const systemFund = () => (saved?.payment_methods || []).reduce((acc, row) => acc + Number(row.opening_amount || 0), 0);
 
-                const diffEl = rootEl.querySelector(`[data-arq-mop-diff="${CSS.escape(m.mode_of_payment)}"]`);
-                if (diffEl && !hideExpected) {
-                    diffEl.textContent = formatCurrency(m.difference);
-                    diffEl.classList.remove("is-positive", "is-negative");
-                    if (m.difference > 0.009) diffEl.classList.add("is-positive");
-                    else if (m.difference < -0.009) diffEl.classList.add("is-negative");
-                }
-            });
-        };
-
-        const renderConfirmedState = (saved) => {
-            const c = saved.cash_count;
-            const fmts = saved.print_formats || {
-                ticket: "Arqueo de Caja - Ticket 80mm",
-                letter: "Arqueo de Caja - Carta",
-            };
-            const prof = this.getActivePosProfileObj();
-            const badgeStyle =
-                c.status === "Cuadrado"
-                    ? "background:var(--rpos-tint-green, #dcfce7);color:var(--rpos-ink-green, #166534);border:1px solid #86efac;"
-                    : c.status === "Sobrante"
-                        ? "background:var(--rpos-tint-blue, #dbeafe);color:var(--rpos-ink-blue, #1e40af);border:1px solid #93c5fd;"
-                        : "background:var(--rpos-tint-red, #fee2e2);color:var(--rpos-ink-red, #991b1b);border:1px solid #fca5a5;";
-
-            rootEl.innerHTML = `
-                <div class="rpos-arq-done-box">
-                    <div class="rpos-arq-done-badge" style="${badgeStyle}">${this.escape(c.status)} · ${this.escape(c.count_type)}</div>
-                    <h3 style="margin:4px 0 6px;font-size:20px;font-weight:800;color:var(--rpos-text, #0f172a);">
-                        Arqueo ${this.escape(c.name)} registrado correctamente
-                    </h3>
-                    <p style="margin:0 0 14px;color:var(--rpos-muted, #475569);font-size:13px;">
-                        ${c.pos_closing_shift
-                    ? `Turno <strong>${this.escape(c.pos_opening_shift)}</strong> cerrado con comprobante de cierre <strong>${this.escape(c.pos_closing_shift)}</strong>.`
-                    : `Arqueo parcial guardado para el turno <strong>${this.escape(c.pos_opening_shift)}</strong>.`}
-                    </p>
-                    <div class="rpos-arq-kpis" style="max-width:780px;margin:0 auto 14px;text-align:left;">
-                        <div class="rpos-arq-kpi">
-                            <div class="rpos-arq-kpi-lbl">Efectivo Físico</div>
-                            <div class="rpos-arq-kpi-val">${this.escape(formatCurrency(c.cash_counted_total))}</div>
-                        </div>
-                        <div class="rpos-arq-kpi">
-                            <div class="rpos-arq-kpi-lbl">Total Esperado</div>
-                            <div class="rpos-arq-kpi-val">${this.escape(formatCurrency(c.total_expected))}</div>
-                        </div>
-                        <div class="rpos-arq-kpi">
-                            <div class="rpos-arq-kpi-lbl">Total Contado</div>
-                            <div class="rpos-arq-kpi-val">${this.escape(formatCurrency(c.total_counted))}</div>
-                        </div>
-                        <div class="rpos-arq-kpi ${c.status === "Cuadrado" ? "is-status-ok" : c.status === "Sobrante" ? "is-status-over" : "is-status-short"}">
-                            <div class="rpos-arq-kpi-lbl">Diferencia Final</div>
-                            <div class="rpos-arq-kpi-val">${this.escape(formatCurrency(c.total_difference))}</div>
-                        </div>
-                    </div>
-                    <div class="rpos-arq-print-actions">
-                        <button type="button" class="rpos-btn rpos-btn-primary" data-print-ticket>
-                            Imprimir Ticket (80mm)
-                        </button>
-                        <button type="button" class="rpos-btn rpos-btn-soft" data-print-letter>
-                            Imprimir Tamaño Carta
-                        </button>
-                    </div>
+        const renderHeader = () => `
+            <section class="rpos-arq-head">
+                <div class="rpos-arq-field"><span>Arqueo No.</span><strong>${saved ? esc(saved.name) : "Se asigna al grabar"}</strong></div>
+                <div class="rpos-arq-field"><span>Fecha</span><strong>${esc(userMoment(saved ? saved.posting_date : frappe.datetime.now_datetime()))}</strong></div>
+                <div class="rpos-arq-field"><span>Cajero</span><strong>${esc(snapshot.cashier_name || snapshot.cashier)}</strong></div>
+                <div class="rpos-arq-field"><span>Estación</span><strong>${esc(snapshot.pos_profile)}</strong></div>
+                <div class="rpos-arq-field"><span>Desde</span><strong>${esc(userMoment(snapshot.period_start_date))}</strong></div>
+                <div class="rpos-arq-field"><span>Hasta</span><strong>${esc(userMoment(saved ? saved.posting_date : frappe.datetime.now_datetime()))}</strong></div>
+                <div class="rpos-arq-field"><span>Moneda</span><strong>${esc(snapshot.currency || "HNL")}</strong></div>
+                <div class="rpos-arq-type" role="group" aria-label="Tipo de arqueo">
+                    ${["Arqueo Parcial", "Arqueo de Cierre"].map(type => `
+                        <button type="button" class="${countType === type ? "is-active" : ""}" data-arq-type="${type}" ${saved ? "disabled" : ""}>${type}</button>
+                    `).join("")}
                 </div>
-            `;
+            </section>`;
 
+        const renderSummary = (calc) => {
+            const system = showSystem();
+            const systemCell = (value) => system ? `<td class="num is-system">${money(value)}</td>` : "";
+            return `
+                <section class="rpos-arq-card rpos-arq-summary">
+                    <table class="rpos-arq-table">
+                        <thead><tr><th></th>${system ? '<th class="num">Según sistema</th>' : ""}<th class="num">Según cajero</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">Fondo de caja</th>
+                                ${systemCell(systemFund())}
+                                <td class="num"><input type="number" min="0" step="0.01" class="rpos-arq-money" data-arq-fund value="${fund ? fund.toFixed(2) : ""}" placeholder="0.00" aria-label="Fondo de caja según cajero" ${saved ? "disabled" : ""}></td>
+                            </tr>
+                            ${methods().map(m => {
+                                const row = systemOf(m.mode_of_payment);
+                                return `<tr>
+                                    <th scope="row">${esc(m.mode_of_payment)}</th>
+                                    ${systemCell(row ? Number(row.expected_amount || 0) - Number(row.opening_amount || 0) : 0)}
+                                    <td class="num"><span class="rpos-arq-readonly" data-arq-counted="${esc(m.mode_of_payment)}">${money(calc.counted[m.mode_of_payment])}</span></td>
+                                </tr>`;
+                            }).join("")}
+                        </tbody>
+                        <tfoot><tr>
+                            <th scope="row">Total ingresos</th>
+                            ${system ? `<td class="num is-system">${money(saved.total_expected)}</td>` : ""}
+                            <td class="num"><strong data-arq-income>${money(calc.income)}</strong></td>
+                        </tr></tfoot>
+                    </table>
+                    ${saved ? renderResult() : `<p class="rpos-arq-hint">Cuente el efectivo sin el fondo de caja. ${snapshot.total_expected === null
+                        ? "Esta caja hace arqueo ciego: al grabar solo verá si cuadra."
+                        : "Lo que dice el sistema aparece al grabar."}</p>`}
+                </section>`;
+        };
+
+        const renderResult = () => {
+            const tone = { Cuadrado: "is-ok", Sobrante: "is-over", Faltante: "is-short" }[saved.status] || "is-ok";
+            return `
+                <div class="rpos-arq-result ${tone}">
+                    ${showSystem() ? `<div><span>Total caja (sistema)</span><strong>L ${money(saved.total_expected)}</strong></div>` : ""}
+                    <div><span>Total caja (cajero)</span><strong>L ${money(saved.total_counted)}</strong></div>
+                    <div class="rpos-arq-status"><span>${esc(saved.status)}</span>${showSystem() && saved.status !== "Cuadrado" ? `<strong>L ${money(Math.abs(saved.total_difference))}</strong>` : ""}</div>
+                </div>`;
+        };
+
+        const renderCashTab = (calc) => `
+            <table class="rpos-arq-table rpos-arq-denoms">
+                <thead><tr><th>Cod</th><th>Denominación</th><th class="num">Cantidad</th><th class="num">Total</th></tr></thead>
+                <tbody>
+                    ${denoms.map((d, idx) => `
+                        <tr>
+                            <td>${d.code}</td>
+                            <td>${esc(d.denomination_label)}</td>
+                            <td class="num"><input type="number" min="0" step="1" class="rpos-arq-qty" data-arq-qty="${idx}" value="${d.quantity || ""}" placeholder="0" aria-label="Cantidad de ${esc(d.denomination_label)}" ${saved ? "disabled" : ""}></td>
+                            <td class="num" data-arq-sub="${idx}">${money(d.quantity * d.unit_value)}</td>
+                        </tr>`).join("")}
+                </tbody>
+            </table>
+            <div class="rpos-arq-tab-foot">
+                <span>Total billetes <strong data-arq-bills>${money(calc.bills)}</strong></span>
+                <span>Total monedas <strong data-arq-coins>${money(calc.coins)}</strong></span>
+                ${saved ? "" : `<button type="button" class="rpos-arq-btn is-soft" data-arq-reset>Reiniciar conteo</button>`}
+            </div>`;
+
+        const renderDetailTab = (m) => {
+            const rows = details[m.mode_of_payment] || [];
+            const refLabel = REFERENCE_LABELS[m.detail_kind] || "Referencia";
+            return `
+                <table class="rpos-arq-table">
+                    <thead><tr><th>Banco</th><th>${refLabel}</th><th class="num">Monto</th><th></th></tr></thead>
+                    <tbody>
+                        ${rows.map((row, idx) => `
+                            <tr>
+                                <td>
+                                    <select class="rpos-arq-input" data-arq-detail="bank_name" data-arq-row="${idx}" aria-label="Banco" ${saved ? "disabled" : ""}>
+                                        <option value="">${banks.length ? "Seleccione el banco" : "No hay bancos registrados"}</option>
+                                        ${banks.map(bank => `<option value="${esc(bank)}" ${bank === row.bank_name ? "selected" : ""}>${esc(bank)}</option>`).join("")}
+                                    </select>
+                                </td>
+                                <td><input type="text" maxlength="100" class="rpos-arq-input" data-arq-detail="reference" data-arq-row="${idx}" value="${esc(row.reference)}" aria-label="${refLabel}" ${saved ? "disabled" : ""}></td>
+                                <td class="num"><input type="number" min="0" step="0.01" class="rpos-arq-money" data-arq-detail="amount" data-arq-row="${idx}" value="${row.amount ? Number(row.amount).toFixed(2) : ""}" placeholder="0.00" aria-label="Monto" ${saved ? "disabled" : ""}></td>
+                                <td>${saved ? "" : `<button type="button" class="rpos-arq-icon-btn" data-arq-del-row="${idx}" title="Quitar fila" aria-label="Quitar fila">&times;</button>`}</td>
+                            </tr>`).join("")}
+                    </tbody>
+                </table>
+                ${banks.length ? "" : `<p class="rpos-arq-hint">Registre los bancos en Restaurante › Catálogo › Bancos para poder elegirlos.</p>`}
+                <div class="rpos-arq-tab-foot">
+                    ${saved ? "<span></span>" : `<button type="button" class="rpos-arq-btn is-soft" data-arq-add-row>+ Nuevo</button>`}
+                    <span>Total ${esc(m.mode_of_payment)} <strong data-arq-tab-total>${money(totals().counted[m.mode_of_payment])}</strong></span>
+                </div>`;
+        };
+
+        const renderTabs = (calc) => {
+            const current = methods().find(m => m.mode_of_payment === activeTab) || methods()[0];
+            return `
+                <section class="rpos-arq-card rpos-arq-tabs">
+                    <div class="rpos-arq-tablist" role="tablist">
+                        ${methods().map(m => `
+                            <button type="button" role="tab" aria-selected="${m === current}" class="${m === current ? "is-active" : ""}" data-arq-tab="${esc(m.mode_of_payment)}">${esc(m.mode_of_payment)}</button>
+                        `).join("")}
+                    </div>
+                    <div class="rpos-arq-tabpanel" role="tabpanel">
+                        ${!current ? "" : Number(current.is_cash) ? renderCashTab(calc) : renderDetailTab(current)}
+                    </div>
+                </section>`;
+        };
+
+        const renderMovements = () => {
+            const rows = movementRows();
+            const pending = (snapshot.movements || []).filter(mv => !imported.includes(mv.name));
+            const mt = movementTotals();
+            return `
+                <section class="rpos-arq-movements">
+                    <div class="rpos-arq-card">
+                        <table class="rpos-arq-table">
+                            <thead><tr><th>Fecha</th><th>Código</th><th>Concepto</th><th>Tipo</th><th class="num">Monto</th><th>Autorizado por</th></tr></thead>
+                            <tbody>
+                                ${rows.length ? rows.map(mv => `
+                                    <tr>
+                                        <td>${esc(userMoment(mv.posting_date))}</td>
+                                        <td>${esc(mv.name)}</td>
+                                        <td>${esc(mv.note || "Sin concepto")}</td>
+                                        <td><span class="rpos-arq-chip ${mv.type_transaction === "Ingreso" ? "is-in" : "is-out"}">${mv.type_transaction === "Ingreso" ? "Ingreso" : "Egreso"}</span></td>
+                                        <td class="num">${money(mv.amount)}</td>
+                                        <td>${esc(mv.cashier)}</td>
+                                    </tr>`).join("") : `<tr><td colspan="6" class="rpos-arq-empty">Sin ingresos ni egresos en el arqueo.</td></tr>`}
+                            </tbody>
+                        </table>
+                        ${saved ? "" : `
+                            <div class="rpos-arq-actions">
+                                <button type="button" class="rpos-arq-btn is-soft" data-arq-new-mv>+ Nuevo ingreso o egreso</button>
+                                <button type="button" class="rpos-arq-btn is-soft" data-arq-import ${pending.length ? "" : "disabled"}>Importar movimientos (${pending.length})</button>
+                            </div>`}
+                        ${showNewMovement && !saved ? `
+                            <div class="rpos-arq-inline">
+                                <select class="rpos-arq-input" data-arq-mv-type aria-label="Tipo de movimiento">
+                                    <option value="Retiro">Egreso (salida de efectivo)</option>
+                                    <option value="Ingreso">Ingreso (entrada de efectivo)</option>
+                                </select>
+                                <input type="number" min="0.01" step="0.01" class="rpos-arq-money" data-arq-mv-amount placeholder="Monto" aria-label="Monto del movimiento">
+                                <input type="text" maxlength="140" class="rpos-arq-input" data-arq-mv-note placeholder="Concepto" aria-label="Concepto del movimiento">
+                                <button type="button" class="rpos-arq-btn is-green" data-arq-mv-save>Guardar</button>
+                            </div>` : ""}
+                        ${showImport && !saved ? `
+                            <div class="rpos-arq-inline is-list">
+                                <p>Movimientos registrados en este turno:</p>
+                                ${pending.map(mv => `
+                                    <label><input type="checkbox" data-arq-pick="${esc(mv.name)}" checked>
+                                        ${esc(mv.name)} · ${mv.type_transaction === "Ingreso" ? "Ingreso" : "Egreso"} · ${esc(mv.note || "Sin concepto")} · L ${money(mv.amount)}</label>
+                                `).join("")}
+                                <button type="button" class="rpos-arq-btn is-green" data-arq-import-ok>Importar seleccionados</button>
+                            </div>` : ""}
+                        <p class="rpos-arq-hint">Al grabar, el sistema toma en cuenta todos los movimientos del turno.</p>
+                    </div>
+                    <div class="rpos-arq-card rpos-arq-side">
+                        <div><span>Ingresos de caja</span><strong>L ${money(mt.income)}</strong></div>
+                        <div><span>Total egresos</span><strong>L ${money(mt.expense)}</strong></div>
+                        <label for="rpos-arq-notes">Observaciones</label>
+                        <textarea id="rpos-arq-notes" class="rpos-arq-input" rows="3" maxlength="500" data-arq-notes ${saved ? "disabled" : ""}>${esc(notes)}</textarea>
+                    </div>
+                </section>`;
+        };
+
+        const renderPrevious = () => (snapshot.recent_counts || []).length && !saved ? `
+            <div class="rpos-arq-previous">Arqueos anteriores del turno:
+                ${snapshot.recent_counts.map(rc => `
+                    <span>${esc(rc.name)} (${esc(rc.status)})
+                        <button type="button" data-reprint="${esc(rc.name)}" data-fmt="ticket">Ticket</button>
+                        <button type="button" data-reprint="${esc(rc.name)}" data-fmt="letter">Carta</button>
+                    </span>`).join("")}
+            </div>` : "";
+
+        const renderFooter = () => {
             footerEl.innerHTML = `
-                <span style="font-size:12px;color:var(--rpos-muted, #64748b);">Puedes reimprimir este arqueo en cualquier momento desde el módulo Restaurante.</span>
-                <button type="button" class="rpos-posa-btn-success" data-arq-finish>Finalizar</button>
-            `;
-
-            rootEl.querySelector("[data-print-ticket]")?.addEventListener("click", () => {
-                this.openPosaPrintView("Restaurant Cash Count", c.name, fmts.ticket, prof.letter_head);
-            });
-            rootEl.querySelector("[data-print-letter]")?.addEventListener("click", () => {
-                this.openPosaPrintView("Restaurant Cash Count", c.name, fmts.letter, prof.letter_head);
-            });
-            footerEl.querySelector("[data-arq-finish]")?.addEventListener("click", () => {
+                <span class="rpos-arq-footnote">${saved
+                    ? (saved.pos_closing_shift ? `Turno cerrado con el cierre ${esc(saved.pos_closing_shift)}.` : "Arqueo parcial grabado; el turno sigue abierto.")
+                    : (countType === "Arqueo de Cierre" ? "Al grabar se registra el arqueo y se cierra el turno." : "El arqueo parcial no cierra el turno.")}</span>
+                <div class="rpos-arq-footer-actions">
+                    <button type="button" class="rpos-arq-btn is-navy" data-arq-print="ticket" ${saved ? "" : "disabled"}>Imprimir ticket</button>
+                    <button type="button" class="rpos-arq-btn is-navy" data-arq-print="letter" ${saved ? "" : "disabled"}>Imprimir carta</button>
+                    ${saved ? "" : `<button type="button" class="rpos-arq-btn is-green" data-arq-save>Grabar</button>`}
+                    <button type="button" class="rpos-arq-btn is-red" data-arq-exit>Salir</button>
+                </div>`;
+            footerEl.querySelectorAll("[data-arq-print]").forEach(btn => btn.addEventListener("click", () => {
+                const formats = snapshot.print_formats || {};
+                this.openPosaPrintView("Restaurant Cash Count", saved.name, formats[btn.dataset.arqPrint], this.getActivePosProfileObj().letter_head);
+            }));
+            footerEl.querySelector("[data-arq-exit]").addEventListener("click", () => {
                 backdrop.remove();
-                if (c.pos_closing_shift) {
+                if (saved?.pos_closing_shift) {
                     this.bootstrap.opening_shift = null;
                     this.openShiftDialog();
                 }
             });
+            footerEl.querySelector("[data-arq-save]")?.addEventListener("click", save);
         };
 
-        const renderWorkspace = () => {
-            const calc = computeTotals();
-            const bills = denomState.map((d, idx) => ({ ...d, idx })).filter(d => d.denomination_type !== "Moneda");
-            const coins = denomState.map((d, idx) => ({ ...d, idx })).filter(d => d.denomination_type === "Moneda");
-            const nonCashMethods = calc.methods.filter(m => !m.isCash);
+        const refreshTotals = () => {
+            const calc = totals();
+            const set = (sel, value) => { const el = rootEl.querySelector(sel); if (el) el.textContent = value; };
+            denoms.forEach((d, idx) => set(`[data-arq-sub="${idx}"]`, money(d.quantity * d.unit_value)));
+            methods().forEach(m => set(`[data-arq-counted="${CSS.escape(m.mode_of_payment)}"]`, money(calc.counted[m.mode_of_payment])));
+            set("[data-arq-bills]", money(calc.bills));
+            set("[data-arq-coins]", money(calc.coins));
+            set("[data-arq-income]", money(calc.income));
+            set("[data-arq-tab-total]", money(calc.counted[activeTab]));
+        };
 
-            const renderDenomRows = (items) => items.map(d => `
-                <div class="rpos-arq-denom-row">
-                    <span class="rpos-arq-denom-label">${this.escape(d.denomination_label)}</span>
-                    <div class="rpos-arq-stepper">
-                        <button type="button" class="rpos-arq-step-btn" data-denom-dec="${d.idx}" aria-label="Restar 1">-</button>
-                        <input type="number" min="0" step="1" class="rpos-arq-qty-input" data-denom-qty="${d.idx}" value="${d.quantity}" aria-label="Cantidad de ${this.escape(d.denomination_label)}">
-                        <button type="button" class="rpos-arq-step-btn" data-denom-inc="${d.idx}" aria-label="Sumar 1">+</button>
-                    </div>
-                    <span class="rpos-arq-denom-sub" data-denom-sub="${d.idx}">${this.escape(formatCurrency(d.quantity * d.unit_value))}</span>
-                </div>
-            `).join("");
-
-            const renderNonCashCards = () => nonCashMethods.map((m, idx) => {
-                const mop = m.mode_of_payment;
-                const isCard = m.detail_kind === "card";
-                const rows = methodDetails[mop] || [{ pos_terminal: "", bank_name: "", reference: "", amount: 0 }];
-                const firstColLabel = isCard ? "POS" : "Nombre del Banco";
-                const firstFieldKey = isCard ? "pos_terminal" : "bank_name";
-                const firstPlaceholder = isCard ? "Ej. BAC / Ficohsa / POS 1" : "Nombre del banco";
-                const listId = isCard ? "rpos-arq-pos-list" : "rpos-arq-bank-list";
-
-                return `
-                    <div class="rpos-arq-card">
-                        <div class="rpos-arq-card-head">
-                            <h4 class="rpos-arq-card-title">${idx + 2}. ${this.escape(mop)}</h4>
-                            <div style="display:flex;align-items:center;gap:8px;">
-                                <span class="rpos-arq-sec-tag">Total: <strong data-arq-detail-sub="${this.escape(mop)}">${this.escape(formatCurrency(m.counted_amount))}</strong></span>
-                                <button type="button" class="rpos-btn rpos-btn-soft" style="padding:4px 9px;font-size:11px;" data-arq-add-detail="${this.escape(mop)}">+ Agregar</button>
-                            </div>
-                        </div>
-                        <div class="rpos-arq-det-head">
-                            <span>${firstColLabel}</span>
-                            <span>Referencia</span>
-                            <span style="text-align:right;">Monto</span>
-                            <span></span>
-                        </div>
-                        <div class="rpos-arq-det-list">
-                            ${rows.map((row, rIdx) => `
-                                <div class="rpos-arq-det-row">
-                                    <input type="text" class="rpos-arq-det-inp" list="${listId}" aria-label="${firstColLabel}: ${this.escape(mop)}"
-                                        placeholder="${firstPlaceholder}"
-                                        data-arq-det-mop="${this.escape(mop)}"
-                                        data-arq-det-idx="${rIdx}"
-                                        data-arq-det-field="${firstFieldKey}"
-                                        value="${this.escape(row[firstFieldKey] || "")}">
-                                    <input type="text" class="rpos-arq-det-inp" aria-label="Referencia: ${this.escape(mop)}"
-                                        placeholder="Núm. referencia"
-                                        data-arq-det-mop="${this.escape(mop)}"
-                                        data-arq-det-idx="${rIdx}"
-                                        data-arq-det-field="reference"
-                                        value="${this.escape(row.reference || "")}">
-                                    <input type="number" step="0.01" min="0" class="rpos-arq-det-amt" aria-label="Monto: ${this.escape(mop)}"
-                                        data-arq-det-mop="${this.escape(mop)}"
-                                        data-arq-det-idx="${rIdx}"
-                                        data-arq-det-field="amount"
-                                        value="${Number(row.amount || 0).toFixed(2)}">
-                                    <button type="button" class="rpos-arq-det-del" title="Quitar o limpiar fila"
-                                        data-arq-del-mop="${this.escape(mop)}"
-                                        data-arq-del-idx="${rIdx}">&times;</button>
-                                </div>
-                            `).join("")}
-                        </div>
-                    </div>
-                `;
-            }).join("");
-
+        const render = () => {
+            // Modes of payment can arrive with a refreshed snapshot; each non-cash one keeps a detail list.
+            methods().filter(m => !Number(m.is_cash)).forEach(m => {
+                if (!details[m.mode_of_payment]) details[m.mode_of_payment] = [{ bank_name: "", reference: "", amount: 0 }];
+            });
+            const calc = totals();
             rootEl.innerHTML = `
-                <datalist id="rpos-arq-pos-list">
-                    ${posTerminalOptions.map(p => `<option value="${this.escape(p)}"></option>`).join("")}
-                </datalist>
-                <datalist id="rpos-arq-bank-list">
-                    ${bankOptions.map(b => `<option value="${this.escape(b)}"></option>`).join("")}
-                </datalist>
+                ${renderHeader()}
+                ${renderPrevious()}
+                <div class="rpos-arq-grid">${renderSummary(calc)}${renderTabs(calc)}</div>
+                ${renderMovements()}`;
+            renderFooter();
+            bind();
+        };
 
-                <div class="rpos-arq-topbar">
-                    <div class="rpos-arq-meta">
-                        <span class="rpos-arq-meta-pill">Perfil: <strong>${this.escape(snapshot.pos_profile)}</strong></span>
-                        <span class="rpos-arq-meta-pill">Turno: <strong>${this.escape(snapshot.pos_opening_shift)}</strong></span>
-                        <span class="rpos-arq-meta-pill">Cajero: <strong>${this.escape(snapshot.cashier_name || snapshot.cashier)}</strong></span>
-                        <span class="rpos-arq-meta-pill">Facturas: <strong>${Number(snapshot.invoice_count || 0)}</strong> (${this.escape(formatCurrency(snapshot.total_sales))})</span>
-                    </div>
-                    <div class="rpos-arq-type-switch" role="group" aria-label="Tipo de Arqueo">
-                        <button type="button" class="rpos-arq-type-btn ${countType === "Arqueo Parcial" ? "is-active" : ""}" data-arq-type="Arqueo Parcial">Arqueo Parcial</button>
-                        <button type="button" class="rpos-arq-type-btn ${countType === "Arqueo de Cierre" ? "is-active" : ""}" data-arq-type="Arqueo de Cierre">Arqueo de Cierre</button>
-                    </div>
-                </div>
-
-                <div class="rpos-arq-kpis">
-                    <div class="rpos-arq-kpi">
-                        <div class="rpos-arq-kpi-lbl">Efectivo Contado</div>
-                        <div class="rpos-arq-kpi-val" data-arq-kpi-cash>${this.escape(formatCurrency(calc.cashTotal))}</div>
-                        <div class="rpos-arq-kpi-sub">Billetes en Lempiras</div>
-                    </div>
-                    <div class="rpos-arq-kpi">
-                        <div class="rpos-arq-kpi-lbl">Total Contado</div>
-                        <div class="rpos-arq-kpi-val" data-arq-kpi-counted>${this.escape(formatCurrency(calc.totalCounted))}</div>
-                        <div class="rpos-arq-kpi-sub">Efectivo + Tarjetas / Bancos</div>
-                    </div>
-                    <div class="rpos-arq-kpi">
-                        <div class="rpos-arq-kpi-lbl">Total Esperado</div>
-                        <div class="rpos-arq-kpi-val">${hideExpected ? "Oculto" : this.escape(formatCurrency(calc.totalExpected))}</div>
-                        <div class="rpos-arq-kpi-sub">${hideExpected ? "Modo arqueo ciego" : "Apertura + Ventas + Movs."}</div>
-                    </div>
-                    <div class="rpos-arq-kpi ${hideExpected ? "" : calc.statusClass}" data-arq-kpi-status-box>
-                        <div class="rpos-arq-kpi-lbl">Diferencia / Estado</div>
-                        <div class="rpos-arq-kpi-val" data-arq-kpi-diff>${hideExpected ? "—" : this.escape(formatCurrency(calc.totalDiff))}</div>
-                        <div class="rpos-arq-kpi-sub" data-arq-kpi-status>${hideExpected ? "Se valida al guardar" : this.escape(calc.status)}</div>
-                    </div>
-                </div>
-
-                <div class="rpos-arq-grid">
-                    <div>
-                        <div class="rpos-arq-card">
-                            <div class="rpos-arq-card-head">
-                                <h4 class="rpos-arq-card-title"><span class="rpos-arq-step-badge">1</span> Conteo de Efectivo (Lempiras)</h4>
-                                <button type="button" class="rpos-btn rpos-btn-soft" style="padding:4px 9px;font-size:11px;" data-arq-reset-denom>Limpiar</button>
-                            </div>
-                            <div class="rpos-arq-denom-group">Billetes</div>
-                            <div class="rpos-arq-denom-list">${renderDenomRows(bills)}</div>
-                            ${coins.length ? `
-                                <div class="rpos-arq-denom-group">Monedas</div>
-                                <div class="rpos-arq-denom-list">${renderDenomRows(coins)}</div>
-                            ` : ""}
-                            <div class="rpos-arq-denom-footer">
-                                <span>Billetes: <strong data-arq-bills>${this.escape(formatCurrency(calc.billsTotal))}</strong></span>
-                                <span>Total Efectivo: <strong data-arq-cash>${this.escape(formatCurrency(calc.cashTotal))}</strong></span>
-                            </div>
-                        </div>
-
-                        ${renderNonCashCards()}
-                    </div>
-
-                    <div>
-                        <div class="rpos-arq-card">
-                            <div class="rpos-arq-card-head">
-                                <h4 class="rpos-arq-card-title"><span class="rpos-arq-step-badge">2</span> Conciliación por Método de Pago</h4>
-                                <span class="rpos-arq-sec-tag">Sistema vs Contado</span>
-                            </div>
-                            <table class="rpos-arq-table">
-                                <thead>
-                                    <tr>
-                                        <th>Método</th>
-                                        <th class="num">Apertura</th>
-                                        <th class="num">Ventas</th>
-                                        ${hideExpected ? "" : '<th class="num">Esperado</th>'}
-                                        <th class="num">Contado (${this.escape(snapshot.currency || "L")})</th>
-                                        ${hideExpected ? "" : '<th class="num">Diferencia</th>'}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${calc.methods.map(m => `
-                                        <tr>
-                                            <td>
-                                                <strong>${this.escape(m.mode_of_payment)}</strong>
-                                                ${m.isCash ? '<span class="rpos-arq-cash-chip">Conteo físico</span>' : ""}
-                                            </td>
-                                            <td class="num">${this.escape(formatCurrency(m.opening_amount))}</td>
-                                            <td class="num">${this.escape(formatCurrency(m.sales_amount))}</td>
-                                            ${hideExpected ? "" : `<td class="num"><strong>${this.escape(formatCurrency(m.expected_amount))}</strong></td>`}
-                                            <td class="num">
-                                                <input type="number" step="0.01" min="0" aria-label="Monto contado: ${this.escape(m.mode_of_payment)}"
-                                                    class="rpos-arq-counted-inp"
-                                                    data-arq-mop-counted="${this.escape(m.mode_of_payment)}"
-                                                    value="${m.counted_amount.toFixed(2)}"
-                                                    readonly
-                                                    title="${m.isCash ? "Se calcula automáticamente desde el conteo de billetes" : "Se calcula automáticamente desde el detalle de este método"}">
-                                            </td>
-                                            ${hideExpected ? "" : `<td class="num"><span class="rpos-posa-diff" data-arq-mop-diff="${this.escape(m.mode_of_payment)}"></span></td>`}
-                                        </tr>
-                                    `).join("")}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="rpos-arq-card">
-                            <div class="rpos-arq-card-head">
-                                <h4 class="rpos-arq-card-title"><span class="rpos-arq-step-badge">3</span> Ingresos y Egresos del Turno</h4>
-                                <span style="font-size:11.5px;color:var(--rpos-text, #334155);">
-                                    +<strong style="color:var(--rpos-ink-green, #15803d);">${this.escape(formatCurrency(snapshot.total_income))}</strong> ·
-                                    -<strong style="color:var(--rpos-ink-red, #b91c1c);">${this.escape(formatCurrency(snapshot.total_expense))}</strong>
-                                </span>
-                            </div>
-                            <div class="rpos-arq-mv-form">
-                                <select class="rpos-input" data-arq-mv-type aria-label="Tipo de movimiento">
-                                    <option value="Retiro">Egreso / Retiro (-)</option>
-                                    <option value="Ingreso">Ingreso Extra (+)</option>
-                                </select>
-                                <input type="number" step="0.01" min="0.01" class="rpos-input" data-arq-mv-amount aria-label="Monto del movimiento en lempiras" placeholder="Monto (L)">
-                                <input type="text" class="rpos-input" data-arq-mv-note aria-label="Motivo del movimiento" placeholder="Motivo (ej. Compra de hielo / Fondo extra)">
-                                <button type="button" class="rpos-btn rpos-btn-primary" data-arq-mv-add>Agregar</button>
-                            </div>
-                            <div class="rpos-arq-mv-list">
-                                ${(snapshot.movements || []).length ? snapshot.movements.map(mv => `
-                                    <div class="rpos-arq-mv-item">
-                                        <div>
-                                            <span class="rpos-badge ${mv.type_transaction === "Ingreso" ? "is-success" : "is-danger"}" style="margin-right:6px;">
-                                                ${this.escape(mv.type_transaction)}
-                                            </span>
-                                            <span>${this.escape(mv.note || "Sin descripción")}</span>
-                                            <span style="color:var(--rpos-muted, #64748b);font-size:11px;margin-left:6px;">(${this.escape(mv.name)})</span>
-                                        </div>
-                                        <strong style="font-variant-numeric:tabular-nums;color:${mv.type_transaction === "Ingreso" ? "#15803d" : "#b91c1c"};">
-                                            ${mv.type_transaction === "Ingreso" ? "+" : "-"}${this.escape(formatCurrency(mv.amount))}
-                                        </strong>
-                                    </div>
-                                `).join("") : `<div style="font-size:12px;color:var(--rpos-muted, #64748b);padding:4px 2px;">No hay ingresos ni retiros registrados en este turno.</div>`}
-                            </div>
-                        </div>
-
-                        <div class="rpos-arq-card" style="margin-bottom:0;">
-                            <div class="rpos-arq-card-head">
-                                <h4 class="rpos-arq-card-title"><span class="rpos-arq-step-badge">4</span> Observaciones e Historial del Turno</h4>
-                            </div>
-                            <label for="rpos-arq-notes">Observaciones del arqueo</label>
-                            <textarea id="rpos-arq-notes" class="rpos-input" rows="2" data-arq-notes placeholder="Observaciones del arqueo (motivo de diferencia, billetes deteriorados, cierre de datafono, etc.)">${this.escape(notesText)}</textarea>
-                            ${(snapshot.recent_counts || []).length ? `
-                                <div style="margin-top:8px;font-size:11.5px;color:var(--rpos-muted, #475569);">
-                                    <strong>Arqueos previos en este turno:</strong>
-                                    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;">
-                                        ${snapshot.recent_counts.map(rc => `
-                                            <span style="display:inline-flex;align-items:center;gap:6px;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);border-radius:6px;padding:3px 8px;">
-                                                <strong>${this.escape(rc.name)}</strong> (${this.escape(rc.status)})
-                                                <button type="button" class="rpos-btn rpos-btn-soft" style="padding:2px 6px;font-size:10px;" data-reprint-id="${this.escape(rc.name)}" data-reprint-fmt="ticket">Ticket</button>
-                                                <button type="button" class="rpos-btn rpos-btn-soft" style="padding:2px 6px;font-size:10px;" data-reprint-id="${this.escape(rc.name)}" data-reprint-fmt="letter">Carta</button>
-                                            </span>
-                                        `).join("")}
-                                    </div>
-                                </div>
-                            ` : ""}
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            const submitLabel = countType === "Arqueo de Cierre"
-                ? "Guardar Arqueo y Cerrar Turno"
-                : "Guardar Arqueo Parcial";
-            footerEl.innerHTML = `
-                <span style="font-size:12px;color:var(--rpos-muted, #475569);">
-                    ${countType === "Arqueo de Cierre"
-                    ? "Al guardar se registrará el arqueo y se generará automáticamente el Cierre de Turno POS."
-                    : "El arqueo parcial queda guardado y validado sin cerrar el turno actual."}
-                </span>
-                <div style="display:flex;gap:8px;align-items:center;">
-                    <button type="button" class="rpos-posa-btn-error" data-modal-close>Cancelar</button>
-                    <button type="button" class="rpos-posa-btn-success" data-arq-submit>${submitLabel}</button>
-                </div>
-            `;
-
-            footerEl.querySelectorAll("[data-modal-close]").forEach(btn => {
-                btn.addEventListener("click", () => backdrop.remove());
+        const bind = () => {
+            const on = (sel, event, handler) => rootEl.querySelectorAll(sel).forEach(el => el.addEventListener(event, () => handler(el)));
+            on("[data-arq-type]", "click", el => { countType = el.dataset.arqType; render(); });
+            on("[data-arq-tab]", "click", el => { activeTab = el.dataset.arqTab; render(); });
+            on("[data-arq-fund]", "input", el => { fund = toNumber(el.value); refreshTotals(); });
+            on("[data-arq-qty]", "input", el => {
+                denoms[Number(el.dataset.arqQty)].quantity = Math.floor(toNumber(el.value));
+                refreshTotals();
             });
-
-            rootEl.querySelectorAll("[data-arq-type]").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    countType = btn.dataset.arqType;
-                    renderWorkspace();
-                });
-            });
-
-            rootEl.querySelector("[data-arq-reset-denom]")?.addEventListener("click", () => {
-                const hasCounted = denomState.some(d => Number(d.quantity || 0) > 0);
-                if (!hasCounted) return;
+            on("[data-arq-reset]", "click", () => {
+                if (!denoms.some(d => Number(d.quantity || 0) > 0)) return;
                 frappe.confirm(
                     "¿Deseas reiniciar a cero todas las cantidades contadas de billetes y monedas?",
-                    () => {
-                        denomState.forEach(d => { d.quantity = 0; });
-                        renderWorkspace();
-                    }
+                    () => { denoms.forEach(d => { d.quantity = 0; }); render(); }
                 );
             });
-
-            rootEl.querySelectorAll("[data-denom-dec]").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    const idx = Number(btn.dataset.denomDec);
-                    denomState[idx].quantity = Math.max(0, denomState[idx].quantity - 1);
-                    const inp = rootEl.querySelector(`[data-denom-qty="${idx}"]`);
-                    if (inp) inp.value = denomState[idx].quantity;
-                    updateLiveDom();
-                });
+            on("[data-arq-detail]", "input", el => {
+                const row = details[activeTab][Number(el.dataset.arqRow)];
+                row[el.dataset.arqDetail] = el.dataset.arqDetail === "amount" ? toNumber(el.value) : el.value;
+                refreshTotals();
             });
-
-            rootEl.querySelectorAll("[data-denom-inc]").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    const idx = Number(btn.dataset.denomInc);
-                    denomState[idx].quantity = Math.max(0, denomState[idx].quantity + 1);
-                    const inp = rootEl.querySelector(`[data-denom-qty="${idx}"]`);
-                    if (inp) inp.value = denomState[idx].quantity;
-                    updateLiveDom();
-                });
+            on("[data-arq-add-row]", "click", () => { details[activeTab].push({ bank_name: "", reference: "", amount: 0 }); render(); });
+            on("[data-arq-del-row]", "click", el => {
+                const rows = details[activeTab];
+                rows.splice(Number(el.dataset.arqDelRow), 1);
+                if (!rows.length) rows.push({ bank_name: "", reference: "", amount: 0 });
+                render();
             });
-
-            rootEl.querySelectorAll("[data-denom-qty]").forEach(inp => {
-                inp.addEventListener("input", () => {
-                    const idx = Number(inp.dataset.denomQty);
-                    denomState[idx].quantity = Math.max(0, Math.floor(Number(inp.value || 0)));
-                    updateLiveDom();
-                });
+            on("[data-arq-notes]", "input", el => { notes = el.value; });
+            on("[data-arq-new-mv]", "click", () => { showNewMovement = !showNewMovement; showImport = false; render(); });
+            on("[data-arq-import]", "click", () => { showImport = !showImport; showNewMovement = false; render(); });
+            on("[data-arq-import-ok]", "click", () => {
+                rootEl.querySelectorAll("[data-arq-pick]:checked").forEach(box => imported.push(box.dataset.arqPick));
+                showImport = false;
+                render();
             });
-
-            rootEl.querySelectorAll("[data-arq-add-detail]").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    const mop = btn.dataset.arqAddDetail;
-                    if (!methodDetails[mop]) methodDetails[mop] = [];
-                    methodDetails[mop].push({ pos_terminal: "", bank_name: "", reference: "", amount: 0 });
-                    renderWorkspace();
-                });
+            on("[data-arq-mv-save]", "click", saveMovement);
+            on("[data-reprint]", "click", el => {
+                const formats = snapshot.print_formats || {};
+                this.openPosaPrintView("Restaurant Cash Count", el.dataset.reprint, formats[el.dataset.fmt], this.getActivePosProfileObj().letter_head);
             });
-
-            rootEl.querySelectorAll("[data-arq-det-field]").forEach(inp => {
-                inp.addEventListener("input", () => {
-                    const mop = inp.dataset.arqDetMop;
-                    const idx = Number(inp.dataset.arqDetIdx);
-                    const field = inp.dataset.arqDetField;
-                    const row = methodDetails[mop]?.[idx];
-                    if (!row) return;
-                    if (field === "amount") {
-                        row.amount = Math.max(0, Number(inp.value || 0));
-                        updateLiveDom();
-                    } else {
-                        row[field] = inp.value;
-                    }
-                });
-            });
-
-            rootEl.querySelectorAll("[data-arq-del-mop]").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    const mop = btn.dataset.arqDelMop;
-                    const idx = Number(btn.dataset.arqDelIdx);
-                    const rows = methodDetails[mop];
-                    if (!rows) return;
-                    if (rows.length > 1) {
-                        rows.splice(idx, 1);
-                    } else {
-                        rows[0] = { pos_terminal: "", bank_name: "", reference: "", amount: 0 };
-                    }
-                    renderWorkspace();
-                });
-            });
-
-            rootEl.querySelector("[data-arq-notes]")?.addEventListener("input", (e) => {
-                notesText = e.target.value;
-            });
-
-            rootEl.querySelectorAll("[data-reprint-id]").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    const prof = this.getActivePosProfileObj();
-                    const fmt = btn.dataset.reprintFmt === "ticket"
-                        ? (snapshot.print_formats?.ticket || "Arqueo de Caja - Ticket 80mm")
-                        : (snapshot.print_formats?.letter || "Arqueo de Caja - Carta");
-                    this.openPosaPrintView("Restaurant Cash Count", btn.dataset.reprintId, fmt, prof.letter_head);
-                });
-            });
-
-            const arqMvAddBtn = rootEl.querySelector("[data-arq-mv-add]");
-            arqMvAddBtn?.addEventListener("click", async () => {
-                if (arqMvAddBtn.disabled) return;
-                const typeTx = rootEl.querySelector("[data-arq-mv-type]")?.value || "Retiro";
-                const amt = Number(rootEl.querySelector("[data-arq-mv-amount]")?.value || 0);
-                const note = (rootEl.querySelector("[data-arq-mv-note]")?.value || "").trim();
-                if (!(amt > 0)) {
-                    frappe.show_alert({ message: "Ingresa un monto mayor que cero para el movimiento.", indicator: "orange" });
-                    return;
-                }
-                if (!note) {
-                    frappe.show_alert({ message: "Ingresa el motivo o descripción del ingreso/egreso.", indicator: "orange" });
-                    return;
-                }
-                const prevText = arqMvAddBtn.textContent;
-                arqMvAddBtn.disabled = true;
-                arqMvAddBtn.textContent = "Guardando…";
-                try {
-                    const mvRes = await frappe.call({
-                        method: "restaurant.cash.cash_count.register_cash_count_movement",
-                        args: {
-                            type_transaction: typeTx,
-                            amount: amt,
-                            note,
-                            pos_opening_shift: snapshot.pos_opening_shift,
-                        },
-                        freeze: true,
-                        freeze_message: "Registrando movimiento de efectivo...",
-                    });
-                    if (mvRes.message) {
-                        snapshot = mvRes.message;
-                        (snapshot.payment_methods || []).forEach(m => {
-                            if (!Number(m.is_cash) && !methodDetails[m.mode_of_payment]) {
-                                methodDetails[m.mode_of_payment] = [
-                                    { pos_terminal: "", bank_name: "", reference: "", amount: 0 },
-                                ];
-                            }
-                        });
-                        frappe.show_alert({ message: `${this.escape(typeTx)} registrado y descontado/sumado en el arqueo.`, indicator: "green" });
-                        renderWorkspace();
-                    }
-                } finally {
-                    if (arqMvAddBtn.isConnected) {
-                        arqMvAddBtn.disabled = false;
-                        arqMvAddBtn.textContent = prevText;
-                    }
-                }
-            });
-
-            const arqSubmitBtn = footerEl.querySelector("[data-arq-submit]");
-            arqSubmitBtn?.addEventListener("click", async () => {
-                if (arqSubmitBtn.disabled) return;
-                arqSubmitBtn.disabled = true;
-                try {
-                    const currentCalc = computeTotals();
-                    const paymentDetailsPayload = [];
-                    currentCalc.methods.forEach(m => {
-                        if (m.isCash) return;
-                        (methodDetails[m.mode_of_payment] || []).forEach(row => {
-                            const amt = Math.max(0, Number(row.amount || 0));
-                            const posTerm = (row.pos_terminal || "").trim();
-                            const bankName = (row.bank_name || "").trim();
-                            const ref = (row.reference || "").trim();
-                            if (amt > 0 || posTerm || bankName || ref) {
-                                paymentDetailsPayload.push({
-                                    mode_of_payment: m.mode_of_payment,
-                                    pos_terminal: posTerm,
-                                    bank_name: bankName,
-                                    reference: ref,
-                                    amount: amt,
-                                });
-                            }
-                        });
-                    });
-                    const payload = {
-                        pos_opening_shift: snapshot.pos_opening_shift,
-                        count_type: countType,
-                        notes: notesText,
-                        denominations: denomState.map(d => ({
-                            denomination_type: d.denomination_type,
-                            unit_value: d.unit_value,
-                            denomination_label: d.denomination_label,
-                            quantity: Math.max(0, Math.floor(Number(d.quantity || 0))),
-                        })),
-                        payment_methods: currentCalc.methods.map(m => ({
-                            mode_of_payment: m.mode_of_payment,
-                            counted_amount: m.counted_amount,
-                        })),
-                        payment_details: paymentDetailsPayload,
-                    };
-
-                    const saveRes = await frappe.call({
-                        method: "restaurant.cash.cash_count.save_and_submit_cash_count",
-                        args: { payload },
-                        freeze: true,
-                        freeze_message: countType === "Arqueo de Cierre"
-                            ? "Validando arqueo y cerrando turno POS..."
-                            : "Guardando y validando arqueo parcial...",
-                    });
-                    if (saveRes.message?.cash_count) {
-                        frappe.show_alert({
-                            message: `Arqueo ${this.escape(saveRes.message.cash_count.name)} guardado (${this.escape(saveRes.message.cash_count.status)}).`,
-                            indicator: "green",
-                        });
-                        renderConfirmedState(saveRes.message);
-                    }
-                } finally {
-                    arqSubmitBtn.disabled = false;
-                }
-            });
-
-            updateLiveDom();
         };
 
-        renderWorkspace();
+        const saveMovement = async (btn) => {
+            const type = rootEl.querySelector("[data-arq-mv-type]").value;
+            const amount = toNumber(rootEl.querySelector("[data-arq-mv-amount]").value);
+            const note = rootEl.querySelector("[data-arq-mv-note]").value.trim();
+            if (!(amount > 0) || !note) {
+                frappe.show_alert({ message: "Escriba el monto y el concepto del movimiento.", indicator: "orange" });
+                return;
+            }
+            btn.disabled = true;
+            try {
+                const before = new Set((snapshot.movements || []).map(mv => mv.name));
+                const res = await frappe.call({
+                    method: "restaurant.cash.cash_count.register_cash_count_movement",
+                    args: { type_transaction: type, amount, note, pos_opening_shift: snapshot.pos_opening_shift },
+                    freeze: true,
+                    freeze_message: "Registrando el movimiento de efectivo...",
+                });
+                if (!res.message) return;
+                snapshot = res.message;
+                (snapshot.movements || []).forEach(mv => { if (!before.has(mv.name)) imported.push(mv.name); });
+                showNewMovement = false;
+                frappe.show_alert({ message: type === "Ingreso" ? "Ingreso registrado." : "Egreso registrado.", indicator: "green" });
+                render();
+            } finally {
+                if (btn.isConnected) btn.disabled = false;
+            }
+        };
+
+        const save = async () => {
+            const calc = totals();
+            const paymentDetails = [];
+            for (const m of methods().filter(row => !Number(row.is_cash))) {
+                for (const row of details[m.mode_of_payment] || []) {
+                    const amount = toNumber(row.amount);
+                    if (!amount && !row.reference && !row.bank_name) continue;
+                    if (amount && banks.length && !row.bank_name) {
+                        frappe.show_alert({ message: `Seleccione el banco en ${this.escape(m.mode_of_payment)}.`, indicator: "orange" });
+                        activeTab = m.mode_of_payment;
+                        render();
+                        return;
+                    }
+                    paymentDetails.push({ mode_of_payment: m.mode_of_payment, bank_name: row.bank_name, reference: row.reference.trim(), amount });
+                }
+            }
+            const payload = {
+                pos_opening_shift: snapshot.pos_opening_shift,
+                count_type: countType,
+                notes,
+                counted_opening_amount: fund,
+                denominations: denoms.map(d => ({
+                    denomination_type: d.denomination_type,
+                    unit_value: d.unit_value,
+                    denomination_label: d.denomination_label,
+                    quantity: d.quantity,
+                })),
+                payment_methods: methods().map(m => ({ mode_of_payment: m.mode_of_payment, counted_amount: calc.counted[m.mode_of_payment] })),
+                payment_details: paymentDetails,
+            };
+            const submit = async () => {
+                const res = await frappe.call({
+                    method: "restaurant.cash.cash_count.save_and_submit_cash_count",
+                    args: { payload },
+                    freeze: true,
+                    freeze_message: countType === "Arqueo de Cierre" ? "Grabando el arqueo y cerrando el turno..." : "Grabando el arqueo...",
+                });
+                if (!res.message?.cash_count) return;
+                saved = res.message.cash_count;
+                frappe.show_alert({ message: `Arqueo ${this.escape(saved.name)} grabado: ${this.escape(saved.status)}.`, indicator: saved.status === "Cuadrado" ? "green" : "orange" });
+                render();
+            };
+            if (countType === "Arqueo de Cierre") {
+                frappe.confirm("¿Grabar el arqueo y cerrar el turno de caja?", submit);
+            } else {
+                await submit();
+            }
+        };
+
+        render();
     }
 });

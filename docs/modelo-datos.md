@@ -1557,6 +1557,7 @@ Arqueo de caja de un turno. Documento que se confirma (borrador, confirmado, can
 | `cashier_name` | Nombre del Cajero | Texto | No |
 | `pos_closing_shift` | Cierre de Turno POS Generado | Enlace a `POS Closing Shift` | No |
 | `denominations` | Denominaciones de Efectivo | Tabla hija `Restaurant Cash Count Denomination` | No |
+| `counted_opening_amount` | Fondo de Caja según Cajero | Moneda | No |
 | `cash_bills_total` | Total en Billetes | Moneda | No |
 | `cash_coins_total` | Total en Monedas | Moneda | No |
 | `cash_counted_total` | Total Efectivo Físico Contado | Moneda | No |
@@ -1622,8 +1623,7 @@ Detalle de tarjetas y transferencias del arqueo. Tabla hija de `Restaurant Cash 
 | :--- | :--- | :--- | :---: |
 | `mode_of_payment` | Método de pago | Enlace a `Mode of Payment` | Sí |
 | `detail_kind` | Tipo de detalle | Lista | No |
-| `pos_terminal` | POS | Texto | No |
-| `bank_name` | Nombre del Banco | Texto | No |
+| `bank_name` | Banco (debe existir en Bancos) | Texto | No |
 | `reference` | Referencia | Texto | No |
 | `amount` | Monto | Moneda | No |
 

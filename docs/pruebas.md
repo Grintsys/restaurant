@@ -22,7 +22,8 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | Tickets de movimiento y cierre: importes correctos y monto esperado oculto cuando la caja lo pide | Integración | `test_cash_tickets` (4) |
 | Precuenta corta y detallada: totales guardados, número que no se repite, propina sugerida igual a la que se cobraría, y propina al final de la factura | Integración | `test_precuenta_format` (10) |
 | Formato 4 QR: el enlace usa la clave de Grintsys y el formato de la caja, el QR va dentro del ticket, y no imprime las formas de pago | Integración | `test_invoice_qr_format` (3) |
-| Arqueo y cierre de caja: faltantes y sobrantes, totales que no se pueden manipular y cierre del turno nativo | Integración | `test_restaurant_cash_count` (6), `test_restaurant_cash_denomination` (2) |
+| Cierre de ventas: los totales son la suma de las facturas guardadas, el cambio se descuenta del efectivo, contado y crédito se separan bien, el formato carta imprime las mismas cifras y el cajero de un cierre ciego solo ve su conteo | Integración | `test_closing_report` (5) |
+| Arqueo y cierre de caja: faltantes y sobrantes, totales que no se pueden manipular y cierre del turno nativo | Integración | `test_restaurant_cash_count` (8), `test_restaurant_cash_denomination` (2) |
 
 ### 2.2 Permisos y propiedad del dato
 
@@ -62,6 +63,7 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | El mesero **no ve** el botón de cobrar **desde el navegador** | **Extremo a extremo** | `e2e/tests/permiso-mesero.spec.js` |
 | La cocina marca un pedido y avanza de etapa **desde el navegador** | **Extremo a extremo** | `e2e/tests/cocina.spec.js` |
 | El cajero cierra la caja y el POS avisa las diferencias **desde el navegador** | **Extremo a extremo** | `e2e/tests/cierre-caja.spec.js` |
+| El cajero cuenta su caja (fondo, billetes y un retiro) y solo al grabar ve lo que dice el sistema | **Extremo a extremo** | `e2e/tests/arqueo.spec.js` |
 | El supervisor consulta y descarga los reportes; el mesero no entra **desde el navegador** | **Extremo a extremo** | `e2e/tests/reportes.spec.js` |
 | El mesero abre, edita, envía, traslada una cuenta y pide su precuenta **desde el navegador** | **Extremo a extremo** | `e2e/tests/mesero.spec.js` |
 | El supervisor configura áreas, mesas, cocina y denominaciones **desde el navegador** | **Extremo a extremo** | `e2e/tests/configuracion.spec.js` |
@@ -74,8 +76,8 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | Nivel | Qué prueba | Herramienta | Cantidad al 17/12/2026 |
 | :--- | :--- | :--- | :--- |
 | Unitaria | Una regla aislada, en milisegundos | Node (`node:test`) para la lógica de pantalla; el pipeline las corre desde el 10/12/2026 | 23 |
-| Integración | El caso de uso con la base de datos de prueba: orden, factura nativa, contabilidad e inventario | `FrappeTestCase` | 558 |
-| Extremo a extremo | La app completa en un navegador, como un usuario | Playwright 1.55.1 (`e2e/`) | 36 (ver `e2e/README.md`) |
+| Integración | El caso de uso con la base de datos de prueba: orden, factura nativa, contabilidad e inventario | `FrappeTestCase` | 565 |
+| Extremo a extremo | La app completa en un navegador, como un usuario | Playwright 1.55.1 (`e2e/`) | 37 (ver `e2e/README.md`) |
 
 **Lectura honesta:** la pirámide del proyecto está cargada hacia la integración. Es esperable en un módulo de ERP, porque casi cada regla depende de documentos nativos (factura, impuestos, inventario) que solo existen en la base de datos. Las reglas de cálculo que no tocan la base se irán separando en pruebas unitarias. Las de extremo a extremo son **pocas** frente al total: cubren los flujos completos, los permisos críticos y el uso desde el teléfono.
 
@@ -122,9 +124,9 @@ Prueba unitaria de pantalla: `node restaurant/tests/ui/precuenta_state.cjs`.
 
 ### Última corrida local (17/12/2026)
 
-- **Navegador:** 33 de 33.
+- **Navegador:** 37 de 37.
 - **Pantalla (Node):** 23 de 23.
-- **Módulo:** 558 pruebas, con 15 que no pasan en mi computadora:
+- **Módulo:** 565 pruebas, con 15 que no pasan en mi computadora:
   - 11 de `test_fiscal_numbering`, ya justificadas en [`known_test_failures.txt`](../.github/known_test_failures.txt).
   - 3 de `test_sar_ticket`, porque el CAI del sitio local de pruebas está vencido.
   - 1 de `test_sar_ticket`, porque busca el importe de una factura antigua que en mi sitio local tiene otro valor.

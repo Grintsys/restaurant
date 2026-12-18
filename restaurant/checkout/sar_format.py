@@ -307,6 +307,15 @@ def _get_tax_flag(row):
     return "E" if rates and not any(flt(rate) for rate in rates.values()) else "G"
 
 
+def get_tip_amount(tax_rows):
+    """Voluntary tip of an invoice: its tax rows described as tip (propina) or service charge (servicio)."""
+    return flt(sum(
+        flt(row.get("tax_amount"), 2)
+        for row in (tax_rows or [])
+        if any(word in cstr(row.get("description") or "").lower() for word in ("propina", "servicio"))
+    ), 2)
+
+
 def get_company_heading(company, pos_profile=None, company_address=None):
     """Company name, logo, addresses and contact printed at the top of every ticket."""
     company_doc = frappe.get_doc("Company", company) if company and frappe.db.exists("Company", company) else None
@@ -443,11 +452,7 @@ def get_sar_ticket_context(doc):
             **net_line,
         })
 
-    tip_amount = 0.0
-    for tax_row in (doc.get("taxes") or []):
-        desc = cstr(tax_row.get("description") or "").lower()
-        if "propina" in desc or "servicio" in desc:
-            tip_amount += flt(tax_row.get("tax_amount"), 2)
+    tip_amount = get_tip_amount(doc.get("taxes"))
     consumption_total = flt(flt(doc.get("grand_total")) - tip_amount, 2)
 
     customer_name = cstr(doc.get("customer_name") or doc.get("customer") or "CONSUMIDOR FINAL").strip()

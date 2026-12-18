@@ -339,27 +339,67 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             .map(item => ({ image: item.image, name: item.item_name, price: this.formatDisplayItemPrice(item) }));
     }
 
-    buildCustomerDisplayAd(index = 0) {
+    /* Styles travel with the markup: the second window has no stylesheet. Container queries follow the size of the
+       display itself, so the preview, a monitor, a tablet and a phone use the same rules. */
+    buildCustomerDisplayStyles() {
+        return `<style>
+            .cust-root { container-type: size; height: 100%; overflow: hidden; font-family: sans-serif; color: #0f172a; }
+            .cust-root * { box-sizing: border-box; }
+            .cust-grid { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); height: 100%; background: #f8fafc; }
+            .cust-ad { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: #ffffff; border-right: 1px solid #e2e8f0; }
+            .cust-ad-media { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+            .cust-ad-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+            .cust-ad-media .cust-ad-fill { object-fit: cover; filter: blur(28px); transform: scale(1.15); }
+            .cust-ad-caption { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; background: #0f172a; color: #ffffff; font-size: clamp(16px, 1.9cqw, 34px); font-weight: 800; }
+            .cust-ad-caption span { white-space: nowrap; }
+            .cust-brand { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 6%; text-align: center; font-size: clamp(22px, 3cqw, 48px); font-weight: 800; color: #334155; }
+            .cust-brand img { width: 100%; height: 100%; max-width: 640px; object-fit: contain; }
+            .cust-order { display: flex; flex-direction: column; min-height: 0; height: 100%; padding: clamp(10px, 1.4cqw, 28px); }
+            .cust-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
+            .cust-empty { margin: auto; color: #64748b; font-size: clamp(14px, 1.5cqw, 24px); text-align: center; }
+            .cust-item { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; }
+            .cust-photo { flex: none; width: clamp(38px, 3.2cqw, 64px); aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
+            .cust-initials { display: flex; align-items: center; justify-content: center; background: #e2e8f0; color: #475569; font-weight: 800; }
+            .cust-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+            .cust-name, .cust-amount { font-size: clamp(14px, 1.25cqw, 24px); font-weight: 700; }
+            .cust-amount { font-weight: 800; white-space: nowrap; }
+            .cust-detail { font-size: clamp(12px, 1cqw, 18px); color: #64748b; }
+            .cust-totals { border-top: 1px solid #cbd5e1; padding-top: 10px; font-size: clamp(13px, 1.1cqw, 20px); color: #64748b; }
+            .cust-totals > div { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+            .cust-totals .cust-total { margin: 4px 0 0; font-size: clamp(24px, 2.6cqw, 52px); font-weight: 800; color: #0f172a; }
+            @container (orientation: portrait) {
+                .cust-grid { grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr); }
+                .cust-ad { border-right: 0; border-bottom: 1px solid #e2e8f0; }
+                .cust-ad-caption { font-size: clamp(15px, 3cqw, 32px); padding: 10px 16px; }
+                .cust-brand { font-size: clamp(22px, 5cqw, 52px); padding: 4%; }
+                .cust-order { padding: clamp(10px, 2.4cqw, 28px); }
+                .cust-photo { width: clamp(38px, 6cqw, 72px); }
+                .cust-name, .cust-amount { font-size: clamp(14px, 2.3cqw, 26px); }
+                .cust-detail { font-size: clamp(12px, 1.9cqw, 20px); }
+                .cust-totals { font-size: clamp(13px, 2cqw, 22px); }
+                .cust-totals .cust-total { font-size: clamp(24px, 4.6cqw, 54px); }
+            }
+            @container (max-height: 420px) and (orientation: landscape) {
+                .cust-item { padding: 5px 10px; }
+                .cust-photo { width: 32px; }
+                .cust-totals > div:not(.cust-total) { font-size: 12px; margin-bottom: 0; }
+            }
+        </style>`;
+    }
+
+    buildCustomerDisplayAd(slide) {
         const companyName = this.bootstrap?.company?.name || "LEAF RESTAURANT";
         const logo = this.bootstrap?.company?.company_logo;
-        const slides = this.getCustomerDisplaySlides();
-        const slide = slides[index % (slides.length || 1)];
         if (!slide) {
-            return `
-                <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;">
-                    ${logo ? `<img src="${this.escape(logo)}" alt="" style="max-width:70%;max-height:50vh;object-fit:contain;">` : ""}
-                    <div style="font-size:24px;font-weight:800;color:#334155;">${this.escape(companyName)}</div>
-                </div>
-            `;
+            return `<div class="cust-brand">${logo ? `<img src="${this.escape(logo)}" alt="${this.escape(companyName)}">` : this.escape(companyName)}</div>`;
         }
+        const image = this.escape(slide.image);
         return `
-            <img src="${this.escape(slide.image)}" alt="${this.escape(slide.name || companyName)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${slide.name ? "cover" : "contain"};">
-            ${slide.name ? `
-                <div style="position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 24px;background:rgba(15,23,42,.85);color:#ffffff;">
-                    <strong style="font-size:24px;">${this.escape(slide.name)}</strong>
-                    <span style="font-size:24px;font-weight:800;white-space:nowrap;">${slide.price}</span>
-                </div>
-            ` : ""}
+            <div class="cust-ad-media">
+                <img class="cust-ad-fill" src="${image}" alt="" aria-hidden="true">
+                <img src="${image}" alt="${this.escape(slide.name || companyName)}">
+            </div>
+            ${slide.name ? `<div class="cust-ad-caption">${this.escape(slide.name)}<span>${slide.price}</span></div>` : ""}
         `;
     }
 
@@ -367,55 +407,43 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         this.recalculateLocalTotals();
         const ord = this.currentOrder;
         const catalogMap = new Map((this.bootstrap?.items || []).map(i => [i.item_code, i]));
+        const rows = (ord.items || []).map(it => {
+            const img = catalogMap.get(it.item_code)?.image;
+            return `
+                <div class="cust-item">
+                    ${img
+                        ? `<img class="cust-photo" src="${this.escape(img)}" alt="">`
+                        : `<div class="cust-photo cust-initials">${this.escape((it.item_name || "P").slice(0, 2).toUpperCase())}</div>`}
+                    <div class="cust-text">
+                        <div class="cust-name">${this.escape(it.item_name)}</div>
+                        <div class="cust-detail">${it.qty} x ${this.formatMoney(it.rate)} / ${this.escape(it.uom || "Unidades")}</div>
+                        ${it.options_summary ? `<div class="cust-detail"><em>- ${this.escape(it.options_summary)}</em></div>` : ""}
+                    </div>
+                    <div class="cust-amount">${this.formatMoney(it.amount)}</div>
+                </div>
+            `;
+        }).join("");
 
         return `
-            <div style="height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:18px;background:#f8fafc;">
-                <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:12px;">
-                    ${(ord.items || []).length ? ord.items.map(it => {
-        const catItem = catalogMap.get(it.item_code);
-        const img = catItem?.image || "";
-        return `
-                            <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                                <div style="display:flex;align-items:center;gap:10px;">
-                                    ${img ? `<img src="${this.escape(img)}" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:6px;">` : `<div style="width:42px;height:42px;border-radius:6px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-weight:800;color:#475569;">${this.escape((it.item_name || "P").slice(0, 2).toUpperCase())}</div>`}
-                                    <div>
-                                        <div style="font-weight:700;font-size:14px;color:#0f172a;">${this.escape(it.item_name)}</div>
-                                        <div style="font-size:12px;color:#64748b;">${it.qty} x ${this.formatMoney(it.rate)} / ${this.escape(it.uom || "Unidades")}</div>
-                                        ${it.options_summary ? `<div style="font-size:11.5px;color:#475569;font-style:italic;">- ${this.escape(it.options_summary)}</div>` : ""}
-                                    </div>
-                                </div>
-                                <div style="font-weight:800;font-size:14.5px;color:#0f172a;white-space:nowrap;">${this.formatMoney(it.amount)}</div>
-                            </div>
-                        `;
-    }).join("") : `
-                        <div style="flex:1;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:14px;text-align:center;">
-                            Bienvenido. Sus productos aparecerán aquí en tiempo real.
-                        </div>
-                    `}
-                </div>
-                <div style="border-top:1px solid #cbd5e1;padding-top:12px;">
-                    <div style="display:flex;justify-content:space-between;font-size:13.5px;color:#64748b;margin-bottom:4px;">
-                        <span>Subtotal</span>
-                        <span>${this.formatMoney(ord.subtotal)}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;font-size:13.5px;color:#64748b;margin-bottom:8px;">
-                        <span>Impuestos</span>
-                        <span>${this.formatMoney(ord.tax_amount)}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;font-size:28px;font-weight:800;color:#0f172a;">
-                        <span>Total</span>
-                        <span>${this.formatMoney(ord.grand_total)}</span>
-                    </div>
-                </div>
+            <div class="cust-list" data-cust-list>
+                ${rows || '<div class="cust-empty">Bienvenido. Sus productos aparecerán aquí en tiempo real.</div>'}
+            </div>
+            <div class="cust-totals">
+                <div><span>Subtotal</span><span>${this.formatMoney(ord.subtotal)}</span></div>
+                <div><span>Impuestos</span><span>${this.formatMoney(ord.tax_amount)}</span></div>
+                <div class="cust-total"><span>Total</span><span>${this.formatMoney(ord.grand_total)}</span></div>
             </div>
         `;
     }
 
-    buildCustomerDisplayHtml() {
+    buildCustomerDisplayHtml(slide) {
         return `
-            <div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);height:100%;background:#f1f5f9;color:#0f172a;overflow:hidden;font-family:sans-serif;">
-                <div data-cust-ad style="position:relative;overflow:hidden;background:#ffffff;border-right:1px solid #e2e8f0;">${this.buildCustomerDisplayAd()}</div>
-                <div data-cust-order style="min-height:0;">${this.buildCustomerDisplayOrder()}</div>
+            ${this.buildCustomerDisplayStyles()}
+            <div class="cust-root">
+                <div class="cust-grid">
+                    <div class="cust-ad" data-cust-ad>${this.buildCustomerDisplayAd(slide)}</div>
+                    <div class="cust-order" data-cust-order>${this.buildCustomerDisplayOrder()}</div>
+                </div>
             </div>
         `;
     }
@@ -429,11 +457,29 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
     syncCustomerDisplayLive() {
         this.updateCustomerDisplay("[data-cust-order]", () => this.buildCustomerDisplayOrder());
+        this.scrollCustomerDisplayToLastItem();
+    }
+
+    scrollCustomerDisplayToLastItem() {
+        const win = this.customerDisplayWindow;
+        const list = win && !win.closed ? win.document.querySelector("[data-cust-list]") : null;
+        if (list) list.scrollTop = list.scrollHeight;
+    }
+
+    /* The current image stays on screen until the next one has loaded; an image that fails is skipped. */
+    showCustomerDisplaySlide(index) {
+        const slides = this.getCustomerDisplaySlides();
+        if (!slides.length) return;
+        const slide = slides[index % slides.length];
+        const image = new Image();
+        image.onload = () => this.updateCustomerDisplay("[data-cust-ad]", () => this.buildCustomerDisplayAd(slide));
+        image.src = slide.image;
     }
 
     startCustomerDisplaySlides() {
         clearInterval(this._customerDisplayTimer);
         let index = 0;
+        this.showCustomerDisplaySlide(index);
         this._customerDisplayTimer = setInterval(() => {
             if (!this.customerDisplayWindow || this.customerDisplayWindow.closed) {
                 clearInterval(this._customerDisplayTimer);
@@ -441,7 +487,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             }
             if (this.getCustomerDisplaySlides().length < 2) return;
             index += 1;
-            this.updateCustomerDisplay("[data-cust-ad]", () => this.buildCustomerDisplayAd(index));
+            this.showCustomerDisplaySlide(index);
         }, (this.bootstrap?.customer_display?.seconds || 8) * 1000);
     }
 
@@ -449,7 +495,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const companyName = this.bootstrap?.company?.name || "LEAF RESTAURANT";
         const backdrop = this.createModal(
             `Pantalla del cliente · ${this.escape(companyName)}`,
-            `<div style="height:460px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">${this.buildCustomerDisplayHtml()}</div>`,
+            `<div style="height:min(460px, 60vh);border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">${this.buildCustomerDisplayHtml(this.getCustomerDisplaySlides()[0])}</div>`,
             `
                 <button type="button" class="rpos-btn-secondary" data-modal-close>Cerrar vista previa</button>
                 <button type="button" class="rpos-btn-primary" data-cust-disp-popup>Abrir en pantalla secundaria en vivo</button>
@@ -464,8 +510,10 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 return;
             }
             this.customerDisplayWindow = win;
-            win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Pantalla del cliente - ${this.escape(companyName)}</title></head><body style="margin:0;height:100vh;">${this.buildCustomerDisplayHtml()}</body></html>`);
+            win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pantalla del cliente - ${this.escape(companyName)}</title></head><body style="margin:0;height:100dvh;">${this.buildCustomerDisplayHtml()}</body></html>`);
             win.document.close();
+            win.addEventListener("resize", () => this.scrollCustomerDisplayToLastItem());
+            this.scrollCustomerDisplayToLastItem();
             this.startCustomerDisplaySlides();
             backdrop.remove();
         });

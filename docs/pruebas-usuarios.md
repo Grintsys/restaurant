@@ -54,7 +54,7 @@ Comprobar si usuarios operando con roles reales de restaurante (**Mesero** y **C
 
 ## 5. Revisión frente al Módulo 5 realizada el 18/11/2026
 
-**Estado de revisión** ANALYZED. Este complemento registra la revisión realizada en semana 6 y conserva el texto histórico de semana 5. La fuente académica es el PDF del Módulo 5 entregado por Manuel, páginas 1 a 4, 8 a 9 y 12 a 13.
+**Estado de revisión** ANALYZED. Este complemento registra la revisión realizada en semana 6 y conserva el texto histórico de semana 5. La fuente académica es el PDF del Módulo 5 de la plataforma del curso, páginas 1 a 4, 8 a 9 y 12 a 13.
 
 ### 5.1. Correspondencia de requisitos y evidencias
 
@@ -114,9 +114,29 @@ Registro reconstruido el 20/11/2026 a partir de las sesiones y observaciones rec
 
 ### 6.2. Decisión sobre la hipótesis
 
-**Decisión de Manuel (20/11/2026).** La muestra es de 2 participantes, por debajo de los 3 a 5 que pide el curso, y la visión inicial no fijó métrica ni umbral (ver sección 5.2). Con esa limitación, la decisión es:
+**Mi decisión (20/11/2026).** La muestra es de 2 participantes, por debajo de los 3 a 5 que pide el curso, y la visión inicial no fijó métrica ni umbral (ver sección 5.2). Con esa limitación, la decisión es:
 
 - **H1 (coordinar salón, cocina y caja): se ajusta.** El problema existe y los dos participantes usaron el flujo completo, pero dos defectos graves afectan la operación (inventario de combos y actualización en tiempo real de cocina). Se mantiene el *qué* y se corrige el *cómo*.
 - **H2 (integración sobre ERPNext): se sostiene con condiciones.** La facturación, el arqueo y los medios de pago operan sobre los documentos nativos; los combos deben pasar por el mecanismo nativo de inventario.
 
 La siguiente ronda (issue #13) completará de 3 a 5 participantes con la métrica de la sección 5.2.
+
+---
+
+## 7. Estado al 17 de diciembre de 2026
+
+**La muestra sigue siendo de 2 participantes.** El curso pide de 3 a 5 y no logré una sesión más, así que lo declaro como limitación. Además, uno de los dos es responsable de Grintsys y no un cliente del segmento. La métrica y el umbral quedaron escritos después de las sesiones, en [`vision.md`](vision.md#111-hipótesis-con-métrica-y-umbral).
+
+| Ref. | Estado hoy | Evidencia |
+| :--- | :--- | :--- |
+| **S5-P1-01** Combos sin descuento de inventario | **Corregido** | Los componentes salen con la factura y regresan al anularla: `test_combo_stock`, [decisión 003](decisiones/003-componentes-de-combo-en-la-factura.md) |
+| **S5-P1-02** Cocina sin actualización en vivo | **Corregido** | Avisos en tiempo real de Frappe a las pantallas de caja y cocina: `test_kds` y `e2e/tests/cocina.spec.js` |
+| **S5-P1-03** Cortesía de la casa | **Pendiente** | Requiere una definición contable |
+| **S5-P2-01** PIN de supervisor | **Implementado** | Cada autorización queda en la bitácora: `test_audit_log_policy` |
+| **S5-P2-02 a S5-P2-05** Roles, propina, medios de pago y arqueo | **Implementados** | Filas 13 a 21 de la [matriz de permisos](permisos.md) |
+| **S5-P2-06** Factura por WhatsApp | **Parcial** | Abre el mensaje con el enlace; quien cobra lo envía |
+| **S5-P2-07** Fondo por inactividad | **Implementado** | Hoy se configura en el Perfil de POS de cada caja |
+
+Las menciones a `Restaurant Settings` en las secciones anteriores son históricas. Desde el 15/12/2026 esas opciones están en el Perfil de POS ([decisión 007](decisiones/007-configuracion-en-el-perfil-de-pos.md)).
+
+**Siguiente paso:** repetir el guion de la sección 2 con 3 a 5 personas de restaurantes, con la métrica fijada antes de empezar.

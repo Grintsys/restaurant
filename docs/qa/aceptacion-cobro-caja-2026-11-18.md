@@ -91,7 +91,7 @@ La matriz se ejecutó en backend con Administrator y datos sintéticos. La acept
 
 ## Corrección autorizada y verificada el 18/11/2026
 
-Manuel autorizó corregir y probar los importes en development.
+Decidí corregir y probar los importes en development.
 
 ### Camino nativo y decisión arquitectónica
 

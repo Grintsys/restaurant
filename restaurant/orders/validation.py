@@ -338,8 +338,8 @@ def _price_lines(doc):
     return sums
 
 
-def _set_totals(doc, sums):
-    """Split ISV 15 % and 18 %, add the tip and set the grand total, with prices that include ISV or not."""
+def order_prices_include_tax(doc):
+    """Whether the menu prices of this order already include ISV, as its till and tax template say."""
     from restaurant.catalog.taxes import are_prices_tax_inclusive, resolve_sales_tax_template
 
     resolved_template = resolve_sales_tax_template(
@@ -348,7 +348,12 @@ def _set_totals(doc, sums):
         customer=getattr(doc, "customer", None),
         raise_if_missing=False,
     )
-    tax_inclusive = are_prices_tax_inclusive(getattr(doc, "pos_profile", None), resolved_template)
+    return are_prices_tax_inclusive(getattr(doc, "pos_profile", None), resolved_template)
+
+
+def _set_totals(doc, sums):
+    """Split ISV 15 % and 18 %, add the tip and set the grand total, with prices that include ISV or not."""
+    tax_inclusive = order_prices_include_tax(doc)
 
     if tax_inclusive:
         # Menu prices include ISV (standard Honduras Tax with included_in_print_rate = 1).

@@ -74,8 +74,8 @@ bench --site test_restaurant run-tests --app restaurant --module restaurant.rest
 Rutas relativas al repositorio independiente `development/frappe-bench/apps/restaurant/`. Los archivos con cambios previos conservan ese trabajo; esta lista no atribuye cambios ajenos a la tarea.
 - `docs/kds-verificacion.md`
 - `docs/kitchen-display.md`
-- `restaurant/kds_setup.py`
-- `restaurant/kds.py`
+- `restaurant/kitchen/kds_setup.py`
+- `restaurant/kitchen/kds.py`
 - `restaurant/pos.py`
 - `restaurant/restaurant/doctype/restaurant_preparation_display_stage/__init__.py`
 - `restaurant/restaurant/doctype/restaurant_preparation_display_stage/restaurant_preparation_display_stage.json`

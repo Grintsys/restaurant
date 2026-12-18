@@ -6,7 +6,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const shiftCode = shift?.pos_profile
             ? String(shift.pos_profile).slice(0, 18)
             : "LNA";
-        const themeLabel = this.darkMode ? "Cambiar al modo claro" : "Cambiar al modo oscuro";
+        const themeLabel = frappe.restaurant_theme.isDark() ? "Cambiar al modo claro" : "Cambiar al modo oscuro";
 
         const existing = document.querySelector(".rpos-modal-backdrop");
         if (existing) existing.remove();
@@ -96,6 +96,15 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         </button>
                         ` : ""}
 
+                        <button type="button" class="rpos-pos-menu-tile" data-menu-tile="install-app">
+                            <span class="rpos-pos-menu-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+                                </svg>
+                            </span>
+                            <span>Instalar aplicación</span>
+                        </button>
+
                         ${!this.getPermissions().is_waiter_only ? `
                         <button type="button" class="rpos-pos-menu-tile is-danger" data-menu-tile="close-register">
                             <span class="rpos-pos-menu-icon" aria-hidden="true">
@@ -121,16 +130,29 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 const tile = btn.dataset.menuTile;
                 backdrop.remove();
                 if (tile === "customer-display") return this.openCustomerDisplayModal();
-                if (tile === "toggle-theme") return this.toggleDarkMode();
+                if (tile === "toggle-theme") return frappe.restaurant_theme.toggleDark();
                 if (tile === "cash-movement") return this.openCashMovementModal();
                 if (tile === "cash-count") return this.openCashCountModal("Arqueo de Cierre");
                 if (tile === "reprint-commands") return this.openReprintCommandsModal();
+                if (tile === "install-app") return this.installPosApp();
                 if (tile === "backend") {
                     frappe.set_route("Workspaces", "Restaurante");
                     return;
                 }
                 if (tile === "close-register") return this.openCloseRegisterModal();
             });
+        });
+    }
+
+    async installPosApp() {
+        const result = await window.LeafRestaurantPwa?.requestInstall();
+        if (result === "accepted" || result === "dismissed") return;
+
+        frappe.msgprint({
+            title: __("Instalar aplicación"),
+            message: result === "installed"
+                ? __("LEAF Restaurante ya está instalado en este navegador.")
+                : __("Abre el menú de Chrome o Edge y busca la opción para instalar LEAF Restaurante. En iPhone o iPad, abre el sitio en Safari y elige Compartir → Agregar a la pantalla de inicio."),
         });
     }
 
@@ -307,109 +329,193 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         this.resetIdleTimer();
     }
 
-    toggleDarkMode() {
-        this.darkMode = !this.darkMode;
-        try {
-            window.localStorage?.setItem("rpos_dark_mode", this.darkMode ? "1" : "0");
-        } catch (e) {
-            // Ignore storage restrictions
-        }
-        this.shell.classList.toggle("is-dark-mode", Boolean(this.darkMode));
-        this.render();
+    getCustomerDisplaySlides() {
+        const display = this.bootstrap?.customer_display || {};
+        if (display.images?.length) return display.images.map(image => ({ image }));
+        if (!display.show_menu) return [];
+        return (this.bootstrap?.items || [])
+            .filter(item => item.image && Number(item.price) > 0)
+            .slice(0, 12)
+            .map(item => ({ image: item.image, name: item.item_name, price: this.formatDisplayItemPrice(item) }));
     }
 
-    buildCustomerDisplayHtml() {
+    /* Styles travel with the markup: the second window has no stylesheet. Container queries follow the size of the
+       display itself, so the preview, a monitor, a tablet and a phone use the same rules. */
+    buildCustomerDisplayStyles() {
+        return `<style>
+            .cust-root { container-type: size; height: 100%; overflow: hidden; font-family: sans-serif; color: #0f172a; }
+            .cust-root * { box-sizing: border-box; }
+            .cust-grid { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); height: 100%; background: #f8fafc; }
+            .cust-ad { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: #ffffff; border-right: 1px solid #e2e8f0; }
+            .cust-ad-media { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+            .cust-ad-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+            .cust-ad-media .cust-ad-fill { object-fit: cover; filter: blur(28px); transform: scale(1.15); }
+            .cust-ad-caption { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; background: #0f172a; color: #ffffff; font-size: clamp(16px, 1.9cqw, 34px); font-weight: 800; }
+            .cust-ad-caption span { white-space: nowrap; }
+            .cust-brand { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 6%; text-align: center; font-size: clamp(22px, 3cqw, 48px); font-weight: 800; color: #334155; }
+            .cust-brand img { width: 100%; height: 100%; max-width: 640px; object-fit: contain; }
+            .cust-order { display: flex; flex-direction: column; min-height: 0; height: 100%; padding: clamp(10px, 1.4cqw, 28px); }
+            .cust-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
+            .cust-empty { margin: auto; color: #64748b; font-size: clamp(14px, 1.5cqw, 24px); text-align: center; }
+            .cust-item { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; }
+            .cust-photo { flex: none; width: clamp(38px, 3.2cqw, 64px); aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
+            .cust-initials { display: flex; align-items: center; justify-content: center; background: #e2e8f0; color: #475569; font-weight: 800; }
+            .cust-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+            .cust-name, .cust-amount { font-size: clamp(14px, 1.25cqw, 24px); font-weight: 700; }
+            .cust-amount { font-weight: 800; white-space: nowrap; }
+            .cust-detail { font-size: clamp(12px, 1cqw, 18px); color: #64748b; }
+            .cust-totals { border-top: 1px solid #cbd5e1; padding-top: 10px; font-size: clamp(13px, 1.1cqw, 20px); color: #64748b; }
+            .cust-totals > div { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+            .cust-totals .cust-total { margin: 4px 0 0; font-size: clamp(24px, 2.6cqw, 52px); font-weight: 800; color: #0f172a; }
+            @container (orientation: portrait) {
+                .cust-grid { grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr); }
+                .cust-ad { border-right: 0; border-bottom: 1px solid #e2e8f0; }
+                .cust-ad-caption { font-size: clamp(15px, 3cqw, 32px); padding: 10px 16px; }
+                .cust-brand { font-size: clamp(22px, 5cqw, 52px); padding: 4%; }
+                .cust-order { padding: clamp(10px, 2.4cqw, 28px); }
+                .cust-photo { width: clamp(38px, 6cqw, 72px); }
+                .cust-name, .cust-amount { font-size: clamp(14px, 2.3cqw, 26px); }
+                .cust-detail { font-size: clamp(12px, 1.9cqw, 20px); }
+                .cust-totals { font-size: clamp(13px, 2cqw, 22px); }
+                .cust-totals .cust-total { font-size: clamp(24px, 4.6cqw, 54px); }
+            }
+            @container (max-height: 420px) and (orientation: landscape) {
+                .cust-item { padding: 5px 10px; }
+                .cust-photo { width: 32px; }
+                .cust-totals > div:not(.cust-total) { font-size: 12px; margin-bottom: 0; }
+            }
+        </style>`;
+    }
+
+    buildCustomerDisplayAd(slide) {
+        const companyName = this.bootstrap?.company?.name || "LEAF RESTAURANT";
+        const logo = this.bootstrap?.company?.company_logo;
+        if (!slide) {
+            return `<div class="cust-brand">${logo ? `<img src="${this.escape(logo)}" alt="${this.escape(companyName)}">` : this.escape(companyName)}</div>`;
+        }
+        const image = this.escape(slide.image);
+        return `
+            <div class="cust-ad-media">
+                <img class="cust-ad-fill" src="${image}" alt="" aria-hidden="true">
+                <img src="${image}" alt="${this.escape(slide.name || companyName)}">
+            </div>
+            ${slide.name ? `<div class="cust-ad-caption">${this.escape(slide.name)}<span>${slide.price}</span></div>` : ""}
+        `;
+    }
+
+    buildCustomerDisplayOrder() {
         this.recalculateLocalTotals();
         const ord = this.currentOrder;
         const catalogMap = new Map((this.bootstrap?.items || []).map(i => [i.item_code, i]));
+        const rows = (ord.items || []).map(it => {
+            const img = catalogMap.get(it.item_code)?.image;
+            return `
+                <div class="cust-item">
+                    ${img
+                        ? `<img class="cust-photo" src="${this.escape(img)}" alt="">`
+                        : `<div class="cust-photo cust-initials">${this.escape((it.item_name || "P").slice(0, 2).toUpperCase())}</div>`}
+                    <div class="cust-text">
+                        <div class="cust-name">${this.escape(it.item_name)}</div>
+                        <div class="cust-detail">${it.qty} x ${this.formatMoney(it.rate)} / ${this.escape(it.uom || "Unidades")}</div>
+                        ${it.options_summary ? `<div class="cust-detail"><em>- ${this.escape(it.options_summary)}</em></div>` : ""}
+                    </div>
+                    <div class="cust-amount">${this.formatMoney(it.amount)}</div>
+                </div>
+            `;
+        }).join("");
 
         return `
-            <div id="rpos-customer-display-box" style="display:grid;grid-template-columns:1fr 1fr;min-height:460px;height:100%;background:#f1f5f9;border-radius:10px;overflow:hidden;border:1px solid #cbd5e1;font-family:sans-serif;">
-                <div style="background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;padding:32px;border-right:1px solid #e2e8f0;">
-                    <div style="width:96px;height:96px;border-radius:50%;border:6px solid #cbd5e1;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#64748b;margin-bottom:14px;">
-                        L
-                    </div>
-                    <div style="font-size:20px;font-weight:800;color:#334155;letter-spacing:0.5px;">${this.escape(this.bootstrap?.company?.name || "LEAF RESTAURANT")}</div>
-                    <div style="position:absolute;bottom:18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 14px;font-size:12px;color:#64748b;">
-                        Con la tecnología de <strong style="color:#2F8500;">LEAF ERP</strong>
-                    </div>
-                </div>
-                <div style="display:flex;flex-direction:column;justify-content:space-between;padding:18px;background:#f8fafc;">
-                    <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:12px;">
-                        ${(ord.items || []).length ? ord.items.map(it => {
-            const catItem = catalogMap.get(it.item_code);
-            const img = catItem?.image || "";
-            return `
-                                <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                                    <div style="display:flex;align-items:center;gap:10px;">
-                                        ${img ? `<img src="${this.escape(img)}" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:6px;">` : `<div style="width:42px;height:42px;border-radius:6px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-weight:800;color:#475569;">${this.escape((it.item_name || "P").slice(0, 2).toUpperCase())}</div>`}
-                                        <div>
-                                            <div style="font-weight:700;font-size:14px;color:#0f172a;">${this.escape(it.item_name)}</div>
-                                            <div style="font-size:12px;color:#64748b;">${it.qty} x ${this.formatMoney(it.rate)} / ${this.escape(it.uom || "Unidades")}</div>
-                                            ${it.options_summary ? `<div style="font-size:11.5px;color:#475569;font-style:italic;">- ${this.escape(it.options_summary)}</div>` : ""}
-                                        </div>
-                                    </div>
-                                    <div style="font-weight:800;font-size:14.5px;color:#0f172a;white-space:nowrap;">${this.formatMoney(it.amount)}</div>
-                                </div>
-                            `;
-        }).join("") : `
-                            <div style="flex:1;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:14px;text-align:center;">
-                                Bienvenido. Sus productos aparecerán aquí en tiempo real.
-                            </div>
-                        `}
-                    </div>
-                    <div style="border-top:1px solid #cbd5e1;padding-top:12px;">
-                        <div style="display:flex;justify-content:space-between;font-size:13.5px;color:#64748b;margin-bottom:4px;">
-                            <span>Subtotal</span>
-                            <span>${this.formatMoney(ord.subtotal)}</span>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;font-size:13.5px;color:#64748b;margin-bottom:8px;">
-                            <span>Impuestos</span>
-                            <span>${this.formatMoney(ord.tax_amount)}</span>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;font-size:28px;font-weight:800;color:#0f172a;">
-                            <span>Total</span>
-                            <span>${this.formatMoney(ord.grand_total)}</span>
-                        </div>
-                    </div>
+            <div class="cust-list" data-cust-list>
+                ${rows || '<div class="cust-empty">Bienvenido. Sus productos aparecerán aquí en tiempo real.</div>'}
+            </div>
+            <div class="cust-totals">
+                <div><span>Subtotal</span><span>${this.formatMoney(ord.subtotal)}</span></div>
+                <div><span>Impuestos</span><span>${this.formatMoney(ord.tax_amount)}</span></div>
+                <div class="cust-total"><span>Total</span><span>${this.formatMoney(ord.grand_total)}</span></div>
+            </div>
+        `;
+    }
+
+    buildCustomerDisplayHtml(slide) {
+        return `
+            ${this.buildCustomerDisplayStyles()}
+            <div class="cust-root">
+                <div class="cust-grid">
+                    <div class="cust-ad" data-cust-ad>${this.buildCustomerDisplayAd(slide)}</div>
+                    <div class="cust-order" data-cust-order>${this.buildCustomerDisplayOrder()}</div>
                 </div>
             </div>
         `;
     }
 
+    updateCustomerDisplay(selector, buildHtml) {
+        const win = this.customerDisplayWindow;
+        if (!win || win.closed) return;
+        const container = win.document.querySelector(selector);
+        if (container) container.innerHTML = buildHtml();
+    }
+
     syncCustomerDisplayLive() {
-        try {
-            if (this.customerDisplayWindow && !this.customerDisplayWindow.closed) {
-                const container = this.customerDisplayWindow.document.getElementById("leaf-live-cust-root");
-                if (container) {
-                    container.innerHTML = this.buildCustomerDisplayHtml();
-                }
+        this.updateCustomerDisplay("[data-cust-order]", () => this.buildCustomerDisplayOrder());
+        this.scrollCustomerDisplayToLastItem();
+    }
+
+    scrollCustomerDisplayToLastItem() {
+        const win = this.customerDisplayWindow;
+        const list = win && !win.closed ? win.document.querySelector("[data-cust-list]") : null;
+        if (list) list.scrollTop = list.scrollHeight;
+    }
+
+    /* The current image stays on screen until the next one has loaded; an image that fails is skipped. */
+    showCustomerDisplaySlide(index) {
+        const slides = this.getCustomerDisplaySlides();
+        if (!slides.length) return;
+        const slide = slides[index % slides.length];
+        const image = new Image();
+        image.onload = () => this.updateCustomerDisplay("[data-cust-ad]", () => this.buildCustomerDisplayAd(slide));
+        image.src = slide.image;
+    }
+
+    startCustomerDisplaySlides() {
+        clearInterval(this._customerDisplayTimer);
+        let index = 0;
+        this.showCustomerDisplaySlide(index);
+        this._customerDisplayTimer = setInterval(() => {
+            if (!this.customerDisplayWindow || this.customerDisplayWindow.closed) {
+                clearInterval(this._customerDisplayTimer);
+                return;
             }
-        } catch (e) {
-            // Ignore cross-window errors
-        }
+            if (this.getCustomerDisplaySlides().length < 2) return;
+            index += 1;
+            this.showCustomerDisplaySlide(index);
+        }, (this.bootstrap?.customer_display?.seconds || 8) * 1000);
     }
 
     openCustomerDisplayModal() {
         const companyName = this.bootstrap?.company?.name || "LEAF RESTAURANT";
         const backdrop = this.createModal(
             `Pantalla del cliente · ${this.escape(companyName)}`,
-            this.buildCustomerDisplayHtml(),
+            `<div style="height:min(460px, 60vh);border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">${this.buildCustomerDisplayHtml(this.getCustomerDisplaySlides()[0])}</div>`,
             `
                 <button type="button" class="rpos-btn-secondary" data-modal-close>Cerrar vista previa</button>
-                <button type="button" class="rpos-btn-primary" data-cust-disp-popup style="background:#714b67;border-color:#714b67;">Abrir en pantalla secundaria en vivo</button>
+                <button type="button" class="rpos-btn-primary" data-cust-disp-popup>Abrir en pantalla secundaria en vivo</button>
             `,
             "920px"
         );
 
         backdrop.querySelector("[data-cust-disp-popup]").addEventListener("click", () => {
             const win = window.open("", "LeafCustomerDisplay", "width=1024,height=680");
-            if (win) {
-                this.customerDisplayWindow = win;
-                win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pantalla del cliente - ${this.escape(companyName)}</title></head><body style="margin:0;height:100vh;background:#f1f5f9;"><div id="leaf-live-cust-root" style="height:100vh;">${this.buildCustomerDisplayHtml()}</div></body></html>`);
-                win.document.close();
-                backdrop.remove();
+            if (!win) {
+                frappe.msgprint("El navegador bloqueó la ventana. Permite las ventanas emergentes de este sitio e inténtalo de nuevo.");
+                return;
             }
+            this.customerDisplayWindow = win;
+            win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pantalla del cliente - ${this.escape(companyName)}</title></head><body style="margin:0;height:100dvh;">${this.buildCustomerDisplayHtml()}</body></html>`);
+            win.document.close();
+            win.addEventListener("resize", () => this.scrollCustomerDisplayToLastItem());
+            this.scrollCustomerDisplayToLastItem();
+            this.startCustomerDisplaySlides();
+            backdrop.remove();
         });
     }
 

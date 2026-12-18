@@ -482,7 +482,7 @@ class LeafRestaurantKDS {
                             <line x1="9" y1="3" x2="9" y2="21"/>
                         </svg>
                     </button>
-                    <button type="button" class="rkds-icon-btn" data-kds-action="toggle-theme" title="Cambiar a modo ${this.isDarkTheme() ? "claro" : "oscuro"}">
+                    <button type="button" class="rkds-icon-btn" data-kds-action="toggle-theme" title="Cambiar a modo ${frappe.restaurant_theme.isDark() ? "claro" : "oscuro"}">
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
                         </svg>
@@ -604,18 +604,6 @@ class LeafRestaurantKDS {
                 </div>
             </aside>
         `;
-    }
-
-    isDarkTheme() {
-        return document.documentElement.getAttribute("data-theme") === "dark";
-    }
-
-    toggleNativeTheme() {
-        // Same switch as the native theme dialog: desk.js applies data-theme-mode, switch_theme saves it.
-        const theme = this.isDarkTheme() ? "Light" : "Dark";
-        document.documentElement.setAttribute("data-theme-mode", theme.toLowerCase());
-        frappe.xcall("frappe.core.doctype.user.user.switch_theme", { theme });
-        window.setTimeout(() => this.render(), 50);
     }
 
     setCardZoom(step) {
@@ -798,7 +786,11 @@ class LeafRestaurantKDS {
             frappe.confirm(`¿Limpiar las ${count} órdenes de esta pantalla? Se retiran de la cocina; las órdenes y sus facturas no cambian.`, () => this.clearTickets(this.orders, false));
             return;
         }
-        if (action === "toggle-theme") {this.toggleNativeTheme(); return;}
+        if (action === "toggle-theme") {
+            frappe.restaurant_theme.toggleDark();
+            window.setTimeout(() => this.render(), 50);
+            return;
+        }
         if (action === "close-kds") {this.stopTimers(); frappe.set_route("Workspaces", "Restaurante"); return;}
         if (action === "toggle-item") {await this.toggleOrderItemStrike(el.dataset.order,el.dataset.itemName,el.closest("[data-card-ticket]")?.dataset.cardTicket); return;}
         if (action === "reset-order" || action === "close-order") {

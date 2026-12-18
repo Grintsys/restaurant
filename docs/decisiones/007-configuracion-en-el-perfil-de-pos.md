@@ -33,4 +33,6 @@ Una misma opción podía tener valores distintos en cada lugar. Además, dos suc
 - La base queda con dos tablas menos (`Restaurant Settings Category` y `Restaurant Settings Payment`).
 - Los perfiles los crea Contabilidad o un administrador; el supervisor solo los edita.
 
-**Evidencia:** `restaurant/pos_settings/config.py`, `restaurant/tests/test_pos_profile_settings.py` (10 pruebas).
+**Evidencia:** `restaurant/pos_settings/config.py`, `restaurant/tests/test_pos_profile_settings.py` (12 pruebas).
+
+**Actualización del 17/12/2026:** la pantalla del cliente siguió esta decisión. Sus opciones son siete campos `restaurant_display_*` del Perfil de POS, sin un formulario nuevo.

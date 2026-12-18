@@ -41,6 +41,7 @@
         "section_break_invoice",
         "sales_invoice",
         "precuenta_printed",
+        "precuenta_number",
         "column_break_fiscal",
         "cai",
         "due_date_cai",
@@ -311,6 +312,14 @@
             "fieldtype": "Check",
             "default": "0",
             "read_only": 1
+        },
+        {
+            "fieldname": "precuenta_number",
+            "label": "Número de precuenta",
+            "fieldtype": "Data",
+            "read_only": 1,
+            "no_copy": 1,
+            "description": "Se asigna al generar la primera precuenta de la orden. No es un número fiscal."
         },
         {
             "fieldname": "column_break_fiscal",

@@ -1,5 +1,5 @@
 {
-  "generado_at": "2026-12-06T11:32:03Z",
+  "generado_at": "2026-12-17T18:55:34Z",
   "motor": "MariaDB",
   "base": "development (Frappe v14)",
   "control_acceso": "servidor",
@@ -8,7 +8,7 @@
   "tablas": [
     {
       "nombre": "tabRestaurant Area",
-      "filas": 27,
+      "filas": 29,
       "columnas": [
         {
           "nombre": "name",
@@ -193,24 +193,12 @@
             "modified"
           ],
           "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
         }
       ],
       "relaciones": [
         {
           "columna": "branch",
           "tabla_referencia": "tabBranch",
-          "columna_referencia": "name"
-        },
-        {
-          "columna": "printer",
-          "tabla_referencia": "tabNetwork Printer Settings",
           "columna_referencia": "name"
         },
         {
@@ -223,7 +211,7 @@
     },
     {
       "nombre": "tabRestaurant Audit Log",
-      "filas": 30,
+      "filas": 117,
       "columnas": [
         {
           "nombre": "name",
@@ -378,9 +366,9 @@
       ],
       "indices": [
         {
-          "nombre": "creation",
+          "nombre": "modified",
           "columnas": [
-            "creation"
+            "modified"
           ],
           "unico": false
         },
@@ -392,23 +380,16 @@
           "unico": false
         },
         {
-          "nombre": "modified",
+          "nombre": "restaurant_order_index",
           "columnas": [
-            "modified"
+            "restaurant_order"
           ],
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "creation",
           "columnas": [
-            "name"
-          ],
-          "unico": true
-        },
-        {
-          "nombre": "restaurant_order_index",
-          "columnas": [
-            "restaurant_order"
+            "creation"
           ],
           "unico": false
         }
@@ -672,20 +653,6 @@
       ],
       "indices": [
         {
-          "nombre": "branch_index",
-          "columnas": [
-            "branch"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "cashier_index",
-          "columnas": [
-            "cashier"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "modified",
           "columnas": [
             "modified"
@@ -707,11 +674,18 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "branch_index",
           "columnas": [
-            "name"
+            "branch"
           ],
-          "unico": true
+          "unico": false
+        },
+        {
+          "nombre": "cashier_index",
+          "columnas": [
+            "cashier"
+          ],
+          "unico": false
         }
       ],
       "relaciones": [
@@ -855,13 +829,6 @@
       ],
       "indices": [
         {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "parent",
           "columnas": [
             "parent"
@@ -869,11 +836,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "modified",
           "columnas": [
-            "name"
+            "modified"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [],
@@ -1006,13 +973,6 @@
       ],
       "indices": [
         {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "parent",
           "columnas": [
             "parent"
@@ -1020,11 +980,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "modified",
           "columnas": [
-            "name"
+            "modified"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [
@@ -1145,13 +1105,6 @@
       ],
       "indices": [
         {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "parent",
           "columnas": [
             "parent"
@@ -1159,11 +1112,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "modified",
           "columnas": [
-            "name"
+            "modified"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [
@@ -1278,13 +1231,6 @@
       ],
       "indices": [
         {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "parent",
           "columnas": [
             "parent"
@@ -1292,11 +1238,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "modified",
           "columnas": [
-            "name"
+            "modified"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [
@@ -1429,13 +1375,6 @@
             "modified"
           ],
           "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
         }
       ],
       "relaciones": [
@@ -1449,7 +1388,7 @@
     },
     {
       "nombre": "tabRestaurant Command",
-      "filas": 2,
+      "filas": 4,
       "columnas": [
         {
           "nombre": "name",
@@ -1570,6 +1509,24 @@
           "tipo": "varchar(140)",
           "pk": false,
           "nulo": true
+        },
+        {
+          "nombre": "printer_name",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
+        },
+        {
+          "nombre": "print_logo",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
+        },
+        {
+          "nombre": "print_recipe",
+          "tipo": "int(1)",
+          "pk": false,
+          "nulo": false
         }
       ],
       "indices": [
@@ -1579,13 +1536,6 @@
             "modified"
           ],
           "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
         }
       ],
       "relaciones": [
@@ -1593,18 +1543,13 @@
           "columna": "branch",
           "tabla_referencia": "tabBranch",
           "columna_referencia": "name"
-        },
-        {
-          "columna": "network_printer",
-          "tabla_referencia": "tabNetwork Printer Settings",
-          "columna_referencia": "name"
         }
       ],
       "politicas_rls": []
     },
     {
       "nombre": "tabRestaurant Command Group",
-      "filas": 2,
+      "filas": 10,
       "columnas": [
         {
           "nombre": "name",
@@ -1675,13 +1620,6 @@
       ],
       "indices": [
         {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "parent",
           "columnas": [
             "parent"
@@ -1689,11 +1627,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "modified",
           "columnas": [
-            "name"
+            "modified"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [
@@ -1707,7 +1645,7 @@
     },
     {
       "nombre": "tabRestaurant Dish Option",
-      "filas": 19,
+      "filas": 23,
       "columnas": [
         {
           "nombre": "name",
@@ -1820,13 +1758,6 @@
       ],
       "indices": [
         {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "parent",
           "columnas": [
             "parent"
@@ -1834,11 +1765,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "modified",
           "columnas": [
-            "name"
+            "modified"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [
@@ -1861,158 +1792,8 @@
       "politicas_rls": []
     },
     {
-      "nombre": "tabRestaurant Gift Card",
-      "filas": 0,
-      "columnas": [
-        {
-          "nombre": "name",
-          "tipo": "varchar(140)",
-          "pk": true,
-          "nulo": false
-        },
-        {
-          "nombre": "creation",
-          "tipo": "datetime(6)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "modified",
-          "tipo": "datetime(6)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "modified_by",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "owner",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "docstatus",
-          "tipo": "int(1)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "idx",
-          "tipo": "int(8)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "card_code",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "company",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "customer",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "initial_amount",
-          "tipo": "decimal(21,9)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "balance",
-          "tipo": "decimal(21,9)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "expiry_date",
-          "tipo": "date",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "enabled",
-          "tipo": "int(1)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "_user_tags",
-          "tipo": "text",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "_comments",
-          "tipo": "text",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "_assign",
-          "tipo": "text",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "_liked_by",
-          "tipo": "text",
-          "pk": false,
-          "nulo": true
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "card_code",
-          "columnas": [
-            "card_code"
-          ],
-          "unico": true
-        },
-        {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
-        }
-      ],
-      "relaciones": [
-        {
-          "columna": "company",
-          "tabla_referencia": "tabCompany",
-          "columna_referencia": "name"
-        },
-        {
-          "columna": "customer",
-          "tabla_referencia": "tabCustomer",
-          "columna_referencia": "name"
-        }
-      ],
-      "politicas_rls": []
-    },
-    {
       "nombre": "tabRestaurant Option Group",
-      "filas": 5,
+      "filas": 7,
       "columnas": [
         {
           "nombre": "name",
@@ -2124,13 +1905,6 @@
             "modified"
           ],
           "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
         }
       ],
       "relaciones": [
@@ -2149,7 +1923,7 @@
     },
     {
       "nombre": "tabRestaurant Order",
-      "filas": 155,
+      "filas": 261,
       "columnas": [
         {
           "nombre": "name",
@@ -2456,16 +2230,15 @@
           "tipo": "varchar(140)",
           "pk": false,
           "nulo": true
+        },
+        {
+          "nombre": "kitchen_send_count",
+          "tipo": "int(11)",
+          "pk": false,
+          "nulo": false
         }
       ],
       "indices": [
-        {
-          "nombre": "branch_index",
-          "columnas": [
-            "branch"
-          ],
-          "unico": false
-        },
         {
           "nombre": "modified",
           "columnas": [
@@ -2474,25 +2247,11 @@
           "unico": false
         },
         {
-          "nombre": "pos_opening_shift_index",
+          "nombre": "status_index",
           "columnas": [
-            "pos_opening_shift"
+            "status"
           ],
           "unico": false
-        },
-        {
-          "nombre": "pos_profile_index",
-          "columnas": [
-            "pos_profile"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
         },
         {
           "nombre": "restaurant_area_index",
@@ -2509,6 +2268,13 @@
           "unico": false
         },
         {
+          "nombre": "branch_index",
+          "columnas": [
+            "branch"
+          ],
+          "unico": false
+        },
+        {
           "nombre": "sales_invoice_index",
           "columnas": [
             "sales_invoice"
@@ -2516,9 +2282,16 @@
           "unico": false
         },
         {
-          "nombre": "status_index",
+          "nombre": "pos_profile_index",
           "columnas": [
-            "status"
+            "pos_profile"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "pos_opening_shift_index",
+          "columnas": [
+            "pos_opening_shift"
           ],
           "unico": false
         }
@@ -2589,7 +2362,7 @@
     },
     {
       "nombre": "tabRestaurant Order Item",
-      "filas": 489,
+      "filas": 633,
       "columnas": [
         {
           "nombre": "name",
@@ -2786,6 +2559,20 @@
       ],
       "indices": [
         {
+          "nombre": "parent",
+          "columnas": [
+            "parent"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "modified",
+          "columnas": [
+            "modified"
+          ],
+          "unico": false
+        },
+        {
           "nombre": "item_code_index",
           "columnas": [
             "item_code"
@@ -2798,27 +2585,6 @@
             "kds_status"
           ],
           "unico": false
-        },
-        {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "parent",
-          "columnas": [
-            "parent"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
         }
       ],
       "relaciones": [
@@ -2973,11 +2739,11 @@
       ],
       "indices": [
         {
-          "nombre": "creation",
+          "nombre": "preset_name",
           "columnas": [
-            "creation"
+            "preset_name"
           ],
-          "unico": false
+          "unico": true
         },
         {
           "nombre": "modified",
@@ -2987,18 +2753,11 @@
           "unico": false
         },
         {
-          "nombre": "preset_name",
+          "nombre": "creation",
           "columnas": [
-            "preset_name"
+            "creation"
           ],
-          "unico": true
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [],
@@ -3006,7 +2765,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation Display",
-      "filas": 1,
+      "filas": 6,
       "columnas": [
         {
           "nombre": "name",
@@ -3113,13 +2872,6 @@
       ],
       "indices": [
         {
-          "nombre": "branch_index",
-          "columnas": [
-            "branch"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "modified",
           "columnas": [
             "modified"
@@ -3127,11 +2879,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "branch_index",
           "columnas": [
-            "name"
+            "branch"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [
@@ -3145,7 +2897,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation Display Stage",
-      "filas": 3,
+      "filas": 18,
       "columnas": [
         {
           "nombre": "name",
@@ -3216,13 +2968,6 @@
       ],
       "indices": [
         {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "parent",
           "columnas": [
             "parent"
@@ -3230,11 +2975,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "modified",
           "columnas": [
-            "name"
+            "modified"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [
@@ -3248,7 +2993,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation Measurement",
-      "filas": 6,
+      "filas": 51,
       "columnas": [
         {
           "nombre": "name",
@@ -3367,6 +3112,13 @@
       ],
       "indices": [
         {
+          "nombre": "ticket_key",
+          "columnas": [
+            "ticket_key"
+          ],
+          "unico": false
+        },
+        {
           "nombre": "completed_at",
           "columnas": [
             "completed_at"
@@ -3377,20 +3129,6 @@
           "nombre": "modified",
           "columnas": [
             "modified"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
-        },
-        {
-          "nombre": "ticket_key",
-          "columnas": [
-            "ticket_key"
           ],
           "unico": false
         }
@@ -3421,7 +3159,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation POS",
-      "filas": 0,
+      "filas": 2,
       "columnas": [
         {
           "nombre": "name",
@@ -3492,13 +3230,6 @@
       ],
       "indices": [
         {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "parent",
           "columnas": [
             "parent"
@@ -3506,11 +3237,11 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
+          "nombre": "modified",
           "columnas": [
-            "name"
+            "modified"
           ],
-          "unico": true
+          "unico": false
         }
       ],
       "relaciones": [
@@ -3524,7 +3255,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation Stage",
-      "filas": 3,
+      "filas": 4,
       "columnas": [
         {
           "nombre": "name",
@@ -3618,13 +3349,6 @@
             "modified"
           ],
           "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
         }
       ],
       "relaciones": [],
@@ -3632,7 +3356,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation Ticket",
-      "filas": 91,
+      "filas": 140,
       "columnas": [
         {
           "nombre": "name",
@@ -3763,13 +3487,6 @@
       ],
       "indices": [
         {
-          "nombre": "creation",
-          "columnas": [
-            "creation"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "modified",
           "columnas": [
             "modified"
@@ -3784,16 +3501,16 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
-        },
-        {
           "nombre": "restaurant_order_index",
           "columnas": [
             "restaurant_order"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "creation",
+          "columnas": [
+            "creation"
           ],
           "unico": false
         }
@@ -3813,226 +3530,8 @@
       "politicas_rls": []
     },
     {
-      "nombre": "tabRestaurant Settings Category",
-      "filas": 0,
-      "columnas": [
-        {
-          "nombre": "name",
-          "tipo": "varchar(140)",
-          "pk": true,
-          "nulo": false
-        },
-        {
-          "nombre": "creation",
-          "tipo": "datetime(6)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "modified",
-          "tipo": "datetime(6)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "modified_by",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "owner",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "docstatus",
-          "tipo": "int(1)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "idx",
-          "tipo": "int(8)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "item_group",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "parent",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "parentfield",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "parenttype",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "parent",
-          "columnas": [
-            "parent"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
-        }
-      ],
-      "relaciones": [
-        {
-          "columna": "item_group",
-          "tabla_referencia": "tabItem Group",
-          "columna_referencia": "name"
-        }
-      ],
-      "politicas_rls": []
-    },
-    {
-      "nombre": "tabRestaurant Settings Payment",
-      "filas": 5,
-      "columnas": [
-        {
-          "nombre": "name",
-          "tipo": "varchar(140)",
-          "pk": true,
-          "nulo": false
-        },
-        {
-          "nombre": "creation",
-          "tipo": "datetime(6)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "modified",
-          "tipo": "datetime(6)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "modified_by",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "owner",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "docstatus",
-          "tipo": "int(1)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "idx",
-          "tipo": "int(8)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "mode_of_payment",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "enabled",
-          "tipo": "int(1)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "is_default",
-          "tipo": "int(1)",
-          "pk": false,
-          "nulo": false
-        },
-        {
-          "nombre": "parent",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "parentfield",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        },
-        {
-          "nombre": "parenttype",
-          "tipo": "varchar(140)",
-          "pk": false,
-          "nulo": true
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "modified",
-          "columnas": [
-            "modified"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "parent",
-          "columnas": [
-            "parent"
-          ],
-          "unico": false
-        },
-        {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
-        }
-      ],
-      "relaciones": [
-        {
-          "columna": "mode_of_payment",
-          "tabla_referencia": "tabMode of Payment",
-          "columna_referencia": "name"
-        }
-      ],
-      "politicas_rls": []
-    },
-    {
       "nombre": "tabRestaurant Table",
-      "filas": 21,
+      "filas": 29,
       "columnas": [
         {
           "nombre": "name",
@@ -4157,13 +3656,6 @@
       ],
       "indices": [
         {
-          "nombre": "branch_index",
-          "columnas": [
-            "branch"
-          ],
-          "unico": false
-        },
-        {
           "nombre": "modified",
           "columnas": [
             "modified"
@@ -4171,16 +3663,16 @@
           "unico": false
         },
         {
-          "nombre": "PRIMARY",
-          "columnas": [
-            "name"
-          ],
-          "unico": true
-        },
-        {
           "nombre": "restaurant_area_index",
           "columnas": [
             "restaurant_area"
+          ],
+          "unico": false
+        },
+        {
+          "nombre": "branch_index",
+          "columnas": [
+            "branch"
           ],
           "unico": false
         },

@@ -525,7 +525,7 @@ def _check_payments_cover_total(si, prof_doc, company, grand_total):
 
 def _serialize_invoice(si, doc, prof_doc):
     """The invoice data the POS needs to print the SAR ticket."""
-    from restaurant.checkout.sar_format import format_lempiras_in_words
+    from restaurant.checkout.sar_format import DEFAULT_INVOICE_FORMAT, format_lempiras_in_words
 
     return {
         "name": si.name,
@@ -545,7 +545,7 @@ def _serialize_invoice(si, doc, prof_doc):
         "due_date_cai": cstr(si.due_date_cai),
         "authorized_range": cstr(si.get("authorized_range")),
         "prefix": cstr(si.get("naming_series")) or prof_doc.prefix,
-        "print_format": (prof_doc.print_format if prof_doc and prof_doc.print_format else "Ticket"),
+        "print_format": (prof_doc and prof_doc.print_format) or DEFAULT_INVOICE_FORMAT,
         "net_total": flt(si.net_total, 2),
         "discount_amount": flt(si.get("discount_amount"), 2),
         "taxed_amount_15": flt(si.get("taxed_amount_15"), 2),

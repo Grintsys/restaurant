@@ -36,12 +36,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
                 ${(data.movements || []).length ? `
                     <div style="margin-top:10px;">
-                        <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:4px;">
+                        <div style="font-size:12px;font-weight:700;color:var(--rpos-muted, #475569);margin-bottom:4px;">
                             Movimientos del turno (${this.escape(shift.name)}) · Neto: ${this.formatMoney(data.net_cash_movement)}
                         </div>
-                        <div style="max-height:140px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:6px;" data-cm-list>
+                        <div style="max-height:140px;overflow-y:auto;border:1px solid var(--rpos-line, #e2e8f0);border-radius:6px;" data-cm-list>
                             ${data.movements.map(m => `
-                                <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-bottom:1px solid var(--rpos-line, #f1f5f9);font-size:12px;">
                                     <div>
                                         <span style="font-weight:700;color:${m.type_transaction === "Ingreso" ? "#16a34a" : "#dc2626"};">${this.escape(m.type_transaction)}</span>
                                         <span> · ${this.escape(m.note)}</span>
@@ -102,7 +102,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     indicator: "green",
                 });
                 const prof = this.getActivePosProfileObj();
-                const fmt = prof.print_format_for_online || prof.cash_movements_format;
+                const fmt = prof.cash_movements_format;
                 if (createdName && fmt) {
                     this.openPosaPrintView("Retiro de efectivo", createdName, fmt, prof.letter_head);
                 }
@@ -125,20 +125,20 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const backdrop = this.createModal(
             "Reimprimir Comandas Emitidas",
             `
-                <p style="color:#475569;font-size:13px;margin-top:0;">
+                <p style="color:var(--rpos-muted, #475569);font-size:13px;margin-top:0;">
                     Selecciona una comanda ya emitida para volver a imprimir su ticket de cocina o barra:
                 </p>
-                <div style="max-height:360px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;">
+                <div style="max-height:360px;overflow-y:auto;border:1px solid var(--rpos-line, #e2e8f0);border-radius:8px;">
                     ${commands.length ? commands.map(cmd => `
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #f1f5f9;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--rpos-line, #f1f5f9);">
                             <div>
-                                <div style="font-weight:700;font-size:13.5px;color:#0f172a;">
+                                <div style="font-weight:700;font-size:13.5px;color:var(--rpos-text, #0f172a);">
                                     ${this.escape(cmd.order_name)} ${cmd.table_label ? `· Mesa ${this.escape(cmd.table_label)}` : `· ${this.escape(cmd.service_type)}`}
                                 </div>
-                                <div style="font-size:11.5px;color:#64748b;">
+                                <div style="font-size:11.5px;color:var(--rpos-muted, #64748b);">
                                     ${this.escape(cmd.name)} · Emitida: ${this.escape(String(cmd.sent_to_kitchen_at).slice(0, 19))} · Estaciones: ${this.escape((cmd.stations || []).join(", "))}
                                 </div>
-                                <div style="font-size:12px;color:#334155;margin-top:3px;">
+                                <div style="font-size:12px;color:var(--rpos-text, #334155);margin-top:3px;">
                                     ${(cmd.items || []).map(it => `${it.qty}x ${this.escape(it.item_name)}`).join(", ")}
                                 </div>
                             </div>
@@ -147,7 +147,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             </button>
                         </div>
                     `).join("") : `
-                        <div style="padding:28px;text-align:center;color:#64748b;font-size:13.5px;">
+                        <div style="padding:28px;text-align:center;color:var(--rpos-muted, #64748b);font-size:13.5px;">
                             Aún no hay comandas emitidas para reimprimir.
                         </div>
                     `}
@@ -474,7 +474,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         : "Turno de caja cerrado correctamente",
                     indicator: "green",
                 });
-                const fmt = prof.print_format_for_online || prof.close_pos_format;
+                const fmt = prof.close_pos_format;
                 if (closingDoc && fmt) {
                     this.openPosaPrintView("POS Closing Shift", closingDoc, fmt, prof.letter_head);
                 }
@@ -762,18 +762,18 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             const prof = this.getActivePosProfileObj();
             const badgeStyle =
                 c.status === "Cuadrado"
-                    ? "background:#dcfce7;color:#166534;border:1px solid #86efac;"
+                    ? "background:var(--rpos-tint-green, #dcfce7);color:var(--rpos-ink-green, #166534);border:1px solid #86efac;"
                     : c.status === "Sobrante"
-                        ? "background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;"
-                        : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
+                        ? "background:var(--rpos-tint-blue, #dbeafe);color:var(--rpos-ink-blue, #1e40af);border:1px solid #93c5fd;"
+                        : "background:var(--rpos-tint-red, #fee2e2);color:var(--rpos-ink-red, #991b1b);border:1px solid #fca5a5;";
 
             rootEl.innerHTML = `
                 <div class="rpos-arq-done-box">
                     <div class="rpos-arq-done-badge" style="${badgeStyle}">${this.escape(c.status)} · ${this.escape(c.count_type)}</div>
-                    <h3 style="margin:4px 0 6px;font-size:20px;font-weight:800;color:#0f172a;">
+                    <h3 style="margin:4px 0 6px;font-size:20px;font-weight:800;color:var(--rpos-text, #0f172a);">
                         Arqueo ${this.escape(c.name)} registrado correctamente
                     </h3>
-                    <p style="margin:0 0 14px;color:#475569;font-size:13px;">
+                    <p style="margin:0 0 14px;color:var(--rpos-muted, #475569);font-size:13px;">
                         ${c.pos_closing_shift
                     ? `Turno <strong>${this.escape(c.pos_opening_shift)}</strong> cerrado con comprobante de cierre <strong>${this.escape(c.pos_closing_shift)}</strong>.`
                     : `Arqueo parcial guardado para el turno <strong>${this.escape(c.pos_opening_shift)}</strong>.`}
@@ -808,7 +808,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             `;
 
             footerEl.innerHTML = `
-                <span style="font-size:12px;color:#64748b;">Puedes reimprimir este arqueo en cualquier momento desde el módulo Restaurante.</span>
+                <span style="font-size:12px;color:var(--rpos-muted, #64748b);">Puedes reimprimir este arqueo en cualquier momento desde el módulo Restaurante.</span>
                 <button type="button" class="rpos-posa-btn-success" data-arq-finish>Finalizar</button>
             `;
 
@@ -1010,9 +1010,9 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         <div class="rpos-arq-card">
                             <div class="rpos-arq-card-head">
                                 <h4 class="rpos-arq-card-title"><span class="rpos-arq-step-badge">3</span> Ingresos y Egresos del Turno</h4>
-                                <span style="font-size:11.5px;color:#334155;">
-                                    +<strong style="color:#15803d;">${this.escape(formatCurrency(snapshot.total_income))}</strong> ·
-                                    -<strong style="color:#b91c1c;">${this.escape(formatCurrency(snapshot.total_expense))}</strong>
+                                <span style="font-size:11.5px;color:var(--rpos-text, #334155);">
+                                    +<strong style="color:var(--rpos-ink-green, #15803d);">${this.escape(formatCurrency(snapshot.total_income))}</strong> ·
+                                    -<strong style="color:var(--rpos-ink-red, #b91c1c);">${this.escape(formatCurrency(snapshot.total_expense))}</strong>
                                 </span>
                             </div>
                             <div class="rpos-arq-mv-form">
@@ -1032,13 +1032,13 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                                 ${this.escape(mv.type_transaction)}
                                             </span>
                                             <span>${this.escape(mv.note || "Sin descripción")}</span>
-                                            <span style="color:#64748b;font-size:11px;margin-left:6px;">(${this.escape(mv.name)})</span>
+                                            <span style="color:var(--rpos-muted, #64748b);font-size:11px;margin-left:6px;">(${this.escape(mv.name)})</span>
                                         </div>
                                         <strong style="font-variant-numeric:tabular-nums;color:${mv.type_transaction === "Ingreso" ? "#15803d" : "#b91c1c"};">
                                             ${mv.type_transaction === "Ingreso" ? "+" : "-"}${this.escape(formatCurrency(mv.amount))}
                                         </strong>
                                     </div>
-                                `).join("") : `<div style="font-size:12px;color:#64748b;padding:4px 2px;">No hay ingresos ni retiros registrados en este turno.</div>`}
+                                `).join("") : `<div style="font-size:12px;color:var(--rpos-muted, #64748b);padding:4px 2px;">No hay ingresos ni retiros registrados en este turno.</div>`}
                             </div>
                         </div>
 
@@ -1049,11 +1049,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             <label for="rpos-arq-notes">Observaciones del arqueo</label>
                             <textarea id="rpos-arq-notes" class="rpos-input" rows="2" data-arq-notes placeholder="Observaciones del arqueo (motivo de diferencia, billetes deteriorados, cierre de datafono, etc.)">${this.escape(notesText)}</textarea>
                             ${(snapshot.recent_counts || []).length ? `
-                                <div style="margin-top:8px;font-size:11.5px;color:#475569;">
+                                <div style="margin-top:8px;font-size:11.5px;color:var(--rpos-muted, #475569);">
                                     <strong>Arqueos previos en este turno:</strong>
                                     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;">
                                         ${snapshot.recent_counts.map(rc => `
-                                            <span style="display:inline-flex;align-items:center;gap:6px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:3px 8px;">
+                                            <span style="display:inline-flex;align-items:center;gap:6px;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);border-radius:6px;padding:3px 8px;">
                                                 <strong>${this.escape(rc.name)}</strong> (${this.escape(rc.status)})
                                                 <button type="button" class="rpos-btn rpos-btn-soft" style="padding:2px 6px;font-size:10px;" data-reprint-id="${this.escape(rc.name)}" data-reprint-fmt="ticket">Ticket</button>
                                                 <button type="button" class="rpos-btn rpos-btn-soft" style="padding:2px 6px;font-size:10px;" data-reprint-id="${this.escape(rc.name)}" data-reprint-fmt="letter">Carta</button>
@@ -1071,7 +1071,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 ? "Guardar Arqueo y Cerrar Turno"
                 : "Guardar Arqueo Parcial";
             footerEl.innerHTML = `
-                <span style="font-size:12px;color:#475569;">
+                <span style="font-size:12px;color:var(--rpos-muted, #475569);">
                     ${countType === "Arqueo de Cierre"
                     ? "Al guardar se registrará el arqueo y se generará automáticamente el Cierre de Turno POS."
                     : "El arqueo parcial queda guardado y validado sin cerrar el turno actual."}

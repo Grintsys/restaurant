@@ -13,9 +13,9 @@
 >
 > - Ya están implementadas la atención de mesas, las cuentas (`Restaurant Order`), las comandas, el KDS y el cobro con `Sales Invoice`. Lo que aquí aparece como PROPOSED en las secciones 4.3 y 4.4 se construyó con otros nombres y campos.
 > - El 09/12/2026 quité la impresora de las áreas (campo `printer`, enlace a `Network Printer Settings`). Desde entonces cada comanda (`Restaurant Command`) define su propia impresión: en la computadora, en una impresora de red por IP o solo en pantalla, por sucursal (PR #105).
-> - El 15/12/2026 se eliminaron Restaurant Settings y sus dos tablas hijas; la configuración de cada caja está en `POS Profile` ([decisión 007](decisiones/007-configuracion-en-el-perfil-de-pos.md)). Falta regenerar el export.
+> - El 15/12/2026 se eliminaron Restaurant Settings y sus dos tablas hijas; la configuración de cada caja está en `POS Profile` ([decisión 007](decisiones/007-configuracion-en-el-perfil-de-pos.md)).
 > - El 16/12/2026 se agregó `Restaurant Telegram Settings`, un formulario único (Single) sin tabla propia.
-> - El modelo vigente, tomado de la base real, está en [`db-export.json`](db-export.json), y la organización del código en [`arquitectura.md`](arquitectura.md).
+> - El modelo vigente está descrito en la [sección 11](#11-modelo-vigente-al-17-de-diciembre-de-2026) y en [`db-export.json`](db-export.json), regenerado el 17/12/2026 desde la base real; la organización del código en [`arquitectura.md`](arquitectura.md).
 
 ## 1. Propósito y alcance
 
@@ -627,7 +627,7 @@ usar las utilidades del framework.
 ### 5.2 I01 — Restaurant Area: diccionario completo de negocio — VERIFIED
 
 Fuente de esquema: [restaurant_area.json](../restaurant/restaurant/doctype/restaurant_area/restaurant_area.json).
-Fuente de reglas: [location.py](../restaurant/location.py), invocada por el
+Fuente de reglas: [location.py](../restaurant/tables/location.py), invocada por el
 [controller](../restaurant/restaurant/doctype/restaurant_area/restaurant_area.py).
 Los dos Section Break del formulario no crean columnas.
 
@@ -1308,7 +1308,7 @@ internos. Véase [datos-semilla.md](datos-semilla.md) para permisos y recuperaci
 
 ### 8.3 Acceso, búsqueda y paginación — VERIFIED / ANALYZED
 
-[get_locations](../restaurant/location.py) usa frappe.get_list, proyección fija
+[get_locations](../restaurant/tables/location.py) usa frappe.get_list, proyección fija
 y orden `display_order, area_name, name`. Solicita una fila extra para has_next;
 no devuelve un total global. La página muestra 12 por defecto y permite 24/48;
 el servidor acepta 1–50 y rechaza offsets/tamaños inválidos. La búsqueda cubre
@@ -1370,7 +1370,7 @@ Rutas relativas a la raíz de la app restaurant:
 - [Plan de desarrollo](plan.md) y [bitácora de semana 3](bitacora/semana-3.md).
 - [Decisiones y pruebas de ubicaciones](ubicaciones.md).
 - [Restaurant Area](../restaurant/restaurant/doctype/restaurant_area/restaurant_area.json) y [controller](../restaurant/restaurant/doctype/restaurant_area/restaurant_area.py).
-- [API y validación](../restaurant/location.py), [permisos](../restaurant/setup.py) y [hooks](../restaurant/hooks.py).
+- [API y validación](../restaurant/tables/location.py), [permisos](../restaurant/setup.py) y [hooks](../restaurant/hooks.py).
 - [Semilla](../restaurant/demo_data.py) y [pruebas](../restaurant/tests/test_demo_data.py).
 - [Pruebas de área](../restaurant/restaurant/doctype/restaurant_area/test_restaurant_area.py) y [listado](../restaurant/restaurant/doctype/restaurant_area/test_restaurant_area_list.py).
 
@@ -1392,3 +1392,501 @@ Rutas relativas al Bench, **fuentes externas a este repositorio**:
 **Referencia académica:** instructivo facilitado por el estudiante, *Módulo 3:
 Datos que sostienen el negocio — Proyecto de Graduación Fase 1*. Organiza el
 entregable; sus ejemplos genéricos no se presentan como esquema actual de Leaf.
+
+## 11. Modelo vigente al 17 de diciembre de 2026
+
+Las secciones 1 a 10 son la entrega de la semana 3. Esta sección describe lo que existe hoy. La generé con un script de solo lectura a partir de los DocTypes instalados, para que coincida con el código. El detalle de columnas e índices está en [`db-export.json`](db-export.json).
+
+El módulo tiene **23 entidades propias: 22 tablas y un formulario único** (`Restaurant Telegram Settings`, que Frappe guarda en `tabSingles`). Todo lo demás se enlaza a entidades nativas. De las cinco que propuse en la semana 3, una conserva su nombre, tres cambiaron y una no hizo falta:
+
+| Propuesta de la semana 3 | Lo que construí |
+| :--- | :--- |
+| `Restaurant Table` | `Restaurant Table` |
+| `Restaurant Service` | `Restaurant Order`, con sus platillos en `Restaurant Order Item` |
+| `Restaurant Kitchen Station` | `Restaurant Command`, más la pantalla `Restaurant Preparation Display` |
+| `Restaurant Kitchen Ticket` | `Restaurant Preparation Ticket` |
+| `Restaurant Kitchen Ticket Item` | El estado de cocina vive en `Restaurant Order Item`, sin otra tabla |
+
+### 11.1 Salón, cuentas y catálogo
+
+```mermaid
+erDiagram
+    BRANCH ||--o{ RESTAURANT_AREA : branch
+    EMPLOYEE |o--o{ RESTAURANT_AREA : waiter
+    USER |o--o{ RESTAURANT_AUDIT_LOG : requested_by
+    USER |o--o{ RESTAURANT_AUDIT_LOG : supervisor_user
+    RESTAURANT_ORDER |o--o{ RESTAURANT_AUDIT_LOG : restaurant_order
+    ITEM |o--o{ RESTAURANT_AUDIT_LOG : item_code
+    ITEM |o--o{ RESTAURANT_DISH_OPTION : item_code
+    ITEM |o--o{ RESTAURANT_DISH_OPTION : replaces_item
+    UOM |o--o{ RESTAURANT_DISH_OPTION : uom
+    ITEM ||--o{ RESTAURANT_OPTION_GROUP : main_item
+    CURRENCY ||--o{ RESTAURANT_OPTION_GROUP : currency
+    RESTAURANT_OPTION_GROUP ||--o{ RESTAURANT_DISH_OPTION : options
+    RESTAURANT_AREA |o--o{ RESTAURANT_ORDER : restaurant_area
+    RESTAURANT_TABLE |o--o{ RESTAURANT_ORDER : restaurant_table
+    BRANCH |o--o{ RESTAURANT_ORDER : branch
+    CUSTOMER ||--o{ RESTAURANT_ORDER : customer
+    EMPLOYEE |o--o{ RESTAURANT_ORDER : waiter
+    RESTAURANT_ORDER ||--o{ RESTAURANT_ORDER_ITEM : items
+    SALES_INVOICE |o--o{ RESTAURANT_ORDER : sales_invoice
+    POS_PROFILE |o--o{ RESTAURANT_ORDER : pos_profile
+    POS_OPENING_SHIFT |o--o{ RESTAURANT_ORDER : pos_opening_shift
+    USER |o--o{ RESTAURANT_ORDER : cashier
+    COMPANY |o--o{ RESTAURANT_ORDER : company
+    CURRENCY |o--o{ RESTAURANT_ORDER : currency
+    PRICE_LIST |o--o{ RESTAURANT_ORDER : selling_price_list
+    ITEM ||--o{ RESTAURANT_ORDER_ITEM : item_code
+    ITEM_GROUP |o--o{ RESTAURANT_ORDER_ITEM : item_group
+    UOM |o--o{ RESTAURANT_ORDER_ITEM : uom
+    RESTAURANT_AREA ||--o{ RESTAURANT_TABLE : restaurant_area
+    BRANCH |o--o{ RESTAURANT_TABLE : branch
+```
+
+### 11.2 Cocina
+
+```mermaid
+erDiagram
+    BRANCH ||--o{ RESTAURANT_COMMAND : branch
+    RESTAURANT_COMMAND ||--o{ RESTAURANT_COMMAND_GROUP : groups
+    ITEM_GROUP ||--o{ RESTAURANT_COMMAND_GROUP : item_group
+    BRANCH |o--o{ RESTAURANT_PREPARATION_DISPLAY : branch
+    RESTAURANT_PREPARATION_DISPLAY ||--o{ RESTAURANT_PREPARATION_POS : pos_profiles
+    RESTAURANT_PREPARATION_DISPLAY ||--o{ RESTAURANT_COMMAND_GROUP : item_groups
+    RESTAURANT_PREPARATION_DISPLAY ||--o{ RESTAURANT_PREPARATION_DISPLAY_STAGE : stages
+    RESTAURANT_PREPARATION_STAGE ||--o{ RESTAURANT_PREPARATION_DISPLAY_STAGE : stage
+    RESTAURANT_ORDER ||--o{ RESTAURANT_PREPARATION_MEASUREMENT : restaurant_order
+    RESTAURANT_PREPARATION_DISPLAY ||--o{ RESTAURANT_PREPARATION_MEASUREMENT : preparation_display
+    COMPANY ||--o{ RESTAURANT_PREPARATION_MEASUREMENT : company
+    BRANCH |o--o{ RESTAURANT_PREPARATION_MEASUREMENT : branch
+    POS_PROFILE ||--o{ RESTAURANT_PREPARATION_POS : pos_profile
+    RESTAURANT_PREPARATION_DISPLAY ||--o{ RESTAURANT_PREPARATION_TICKET : preparation_display
+    RESTAURANT_ORDER ||--o{ RESTAURANT_PREPARATION_TICKET : restaurant_order
+```
+
+### 11.3 Caja
+
+```mermaid
+erDiagram
+    POS_OPENING_SHIFT ||--o{ RESTAURANT_CASH_COUNT : pos_opening_shift
+    POS_PROFILE |o--o{ RESTAURANT_CASH_COUNT : pos_profile
+    COMPANY |o--o{ RESTAURANT_CASH_COUNT : company
+    BRANCH |o--o{ RESTAURANT_CASH_COUNT : branch
+    CURRENCY |o--o{ RESTAURANT_CASH_COUNT : currency
+    USER |o--o{ RESTAURANT_CASH_COUNT : cashier
+    POS_CLOSING_SHIFT |o--o{ RESTAURANT_CASH_COUNT : pos_closing_shift
+    RESTAURANT_CASH_COUNT ||--o{ RESTAURANT_CASH_COUNT_DENOMINATION : denominations
+    RESTAURANT_CASH_COUNT ||--o{ RESTAURANT_CASH_COUNT_METHOD : payment_methods
+    RESTAURANT_CASH_COUNT ||--o{ RESTAURANT_CASH_COUNT_PAYMENT_DETAIL : payment_details
+    RESTAURANT_CASH_COUNT ||--o{ RESTAURANT_CASH_COUNT_MOVEMENT : cash_movements
+    MODE_OF_PAYMENT ||--o{ RESTAURANT_CASH_COUNT_METHOD : mode_of_payment
+    RETIRO_DE_EFECTIVO |o--o{ RESTAURANT_CASH_COUNT_MOVEMENT : cash_movement_ref
+    MODE_OF_PAYMENT ||--o{ RESTAURANT_CASH_COUNT_PAYMENT_DETAIL : mode_of_payment
+    CURRENCY ||--o{ RESTAURANT_CASH_DENOMINATION : currency
+```
+
+### 11.4 Llaves, restricciones y borrado
+
+- **Llave primaria:** la columna `name` de cada tabla. Las tablas hijas se unen a su documento con `parent`, `parenttype` y `parentfield`.
+- **Relaciones:** son campos `Link`. Frappe comprueba que el registro exista al guardar y no deja borrar uno que otro documento usa. MariaDB no tiene llaves foráneas declaradas; es el diseño del framework.
+- **Factura:** la cuenta guarda el enlace a `Sales Invoice`. Los montos fiscales se leen de la factura ([decisión 002](decisiones/002-factura-como-fuente-de-verdad.md)).
+- **Cambios de esquema:** van en el JSON de cada DocType, y los cambios de datos en `restaurant/patches/`. Los dos se aplican con `bench migrate`.
+
+### 11.5 Diccionario
+
+«Sí» en *Obligatorio* significa que el sistema no guarda sin ese dato.
+
+
+#### Restaurant Area
+
+Área o salón de una sucursal. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `area_name` | Nombre del área | Texto, único | Sí |
+| `branch` | Sucursal | Enlace a `Branch` | Sí |
+| `display_order` | Orden de visualización | Entero | No |
+| `capacity` | Capacidad estimada | Entero | Sí |
+| `status` | Estado | Lista | Sí |
+| `description` | Descripción | Texto corto | No |
+| `image` | Imagen del piso | Imagen | No |
+| `icon` | Icono | Lista | Sí |
+| `waiter` | Mesero responsable | Enlace a `Employee` | No |
+| `allow_open_accounts` | Permite apertura de cuentas | Casilla | No |
+| `color` | Color de referencia | Color | No |
+| `notes` | Observaciones | Texto corto | No |
+| `floor_background` | Fondo del piso | Lista | Sí |
+| `layout_json` | Diseño del mapa | Texto largo | No |
+
+#### Restaurant Audit Log
+
+Bitácora de acciones delicadas: quién, qué y cuándo. No se edita. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `event_time` | Fecha y hora | Fecha y hora | Sí |
+| `operation_id` | Identificador de operación | Texto | No |
+| `action` | Operación | Texto | Sí |
+| `result` | Resultado | Lista | No |
+| `requested_by` | Usuario solicitante | Enlace a `User` | No |
+| `supervisor_user` | Supervisor autorizador | Enlace a `User` | No |
+| `restaurant_order` | Cuenta u orden | Enlace a `Restaurant Order` | No |
+| `item_code` | Producto | Enlace a `Item` | No |
+| `item_name` | Nombre del producto | Texto | No |
+| `affected_qty` | Cantidad afectada | Decimal | No |
+| `previous_state` | Estado anterior | Texto | No |
+| `resulting_state` | Estado resultante | Texto | No |
+| `reason` | Motivo | Texto corto | No |
+| `detail` | Detalle | Texto corto | No |
+
+#### Restaurant Cash Count
+
+Arqueo de caja de un turno. Documento que se confirma (borrador, confirmado, cancelado).
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `count_type` | Tipo de Arqueo | Lista | Sí |
+| `status` | Resultado del Arqueo | Lista | No |
+| `posting_date` | Fecha y Hora de Arqueo | Fecha y hora | Sí |
+| `pos_opening_shift` | Turno de Apertura POS | Enlace a `POS Opening Shift` | Sí |
+| `pos_profile` | Perfil POS | Enlace a `POS Profile` | No |
+| `company` | Empresa | Enlace a `Company` | No |
+| `branch` | Sucursal | Enlace a `Branch` | No |
+| `currency` | Moneda | Enlace a `Currency` | No |
+| `cashier` | Usuario Cajero | Enlace a `User` | No |
+| `cashier_name` | Nombre del Cajero | Texto | No |
+| `pos_closing_shift` | Cierre de Turno POS Generado | Enlace a `POS Closing Shift` | No |
+| `denominations` | Denominaciones de Efectivo | Tabla hija `Restaurant Cash Count Denomination` | No |
+| `cash_bills_total` | Total en Billetes | Moneda | No |
+| `cash_coins_total` | Total en Monedas | Moneda | No |
+| `cash_counted_total` | Total Efectivo Físico Contado | Moneda | No |
+| `payment_methods` | Métodos de Pago | Tabla hija `Restaurant Cash Count Method` | No |
+| `payment_details` | Detalle de Tarjetas, Transferencias y Otros | Tabla hija `Restaurant Cash Count Payment Detail` | No |
+| `cash_movements` | Ingresos y Retiros Importados | Tabla hija `Restaurant Cash Count Movement` | No |
+| `total_income` | Total Ingresos Extra | Moneda | No |
+| `total_expense` | Total Egresos / Retiros | Moneda | No |
+| `net_cash_movement` | Movimiento Neto de Efectivo | Moneda | No |
+| `invoice_count` | Cantidad de Facturas | Entero | No |
+| `total_sales` | Total Ventas Facturadas | Moneda | No |
+| `total_expected` | Total Esperado en Sistema | Moneda | No |
+| `total_counted` | Total Contado en Arqueo | Moneda | No |
+| `total_difference` | Diferencia (Sobrante / Faltante) | Moneda | No |
+| `notes` | Notas del Arqueo | Texto corto | No |
+| `amended_from` | Amended From | Enlace a `Restaurant Cash Count` | No |
+
+#### Restaurant Cash Count Denomination
+
+Billetes y monedas contados en un arqueo. Tabla hija de `Restaurant Cash Count`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `denomination_label` | Denominación | Texto | Sí |
+| `denomination_type` | Tipo | Lista | Sí |
+| `unit_value` | Valor unitario | Moneda | Sí |
+| `quantity` | Cantidad | Entero | No |
+| `subtotal` | Subtotal | Moneda | No |
+
+#### Restaurant Cash Count Method
+
+Esperado y contado por forma de pago. Tabla hija de `Restaurant Cash Count`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `mode_of_payment` | Método de pago | Enlace a `Mode of Payment` | Sí |
+| `opening_amount` | Apertura | Moneda | No |
+| `sales_amount` | Ventas | Moneda | No |
+| `income_amount` | Ingresos | Moneda | No |
+| `expense_amount` | Egresos | Moneda | No |
+| `expected_amount` | Monto esperado | Moneda | No |
+| `counted_amount` | Monto contado | Moneda | No |
+| `difference` | Diferencia | Moneda | No |
+| `reference_note` | Referencia / Lote | Texto | No |
+
+#### Restaurant Cash Count Movement
+
+Entradas y salidas de efectivo incluidas en el arqueo. Tabla hija de `Restaurant Cash Count`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `cash_movement_ref` | Movimiento de caja | Enlace a `Retiro de efectivo` | No |
+| `movement_type` | Tipo | Lista | Sí |
+| `amount` | Monto | Moneda | Sí |
+| `note` | Motivo / Descripción | Texto | Sí |
+| `posting_time` | Fecha y hora | Fecha y hora | No |
+
+#### Restaurant Cash Count Payment Detail
+
+Detalle de tarjetas y transferencias del arqueo. Tabla hija de `Restaurant Cash Count`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `mode_of_payment` | Método de pago | Enlace a `Mode of Payment` | Sí |
+| `detail_kind` | Tipo de detalle | Lista | No |
+| `pos_terminal` | POS | Texto | No |
+| `bank_name` | Nombre del Banco | Texto | No |
+| `reference` | Referencia | Texto | No |
+| `amount` | Monto | Moneda | No |
+
+#### Restaurant Cash Denomination
+
+Catálogo de billetes y monedas. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `denomination_label` | Etiqueta | Texto, único | Sí |
+| `currency` | Moneda | Enlace a `Currency` | Sí |
+| `denomination_type` | Tipo | Lista | Sí |
+| `unit_value` | Valor unitario | Moneda | Sí |
+| `sort_order` | Orden de visualización | Entero | No |
+| `enabled` | Habilitado | Casilla | No |
+
+#### Restaurant Command
+
+Estación que recibe comandas y forma en que imprime. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `command_name` | Nombre o descripción de la comanda | Texto | Sí |
+| `branch` | Sucursal | Enlace a `Branch` | Sí |
+| `enabled` | Activa | Casilla | No |
+| `print_mode` | ¿Dónde se imprime? | Lista | Sí |
+| `auto_print_on_send` | Imprimir automáticamente al pulsar Enviar en el POS | Casilla | No |
+| `printer_name` | Nombre de la impresora | Texto | No |
+| `printer_ip` | Dirección IP de la impresora | Texto | No |
+| `printer_port` | Puerto de la impresora | Entero | No |
+| `paper_width_mm` | Ancho de papel térmico | Lista | No |
+| `print_logo` | Imprimir el logo de la empresa | Casilla | No |
+| `print_recipe` | Imprimir los componentes de la receta | Casilla | No |
+| `groups` | Grupos asignados | Tabla hija `Restaurant Command Group` | Sí |
+
+#### Restaurant Command Group
+
+Categorías que atiende una estación o una pantalla. Tabla hija de `Restaurant Command` y `Restaurant Preparation Display`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `item_group` | Grupo | Enlace a `Item Group` | Sí |
+
+#### Restaurant Dish Option
+
+Opción dentro de un grupo, con su precio adicional. Tabla hija de `Restaurant Option Group`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `option_label` | Nombre de la opción | Texto | Sí |
+| `effect` | Efecto | Lista | Sí |
+| `item_code` | Componente seleccionado | Enlace a `Item` | No |
+| `replaces_item` | Componente a sustituir | Enlace a `Item` | No |
+| `qty` | Cantidad | Decimal | No |
+| `uom` | Unidad de medida | Enlace a `UOM` | No |
+| `additional_amount` | Importe adicional | Moneda | No |
+| `is_default` | Seleccionada por defecto | Casilla | No |
+
+#### Restaurant Option Group
+
+Grupo de opciones de un platillo, por ejemplo el término de la carne. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `main_item` | Producto o platillo | Enlace a `Item` | Sí |
+| `group_name` | Nombre del grupo | Texto | Sí |
+| `disabled` | Deshabilitado | Casilla | No |
+| `min_selections` | Mínimo de selecciones | Entero | Sí |
+| `max_selections` | Máximo de selecciones | Entero | Sí |
+| `currency` | Moneda | Enlace a `Currency` | Sí |
+| `options` | Opciones | Tabla hija `Restaurant Dish Option` | Sí |
+
+#### Restaurant Order
+
+Cuenta del cliente, desde que se abre hasta que se factura. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `order_name` | Nombre de la cuenta u orden | Texto | Sí |
+| `status` | Estado | Lista | Sí |
+| `service_type` | Modalidad de servicio | Lista | Sí |
+| `restaurant_area` | Área | Enlace a `Restaurant Area` | No |
+| `restaurant_table` | Mesa | Enlace a `Restaurant Table` | No |
+| `table_label` | Mesa | Texto | No |
+| `branch` | Sucursal | Enlace a `Branch` | No |
+| `guests` | Invitados / Comensales | Entero | No |
+| `customer` | Cliente | Enlace a `Customer` | Sí |
+| `customer_name` | Nombre del cliente | Texto | No |
+| `tax_id` | RTN del cliente | Texto | No |
+| `waiter` | Atendido por (Mesero) | Enlace a `Employee` | No |
+| `waiter_name` | Nombre del mesero | Texto | No |
+| `items` | Detalle de platillos | Tabla hija `Restaurant Order Item` | No |
+| `subtotal` | Subtotal (sin ISV) | Moneda | No |
+| `taxed_amount_15` | Importe gravado 15% | Moneda | No |
+| `isv_15` | ISV 15% | Moneda | No |
+| `taxed_amount_18` | Importe gravado 18% | Moneda | No |
+| `isv_18` | ISV 18% | Moneda | No |
+| `exempt_amount` | Importe exento | Moneda | No |
+| `tax_amount` | Total impuestos (ISV) | Moneda | No |
+| `tip_percentage` | Servicio sugerido / Propina (%) | Decimal | No |
+| `tip_amount` | Monto de servicio / Propina | Moneda | No |
+| `grand_total` | Total general | Moneda | No |
+| `sales_invoice` | Factura de venta (SAR) | Enlace a `Sales Invoice` | No |
+| `precuenta_printed` | Precuenta generada | Casilla | No |
+| `precuenta_number` | Número de precuenta | Texto | No |
+| `cai` | CAI | Texto | No |
+| `due_date_cai` | Fecha límite de emisión CAI | Fecha | No |
+| `pos_profile` | Punto de venta | Enlace a `POS Profile` | No |
+| `pos_opening_shift` | Sesión (Turno de caja) | Enlace a `POS Opening Shift` | No |
+| `cashier` | Cajero | Enlace a `User` | No |
+| `company` | Empresa | Enlace a `Company` | No |
+| `currency` | Moneda | Enlace a `Currency` | No |
+| `selling_price_list` | Lista de precios | Enlace a `Price List` | No |
+| `kds_status` | Estado en cocina (KDS) | Lista | No |
+| `sent_to_kitchen_at` | Enviado a cocina | Fecha y hora | No |
+| `kitchen_send_count` | Envíos a cocina | Entero | No |
+| `scheduled_time` | Tiempo / Hora programada | Texto | No |
+| `customer_note` | Nota para el cliente | Texto corto | No |
+| `reference_note` | Referencia interna | Texto | No |
+
+#### Restaurant Order Item
+
+Platillo de una cuenta, con su estado en cocina. Tabla hija de `Restaurant Order`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `item_code` | Producto o platillo | Enlace a `Item` | Sí |
+| `item_name` | Nombre del platillo | Texto | No |
+| `item_group` | Categoría | Enlace a `Item Group` | No |
+| `qty` | Cantidad | Decimal | Sí |
+| `uom` | Unidad de medida | Enlace a `UOM` | No |
+| `base_rate` | Precio base | Moneda | No |
+| `options_rate` | Adicionales por opciones | Moneda | No |
+| `discount_percentage` | Descuento (%) | Porcentaje | No |
+| `rate` | Precio unitario | Moneda | No |
+| `amount` | Importe | Moneda | No |
+| `tax_rate` | Tasa ISV (%) | Decimal | No |
+| `options_summary` | Detalle de opciones | Texto corto | No |
+| `selected_options_json` | Opciones seleccionadas (JSON) | Código | No |
+| `note` | Nota de cocina | Texto corto | No |
+| `command_station` | Estación de comanda | Texto | No |
+| `kds_status` | Estado en cocina | Lista | No |
+| `is_cancelled` | Cancelado | Casilla | No |
+| `cancelled_qty` | Cantidad cancelada | Decimal | No |
+| `cancellation_reason` | Motivo de cancelación | Texto corto | No |
+| `cancelled_by` | Solicitado por | Texto | No |
+| `cancelled_by_supervisor` | Autorizado por supervisor | Texto | No |
+| `cancelled_at` | Fecha de cancelación | Fecha y hora | No |
+
+#### Restaurant Order Preset
+
+Modalidad de servicio: comer en el local, para llevar o entrega. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `preset_name` | Nombre del ajuste | Texto, único | Sí |
+| `color_bg` | Color de fondo | Color | Sí |
+| `color_border` | Color de borde | Color | Sí |
+| `is_default` | Por defecto | Casilla | No |
+| `enabled` | Habilitado | Casilla | No |
+| `require_customer` | Requerir selección de cliente en POS | Casilla | No |
+| `enable_scheduling` | Habilitar programación de fecha y hora | Casilla | No |
+| `slot_interval_minutes` | Intervalo entre horarios (minutos) | Entero | No |
+| `schedule_start_time` | Hora de inicio de programación (HH:MM) | Texto | No |
+| `schedule_end_time` | Hora de cierre de programación (HH:MM) | Texto | No |
+
+#### Restaurant Preparation Display
+
+Pantalla de cocina (KDS). Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `display_name` | Nombre de la pantalla | Texto | Sí |
+| `description` | Descripción | Texto corto | No |
+| `enabled` | Activa | Casilla | No |
+| `branch` | Sucursal | Enlace a `Branch` | No |
+| `pos_profiles` | Puntos de venta | Tabla hija `Restaurant Preparation POS` | No |
+| `item_groups` | Categorías de producto | Tabla hija `Restaurant Command Group` | No |
+| `stages` | Etapas de preparación | Tabla hija `Restaurant Preparation Display Stage` | Sí |
+| `auto_clear` | Eliminación automática | Casilla | No |
+| `auto_clear_minutes` | Minutos para retirar pedidos | Entero | No |
+
+#### Restaurant Preparation Display Stage
+
+Etapas que muestra una pantalla. Tabla hija de `Restaurant Preparation Display`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `stage` | Etapa | Enlace a `Restaurant Preparation Stage` | Sí |
+
+#### Restaurant Preparation Measurement
+
+Tiempo medido de una tanda de preparación. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `ticket_key` | Identificador del ticket | Texto | Sí |
+| `restaurant_order` | Orden | Enlace a `Restaurant Order` | Sí |
+| `preparation_display` | Pantalla de preparación | Enlace a `Restaurant Preparation Display` | Sí |
+| `company` | Empresa | Enlace a `Company` | Sí |
+| `branch` | Sucursal | Enlace a `Branch` | No |
+| `started_at` | Enviado a cocina | Fecha y hora | Sí |
+| `completed_at` | Completado el | Fecha y hora | No |
+| `abandoned` | Retirado antes de completar | Casilla | No |
+
+#### Restaurant Preparation POS
+
+Cajas cuyos pedidos recibe una pantalla. Tabla hija de `Restaurant Preparation Display`.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `pos_profile` | Punto de venta | Enlace a `POS Profile` | Sí |
+
+#### Restaurant Preparation Stage
+
+Etapa de preparación. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `stage_name` | Nombre de la etapa | Texto | Sí |
+| `color` | Color | Color | Sí |
+| `alert_minutes` | Temporizador de alerta (min) | Entero | No |
+
+#### Restaurant Preparation Ticket
+
+Estado de una cuenta dentro de una pantalla de cocina. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `preparation_display` | Pantalla de preparación | Enlace a `Restaurant Preparation Display` | Sí |
+| `restaurant_order` | Orden | Enlace a `Restaurant Order` | Sí |
+| `stage_index` | Índice de etapa | Entero | No |
+| `completed_items_json` | Platillos marcados por etapa | Texto largo | No |
+| `stages_json` | Etapas del ticket | Texto largo | No |
+| `included_item_names_json` | Identificadores de los platillos incluidos | Texto largo | No |
+| `active_item_names_json` | Identificadores del lote actual | Texto largo | No |
+| `stage_started_at` | Inicio de etapa | Fecha y hora | No |
+| `completed_at` | Completado el | Fecha y hora | No |
+| `cleared_at` | Retirado del monitor el | Fecha y hora | No |
+
+#### Restaurant Table
+
+Mesa, con su posición en el mapa. Documento.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `restaurant_area` | Área | Enlace a `Restaurant Area` | Sí |
+| `branch` | Sucursal | Enlace a `Branch` | No |
+| `table_number` | Número de mesa | Texto | Sí |
+| `seats` | Asientos | Entero | Sí |
+| `shape` | Forma | Lista | Sí |
+| `status` | Estado | Lista | Sí |
+| `display_order` | Orden de visualización | Entero | No |
+| `color` | Color | Color | No |
+| `notes` | Observaciones | Texto corto | No |
+
+#### Restaurant Telegram Settings
+
+Configuración única de las alertas de Telegram. Formulario único.
+
+| Campo | Significado | Tipo | Obligatorio |
+| :--- | :--- | :--- | :---: |
+| `enabled` | Activar alertas de caja | Casilla | No |
+| `bot_token` | Token del bot | Secreto cifrado | No |
+| `chat_id` | Número del chat | Texto | No |
+| `chat_name` | Nombre del chat | Texto | No |

@@ -5,7 +5,7 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    background: #fff;
+    background: var(--rpos-surface, #fff);
 }
 
 .rpos-split-header {
@@ -14,7 +14,7 @@
     align-items: center;
     gap: 12px;
     padding: 8px 12px;
-    border-bottom: 1px solid #dbe1e8;
+    border-bottom: 1px solid var(--rpos-line, #dbe1e8);
 }
 
 .rpos-split-header h2 {
@@ -26,9 +26,9 @@
 
 .rpos-split-header .rpos-btn-secondary {
     padding: 9px 10px;
-    background: #f8fafc;
-    border-color: #cbd5e1;
-    color: #0f172a;
+    background: var(--rpos-soft, #f8fafc);
+    border-color: var(--rpos-line, #cbd5e1);
+    color: var(--rpos-text, #0f172a);
     white-space: nowrap;
 }
 
@@ -41,7 +41,7 @@
 
 .rpos-split-items {
     overflow-y: auto;
-    border-right: 1px solid #e2e8f0;
+    border-right: 1px solid var(--rpos-line, #e2e8f0);
 }
 
 .rpos-split-item,
@@ -63,13 +63,13 @@
 
 .rpos-split-item {
     padding: 16px 20px;
-    border-bottom: 1px solid #eef2f6;
+    border-bottom: 1px solid var(--rpos-line, #eef2f6);
     user-select: none;
     transition: background-color 0.15s ease;
 }
 
 .rpos-split-item.is-selected {
-    background: #e6f2f3;
+    background: var(--rpos-tint-teal, #e6f2f3);
 }
 
 .rpos-split-item-select {
@@ -107,7 +107,7 @@
     flex-direction: column;
     min-width: 0;
     padding: 14px 6px 6px;
-    background: #f8fafc;
+    background: var(--rpos-soft, #f8fafc);
     overflow-y: auto;
 }
 
@@ -137,25 +137,25 @@
     font-size: 19px;
     font-weight: 400;
     letter-spacing: 0;
-    color: #64748b;
+    color: var(--rpos-muted, #64748b);
 }
 
 .rpos-split-count {
     margin-top: 40px;
     padding: 14px 24px;
-    border-top: 1px solid #dbe1e8;
+    border-top: 1px solid var(--rpos-line, #dbe1e8);
     font-size: 18px;
 }
 
 .rpos-split-remaining {
     margin: 0;
-    color: #64748b;
+    color: var(--rpos-muted, #64748b);
     font-size: 13px;
 }
 
 .rpos-split-account-name {
     padding: 12px;
-    color: #475569;
+    color: var(--rpos-muted, #475569);
     font-size: 13px;
 }
 
@@ -164,18 +164,18 @@
     width: 100%;
     margin-top: 6px;
     padding: 10px 12px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--rpos-line, #cbd5e1);
     border-radius: 5px;
-    background: #fff;
-    color: #0f172a;
+    background: var(--rpos-surface, #fff);
+    color: var(--rpos-text, #0f172a);
 }
 
 .rpos-split-actions button {
     min-height: 88px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--rpos-line, #cbd5e1);
     border-radius: 6px;
-    background: #fff;
-    color: #0f172a;
+    background: var(--rpos-surface, #fff);
+    color: var(--rpos-text, #0f172a);
     font-size: 27px;
     font-weight: 600;
 }
@@ -208,25 +208,25 @@
 .rpos-transfer-tabs button {
     flex: 1;
     padding: 12px 10px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--rpos-line, #cbd5e1);
     border-radius: 6px;
-    background: #fff;
+    background: var(--rpos-surface, #fff);
     font-size: 13.5px;
     font-weight: 600;
-    color: #334155;
+    color: var(--rpos-text, #334155);
     cursor: pointer;
     transition: all 0.12s ease;
 }
 
 .rpos-transfer-tabs button:hover {
-    background: #f8fafc;
+    background: var(--rpos-soft, #f8fafc);
     border-color: #94a3b8;
 }
 
 .rpos-transfer-tabs button.is-active {
-    background: #effbe9;
+    background: var(--rpos-tint-green, #effbe9);
     border-color: #369900;
-    color: #1e5a00;
+    color: var(--rpos-ink-green, #1e5a00);
     font-weight: 700;
 }
 
@@ -240,15 +240,15 @@
 }
 
 .rpos-table-status-pill.is-active {
-    background: #effbe9;
-    color: #276700;
+    background: var(--rpos-tint-green, #effbe9);
+    color: var(--rpos-ink-green, #276700);
     border: 1px solid #a4ce87;
 }
 
 .rpos-table-status-pill.is-free {
-    background: #f1f5f9;
-    color: #475569;
-    border: 1px solid #cbd5e1;
+    background: var(--rpos-soft, #f1f5f9);
+    color: var(--rpos-muted, #475569);
+    border: 1px solid var(--rpos-line, #cbd5e1);
 }
 
 .rpos-transfer-destinations {
@@ -265,15 +265,15 @@
     gap: 7px;
     padding: 16px;
     text-align: left;
-    border: 1px solid #dbe1e8;
+    border: 1px solid var(--rpos-line, #dbe1e8);
     border-radius: 7px;
-    background: #f8fafc;
-    color: #0f172a;
+    background: var(--rpos-soft, #f8fafc);
+    color: var(--rpos-text, #0f172a);
 }
 
 .rpos-transfer-destination.is-selected {
     border-color: #0d9488;
-    background: #e6f2f3;
+    background: var(--rpos-tint-teal, #e6f2f3);
 }
 
 .rpos-transfer-destination:disabled {
@@ -284,7 +284,7 @@
 .rpos-transfer-destination span,
 .rpos-transfer-selection {
     font-size: 13px;
-    color: #64748b;
+    color: var(--rpos-muted, #64748b);
 }
 
 @media (max-width: 700px) {

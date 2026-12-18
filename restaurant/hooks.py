@@ -12,7 +12,7 @@ app_include_css = [
 ]
 app_include_js = [
     "/assets/restaurant/js/restaurant_icons.js",
-    "/assets/restaurant/js/restaurant_theme.js?v=20261216.1",
+    "/assets/restaurant/js/restaurant_theme.js?v=20261217.1",
     "/assets/restaurant/js/restaurant_floor.js?v=20261210.1",
     "/assets/restaurant/js/restaurant_list_sidebar.js?v=20261209.4",
     "/assets/restaurant/js/restaurant_report_view.js?v=20261202.2",
@@ -23,6 +23,8 @@ jinja = {
     "methods": [
         "restaurant.checkout.sar_format.get_sar_ticket_context",
         "restaurant.checkout.sar_format.format_lempiras_in_words",
+        "restaurant.checkout.precuenta_format.get_precuenta_context",
+        "restaurant.checkout.invoice_share.get_invoice_qr",
     ]
 }
 
@@ -67,6 +69,7 @@ fixtures = [
                 "POS Profile-restaurant_enable_gift_cards",
                 "POS Profile-restaurant_enable_loyalty_program",
                 "POS Profile-restaurant_receipts_section",
+                "POS Profile-restaurant_precuenta_format",
                 "POS Profile-restaurant_allow_whatsapp_invoice",
                 "POS Profile-restaurant_allow_email_invoice",
                 "POS Profile-restaurant_receipts_column",
@@ -78,6 +81,13 @@ fixtures = [
                 "POS Profile-restaurant_idle_column",
                 "POS Profile-restaurant_idle_wallpaper_background",
                 "POS Profile-restaurant_idle_wallpaper_logo",
+                "POS Profile-restaurant_display_section",
+                "POS Profile-restaurant_display_show_menu",
+                "POS Profile-restaurant_display_seconds",
+                "POS Profile-restaurant_display_column",
+                "POS Profile-restaurant_display_image_1",
+                "POS Profile-restaurant_display_image_2",
+                "POS Profile-restaurant_display_image_3",
                 "Sales Invoice-restaurant_section",
                 "Sales Invoice-restaurant_order",
                 "Sales Invoice-restaurant_order_number",
@@ -120,7 +130,7 @@ doc_events = {
     "POS Profile": {
         "validate": [
             "restaurant.pos_settings.config.validate_profile_editor",
-            "restaurant.pos_settings.config.validate_profile_screen_saver",
+            "restaurant.pos_settings.config.validate_profile_images",
             "restaurant.cash.payment_methods.fill_profile_cash_mode",
             "restaurant.checkout.accounts.validate_pos_profile_tip_account",
             "restaurant.pos_context.validate_pos_profile_branch",

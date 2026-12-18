@@ -1,4 +1,25 @@
 /* Restaurant POS styles, part of restaurant_pos.bundle.scss: screen shell and top bar. */
+/* Dark theme: ERPNext's own variables. In the light theme these are not defined, so each rule keeps its fallback color. */
+[data-theme="dark"] {
+    --rpos-bg: var(--bg-color);
+    --rpos-surface: var(--fg-color);
+    --rpos-soft: var(--control-bg);
+    --rpos-fill: var(--gray-600);
+    --rpos-line: var(--gray-600);
+    --rpos-text: var(--text-color);
+    --rpos-muted: var(--text-light);
+    --rpos-tint-green: #1d3b22;
+    --rpos-tint-teal: #17393a;
+    --rpos-tint-blue: #1b3350;
+    --rpos-tint-red: #4a2023;
+    --rpos-tint-amber: #46340f;
+    --rpos-ink-green: #8fd694;
+    --rpos-ink-teal: #7fd6cc;
+    --rpos-ink-blue: #9ccbff;
+    --rpos-ink-red: #ffa8a8;
+    --rpos-ink-amber: #fbd38d;
+}
+
 /* Scoped styles for the unified LEAF Restaurant POS (/app/restaurant-pos) */
 .rpos-shell {
     position: fixed;
@@ -6,8 +27,8 @@
     z-index: 1030;
     display: flex;
     flex-direction: column;
-    background: #f8fafc;
-    color: #0f172a;
+    background: var(--rpos-bg, #f8fafc);
+    color: var(--rpos-text, #0f172a);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     user-select: none;
     overflow: hidden;
@@ -16,8 +37,8 @@
 /* Top Navigation Bar */
 .rpos-topbar {
     height: 58px;
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
+    background: var(--rpos-surface, #ffffff);
+    border-bottom: 1px solid var(--rpos-line, #e2e8f0);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -35,17 +56,17 @@
 
 .rpos-nav-tabs {
     display: inline-flex;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--rpos-surface, #ffffff);
+    border: 1px solid var(--rpos-line, #cbd5e1);
     border-radius: 6px;
     overflow: hidden;
 }
 
 .rpos-nav-tab {
-    background: #ffffff;
-    color: #0f172a;
+    background: var(--rpos-surface, #ffffff);
+    color: var(--rpos-text, #0f172a);
     border: 1px solid transparent;
-    border-right: 1px solid #e2e8f0;
+    border-right: 1px solid var(--rpos-line, #e2e8f0);
     padding: 8px 18px;
     height: 42px;
     font-size: 15px;
@@ -62,13 +83,13 @@
 }
 
 .rpos-nav-tab:hover {
-    background: #f8fafc;
-    color: #0f172a;
+    background: var(--rpos-soft, #f8fafc);
+    color: var(--rpos-text, #0f172a);
 }
 
 .rpos-nav-tab.is-active {
-    background: #e2f2ef;
-    color: #0f172a;
+    background: var(--rpos-tint-teal, #e2f2ef);
+    color: var(--rpos-text, #0f172a);
     border: 1.5px solid #0d9488;
     border-radius: 5px;
     font-weight: 600;
@@ -82,21 +103,21 @@
     border-radius: 999px;
     font-size: 12.5px;
     font-weight: 600;
-    background: #d0ebff;
-    color: #0f172a;
+    background: var(--rpos-tint-blue, #d0ebff);
+    color: var(--rpos-text, #0f172a);
     border: 1px solid #38bdf8;
     cursor: pointer;
 }
 
 .rpos-service-pill[data-service="Para llevar"] {
-    background: #fef9c3;
-    color: #854d0e;
+    background: var(--rpos-tint-amber, #fef9c3);
+    color: var(--rpos-ink-amber, #854d0e);
     border-color: #facc15;
 }
 
 .rpos-service-pill[data-service="Entrega"] {
-    background: #ffedd5;
-    color: #9a3412;
+    background: var(--rpos-tint-amber, #ffedd5);
+    color: var(--rpos-ink-amber, #9a3412);
     border-color: #fb923c;
 }
 
@@ -123,7 +144,7 @@
     min-width: 0;
     align-items: center;
     gap: 10px;
-    color: #0f172a;
+    color: var(--rpos-text, #0f172a);
 }
 
 .rpos-brand-leaf {
@@ -149,7 +170,7 @@
     font-size: 17px;
     font-weight: 800;
     letter-spacing: 0.045em;
-    color: #0f172a;
+    color: var(--rpos-text, #0f172a);
     line-height: 1;
 }
 
@@ -169,7 +190,7 @@
     font-size: 12px;
     font-weight: 600;
     line-height: 1.2;
-    color: #256b00;
+    color: var(--rpos-ink-green, #256b00);
 }
 
 .rpos-search-box {
@@ -179,10 +200,10 @@
 
 .rpos-search-box input {
     width: 100%;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--rpos-surface, #ffffff);
+    border: 1px solid var(--rpos-line, #cbd5e1);
     border-radius: 6px;
-    color: #0f172a;
+    color: var(--rpos-text, #0f172a);
     padding: 6px 12px 6px 30px;
     font-size: 13px;
 }
@@ -197,7 +218,7 @@
     left: 9px;
     top: 50%;
     transform: translateY(-50%);
-    color: #64748b;
+    color: var(--rpos-muted, #64748b);
     font-size: 13px;
     pointer-events: none;
 }
@@ -206,12 +227,12 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--rpos-surface, #ffffff);
+    border: 1px solid var(--rpos-line, #cbd5e1);
     padding: 4px 10px;
     border-radius: 6px;
     font-size: 12.5px;
-    color: #1e293b;
+    color: var(--rpos-text, #1e293b);
     cursor: pointer;
 }
 
@@ -229,9 +250,9 @@
 }
 
 .rpos-icon-btn {
-    background: #ffffff;
-    color: #334155;
-    border: 1px solid #cbd5e1;
+    background: var(--rpos-surface, #ffffff);
+    color: var(--rpos-text, #334155);
+    border: 1px solid var(--rpos-line, #cbd5e1);
     border-radius: 6px;
     width: 34px;
     height: 34px;
@@ -243,8 +264,8 @@
 }
 
 .rpos-icon-btn:hover {
-    background: #f1f5f9;
-    color: #0f172a;
+    background: var(--rpos-soft, #f1f5f9);
+    color: var(--rpos-text, #0f172a);
 }
 
 .rpos-icon-btn.is-borderless {
@@ -253,7 +274,7 @@
 }
 
 .rpos-icon-btn.is-borderless:hover {
-    background: #f1f5f9;
-    border-color: #e2e8f0;
+    background: var(--rpos-soft, #f1f5f9);
+    border-color: var(--rpos-line, #e2e8f0);
 }
 

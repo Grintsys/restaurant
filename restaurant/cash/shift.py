@@ -15,6 +15,10 @@ from restaurant.pos_context import (
     _resolve_shift_name,
 )
 
+# Printed when the till (POS Profile) has not chosen its own cash formats.
+DEFAULT_MOVEMENT_FORMAT = "Movimiento de Caja 80mm"
+DEFAULT_CLOSING_FORMAT = "Cierre de Caja 80mm"
+
 
 @frappe.whitelist(methods=["POST"])
 def open_pos_shift(pos_profile=None, opening_amount=0, balance_details=None, company=None):

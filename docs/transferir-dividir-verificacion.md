@@ -75,12 +75,12 @@ Los scripts leen el bootstrap/configuración real y aíslan las respuestas opera
 
 Rutas relativas al repositorio `development/frappe-bench/apps/restaurant/`. Los archivos que ya tenían trabajo local conservan esos cambios anteriores.
 
-- `restaurant/order_operations.py`
-- `restaurant/order_kds.py`
+- `restaurant/orders/order_operations.py`
+- `restaurant/kitchen/order_kds.py`
 - `restaurant/pos.py`
-- `restaurant/kds.py`
+- `restaurant/kitchen/kds.py`
 - `restaurant/restaurant/page/restaurant_pos/restaurant_pos.js`
-- `restaurant/restaurant/page/restaurant_pos/restaurant_pos.css`
+- `restaurant/public/css/pos/`
 - `restaurant/restaurant/page/restaurant_kds/restaurant_kds.js`
 - `restaurant/restaurant/doctype/restaurant_preparation_display/restaurant_preparation_display.py`
 - `restaurant/restaurant/doctype/restaurant_preparation_display/test_restaurant_preparation_display.py`

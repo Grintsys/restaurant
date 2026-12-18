@@ -547,20 +547,20 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const backdrop = document.createElement("div");
         backdrop.className = "rpos-modal-backdrop";
         backdrop.innerHTML = `
-            <div class="rpos-modal" style="max-width:430px;border-radius:12px;border:1px solid #e2e8f0;box-shadow:0 20px 45px rgba(15,23,42,0.22);">
+            <div class="rpos-modal" style="max-width:430px;border-radius:12px;border:1px solid var(--rpos-line, #e2e8f0);box-shadow:0 20px 45px rgba(15,23,42,0.22);">
                 <div class="rpos-modal-header" style="border-bottom:none;padding:20px 22px 10px;">
-                    <h3 style="font-size:20px;font-weight:700;color:#0f172a;margin:0;">Definir nombre de la orden</h3>
-                    <button type="button" data-modal-close style="background:transparent;border:none;font-size:24px;line-height:1;color:#64748b;cursor:pointer;padding:2px 6px;">×</button>
+                    <h3 style="font-size:20px;font-weight:700;color:var(--rpos-text, #0f172a);margin:0;">Definir nombre de la orden</h3>
+                    <button type="button" data-modal-close style="background:transparent;border:none;font-size:24px;line-height:1;color:var(--rpos-muted, #64748b);cursor:pointer;padding:2px 6px;">×</button>
                 </div>
                 <div class="rpos-modal-body" style="padding:6px 22px 16px;">
                     <div style="margin-bottom:12px;">
                         <label for="rpos-order-name-inp">Nombre de la orden</label>
-                        <input id="rpos-order-name-inp" type="text" data-order-name-inp maxlength="140" value="${this.escape(initialVal)}" placeholder="Vacío: número de la orden (ej. 00210)" style="font-size:16.5px;font-weight:500;color:#0f172a;background:#ffffff;padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;width:100%;outline:none;">
+                        <input id="rpos-order-name-inp" type="text" data-order-name-inp maxlength="140" value="${this.escape(initialVal)}" placeholder="Vacío: número de la orden (ej. 00210)" style="font-size:16.5px;font-weight:500;color:var(--rpos-text, #0f172a);background:var(--rpos-surface, #ffffff);padding:10px 14px;border:1px solid var(--rpos-line, #cbd5e1);border-radius:8px;width:100%;outline:none;">
                     </div>
                 </div>
-                <div class="rpos-modal-footer" style="border-top:none;background:#ffffff;padding:6px 22px 22px;justify-content:flex-start;gap:10px;">
+                <div class="rpos-modal-footer" style="border-top:none;background:var(--rpos-surface, #ffffff);padding:6px 22px 22px;justify-content:flex-start;gap:10px;">
                     <button type="button" data-order-name-apply style="background:#2F8500;border:1px solid #236600;color:#ffffff;font-size:15.5px;font-weight:700;padding:11px 22px;border-radius:8px;cursor:pointer;">Aplicar</button>
-                    <button type="button" data-modal-close style="background:#f1f5f9;border:1px solid #e2e8f0;color:#1e293b;font-size:15.5px;font-weight:600;padding:11px 22px;border-radius:8px;cursor:pointer;">Descartar</button>
+                    <button type="button" data-modal-close style="background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #e2e8f0);color:var(--rpos-text, #1e293b);font-size:15.5px;font-weight:600;padding:11px 22px;border-radius:8px;cursor:pointer;">Descartar</button>
                 </div>
             </div>
         `;
@@ -656,12 +656,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         backdrop.innerHTML = `
             <div class="rpos-modal" style="max-width:980px;">
                 <div class="rpos-modal-header" style="border-bottom:none;padding:18px 22px 6px;">
-                    <h3 style="font-size:20px;font-weight:700;color:#0f172a;margin:0;">${this.escape(modalTitle)}</h3>
+                    <h3 style="font-size:20px;font-weight:700;color:var(--rpos-text, #0f172a);margin:0;">${this.escape(modalTitle)}</h3>
                     <button type="button" class="rpos-icon-btn" data-modal-close>×</button>
                 </div>
                 <div class="rpos-modal-body" style="padding:12px 22px 18px;">
                     <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;" data-sched-days></div>
-                    <hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0 18px;">
+                    <hr style="border:0;border-top:1px solid var(--rpos-line, #e2e8f0);margin:14px 0 18px;">
                     <div style="min-height:110px;" data-sched-body></div>
                 </div>
                 <div class="rpos-modal-footer" style="justify-content:flex-start;gap:10px;border-top:none;padding:6px 22px 20px;">
@@ -698,7 +698,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
             if (total === 0) {
                 body.innerHTML = `
-                    <div style="background:#fef3c7;border:1px solid #fde68a;color:#92400e;padding:14px 18px;border-radius:7px;font-size:13.5px;font-weight:600;">
+                    <div style="background:var(--rpos-tint-amber, #fef3c7);border:1px solid #fde68a;color:var(--rpos-ink-amber, #92400e);padding:14px 18px;border-radius:7px;font-size:13.5px;font-weight:600;">
                         No hay un espacio disponible para ese día
                     </div>
                 `;
@@ -723,8 +723,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             `;
 
             body.innerHTML = `
-                ${morning.length ? `<div style="font-size:13px;color:#334155;font-weight:600;margin-bottom:8px;">Mañana</div>${renderSlotGrid(morning)}` : ""}
-                ${afternoon.length ? `<div style="font-size:13px;color:#334155;font-weight:600;margin-bottom:8px;">Tarde</div>${renderSlotGrid(afternoon)}` : ""}
+                ${morning.length ? `<div style="font-size:13px;color:var(--rpos-text, #334155);font-weight:600;margin-bottom:8px;">Mañana</div>${renderSlotGrid(morning)}` : ""}
+                ${afternoon.length ? `<div style="font-size:13px;color:var(--rpos-text, #334155);font-weight:600;margin-bottom:8px;">Tarde</div>${renderSlotGrid(afternoon)}` : ""}
             `;
 
             body.querySelectorAll("[data-sched-slot]").forEach(btn => {
@@ -771,18 +771,18 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         backdrop.className = "rpos-modal-backdrop";
         backdrop.innerHTML = `
             <div class="rpos-modal" style="max-width:780px;">
-                <div class="rpos-modal-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 18px;border-bottom:1px solid #e2e8f0;">
+                <div class="rpos-modal-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 18px;border-bottom:1px solid var(--rpos-line, #e2e8f0);">
                     <div style="display:flex;align-items:center;gap:12px;">
                         <button type="button" class="rpos-btn-primary" data-cust-create-btn style="background:#002456;border-color:#002456;padding:8px 16px;">Crear</button>
                         <h3 style="margin:0;font-size:18px;">Elige un cliente</h3>
                     </div>
                     <div style="display:flex;align-items:center;gap:10px;flex:1 1 180px;max-width:300px;">
-                        <input type="search" data-cust-search-inp aria-label="Buscar clientes" placeholder="🔍 Buscar clientes..." style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:13.5px;">
+                        <input type="search" data-cust-search-inp aria-label="Buscar clientes" placeholder="🔍 Buscar clientes..." style="width:100%;padding:8px 12px;border:1px solid var(--rpos-line, #cbd5e1);border-radius:7px;font-size:13.5px;">
                     </div>
                 </div>
                 <div class="rpos-modal-body" style="padding:0;min-height:360px;max-height:460px;overflow-y:auto;" data-cust-body></div>
-                <div class="rpos-modal-footer" style="padding:12px 18px;background:#ffffff;">
-                    <button type="button" data-modal-close style="width:100%;justify-content:center;background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:7px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">Descartar</button>
+                <div class="rpos-modal-footer" style="padding:12px 18px;background:var(--rpos-surface, #ffffff);">
+                    <button type="button" data-modal-close style="width:100%;justify-content:center;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);color:var(--rpos-text, #1e293b);border-radius:7px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">Descartar</button>
                 </div>
             </div>
         `;
@@ -889,13 +889,13 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             body.innerHTML = filtered.length ? filtered.map(c => {
                 const isSelected = this.currentOrder.customer === c.name;
                 return `
-                    <div class="rpos-cust-row" data-cust-pick="${this.escape(c.name)}" style="display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid #f1f5f9;cursor:pointer;background:${isSelected ? "#e8f0f9" : "#ffffff"};">
-                        <div style="font-weight:700;font-size:14px;color:#0f172a;">${this.escape(c.customer_name)}</div>
-                        <button type="button" data-cust-edit="${this.escape(c.name)}" title="Editar cliente" style="width:44px;height:44px;background:#ffffff;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;font-weight:700;cursor:pointer;">≡</button>
+                    <div class="rpos-cust-row" data-cust-pick="${this.escape(c.name)}" style="display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--rpos-line, #f1f5f9);cursor:pointer;background:${isSelected ? "#e8f0f9" : "#ffffff"};">
+                        <div style="font-weight:700;font-size:14px;color:var(--rpos-text, #0f172a);">${this.escape(c.customer_name)}</div>
+                        <button type="button" data-cust-edit="${this.escape(c.name)}" title="Editar cliente" style="width:44px;height:44px;background:var(--rpos-surface, #ffffff);border:1px solid var(--rpos-line, #cbd5e1);color:var(--rpos-text, #1e293b);border-radius:6px;font-weight:700;cursor:pointer;">≡</button>
                     </div>
                 `;
             }).join("") : `
-                <div style="padding:36px;text-align:center;color:#64748b;font-size:13.5px;">
+                <div style="padding:36px;text-align:center;color:var(--rpos-muted, #64748b);font-size:13.5px;">
                     No se encontraron clientes con "${this.escape(searchQuery)}". Pulsa <strong>Crear</strong> para registrarlo.
                 </div>
             `;
@@ -957,10 +957,10 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             "Número de invitados",
             `
                 <div style="text-align:center;margin-bottom:10px;">
-                    <div data-guests-display style="font-size:22px;font-weight:700;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;background:#ffffff;margin-bottom:6px;">
+                    <div data-guests-display style="font-size:22px;font-weight:700;padding:10px;border:1.5px solid var(--rpos-line, #cbd5e1);border-radius:8px;background:var(--rpos-surface, #ffffff);margin-bottom:6px;">
                         ${this.escape(buffer)}
                     </div>
-                    <div data-guests-per-label style="font-size:13px;color:#475569;font-weight:600;"></div>
+                    <div data-guests-per-label style="font-size:13px;color:var(--rpos-muted, #475569);font-weight:600;"></div>
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;">
                     ${["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(k => `
@@ -973,7 +973,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             `,
             `
                 <button type="button" class="rpos-btn-primary" data-guests-confirm style="flex:1;justify-content:center;background:#2F8500;border-color:#236600;">Confirmar</button>
-                <button type="button" data-modal-close style="flex:1;justify-content:center;background:#f1f5f9;border:1px solid #cbd5e1;color:#1e293b;border-radius:6px;padding:9px 20px;font-size:14px;font-weight:600;cursor:pointer;">Descartar</button>
+                <button type="button" data-modal-close style="flex:1;justify-content:center;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);color:var(--rpos-text, #1e293b);border-radius:6px;padding:9px 20px;font-size:14px;font-weight:600;cursor:pointer;">Descartar</button>
             `,
             "380px"
         );
@@ -1023,7 +1023,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const backdrop = this.createModal(
             "Servicio Sugerido o Propina",
             `
-                <p style="color:#475569;font-size:13px;margin-top:0;">
+                <p style="color:var(--rpos-muted, #475569);font-size:13px;margin-top:0;">
                     Selecciona un porcentaje de servicio sugerido sobre el subtotal (${this.formatMoney(this.currentOrder.subtotal)}) o ingresa un monto fijo de propina.
                 </p>
                 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">
@@ -1089,7 +1089,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         <span class="rpos-action-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                         </span>
-                        <span>Pre-cuenta</span>
+                        <span>Precuenta</span>
                     </button>
                     <button type="button" class="rpos-action-tile" data-act-tile="guests">
                         <span class="rpos-action-guest-badge">${guestsCount}</span>

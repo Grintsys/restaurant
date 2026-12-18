@@ -69,6 +69,7 @@ class TestPosStartup(FrappeTestCase):
             'data-menu-tile="cash-count"',
             'data-menu-tile="reprint-commands"',
             'data-menu-tile="close-register"',
+            'data-menu-tile="install-app"',
             '"restaurant.pos.create_cash_movement"',
             '"restaurant.pos.get_closing_shift_preview"',
             '"restaurant.pos.get_emitted_commands"',
@@ -76,7 +77,6 @@ class TestPosStartup(FrappeTestCase):
             with self.subTest(expected_token=expected_token):
                 self.assertIn(expected_token, script)
         for removed_token in (
-            'data-menu-tile="install-app"',
             'data-menu-tile="reload-data"',
             'data-menu-tile="create-product"',
             'data-menu-tile="idle-wallpaper"',

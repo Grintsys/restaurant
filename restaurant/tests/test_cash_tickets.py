@@ -1,6 +1,7 @@
 """Printed tickets of the cash movements and the shift closing."""
 
 import re
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -49,13 +50,15 @@ class TestCashTickets(FrappeTestCase):
         text = self.print_text("POS Closing Shift", self.close_shift(190), DEFAULT_CLOSING_FORMAT)
         self.assertRegex(text, r"Cambio sencillo 300\.00")
         self.assertRegex(text, r"Pago de hielo 100\.00")
-        self.assertRegex(text, r"Total contado: 190\.00 Total esperado: 200\.00 Diferencia: -10\.00")
+        self.assertRegex(text, r"TOTAL CONTADO 190\.00 Total esperado: 200\.00 Diferencia: -10\.00")
 
     def test_closing_ticket_hides_the_expected_amount_when_the_till_hides_it(self):
         frappe.db.set_value("POS Profile", self.sale.profile, "hide_expected_amount", 1)
-        text = self.print_text("POS Closing Shift", self.close_shift(50), DEFAULT_CLOSING_FORMAT)
-        self.assertIn("Total contado: 50.00", text)
-        for hidden in ("sperado", "Diferencia", "Total vendido"):
+        closing = self.close_shift(50)
+        with patch("restaurant.cash.closing_report.is_supervisor", return_value=False):
+            text = self.print_text("POS Closing Shift", closing, DEFAULT_CLOSING_FORMAT)
+        self.assertIn("TOTAL CONTADO 50.00", text)
+        for hidden in ("sperado", "Diferencia", "FACTURACIÓN", "TOTAL RECIBIDO"):
             self.assertNotIn(hidden, text)
 
     def test_cash_roles_can_print_both_tickets(self):

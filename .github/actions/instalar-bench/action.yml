@@ -45,7 +45,7 @@ runs:
         # Temporary pin: Grintsys/erpnext14 d37fd0a (2026-12-18) removed the legacy CAI DocType
         # that restaurant still reads. Pin to its parent until restaurant reads the CAI from leaf_fiscal.
         ERPNEXT_PIN=65f41a7f733a2fe4caa8f776b7fedb9d8b60e58b
-        git -C apps/erpnext fetch --depth 1 origin "$ERPNEXT_PIN"
+        git -C apps/erpnext fetch --depth 1 upstream "$ERPNEXT_PIN"
         git -C apps/erpnext checkout --quiet "$ERPNEXT_PIN"
         # POS Awesome setup.py imports frappe to read its version; disabling build isolation uses bench's frappe.
         PIP_NO_BUILD_ISOLATION=0 bench get-app --branch version-14 https://github.com/Grintsys/POS-Awesome-14.git

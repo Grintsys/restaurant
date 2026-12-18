@@ -102,6 +102,7 @@
             }));
             frm.set_query("cash_movements_format", printFormatQuery("Retiro de efectivo", "Retiro de efectivo"));
             frm.set_query("close_pos_format", printFormatQuery("POS Closing Shift", "POS Closing Shift"));
+            frm.set_query("restaurant_precuenta_format", () => ({ filters: { doc_type: "Restaurant Order", disabled: 0 } }));
             frm.set_query("restaurant_default_preset", () => ({ filters: { enabled: 1 } }));
             frm.set_query("restaurant_tip_account", () => ({
                 filters: { company: frm.doc.company, root_type: "Income", is_group: 0 },

@@ -5,7 +5,8 @@
   .st-matrix { font-family: "Courier New", Consolas, "Liberation Mono", monospace; }
   .st-matrix .st-double { border-top: 3px double #000; margin: 4px 0; }
   .st-matrix .st-dash { border-top: 1px dashed #000; margin: 4px 0; }
-  .st-matrix .st-label { text-align: right; }
+  .st-matrix .st-label { text-align: right; white-space: nowrap; }
+  .st-matrix th { white-space: nowrap; }
 </style>
 {%- macro amount_row(label, value) -%}
 <tr><td class="st-label">{{ label | e }}</td><td class="st-right">{{ sar.money(value) }}</td></tr>
@@ -31,7 +32,7 @@
   <div class="st-center" style="margin-top:8px">{% if t.order_number %}ORDEN &nbsp;{{ t.order_number | e }}&nbsp; {% endif %}{{ t.posting_time_fmt }}</div>
   <div class="st-double"></div>
   <table>
-    <tr><th style="width:42px">CANT.</th><th>DESCRIPCION</th><th class="st-right">PRECIO<br>UNITARIO</th><th class="st-right">IMPORTE</th></tr>
+    <tr><th style="width:1%;padding-right:8px !important">CANT.</th><th>DESCRIPCIÓN</th><th class="st-right">PRECIO</th><th class="st-right">IMPORTE</th></tr>
     {% for item in t["items"] %}
     <tr><td>{{ item.qty_display }}</td><td colspan="3">{{ item.item_name | e }}</td></tr>
     <tr><td></td><td></td><td class="st-right">{{ sar.money(item.net_price) }}</td><td class="st-right">{{ sar.money(item.net_gross_amount) }}</td></tr>
@@ -58,7 +59,7 @@
   </table>
   <div>{{ t.amount_in_words }}</div>
   <table>
-    <tr><td>Rango Autorizado</td><td class="st-right">{{ t.authorized_range_from | e }}</td></tr>
+    <tr><td style="white-space:nowrap">Rango Autorizado</td><td class="st-right">{{ t.authorized_range_from | e }}</td></tr>
     <tr><td class="st-label">Hasta</td><td class="st-right">{{ t.authorized_range_to | e }}</td></tr>
   </table>
   <div>Fecha Límite de Emisión &nbsp;{{ t.due_date_cai_fmt }}</div>

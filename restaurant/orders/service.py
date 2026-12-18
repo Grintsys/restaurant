@@ -5,9 +5,11 @@ import re
 
 import frappe
 from frappe import _
+from frappe.model.naming import make_autoname
 from frappe.utils import cint, cstr, flt, get_datetime, now_datetime, nowdate, nowtime
 
 from restaurant.catalog.item_configuration import get_kitchen_recipes
+from restaurant.checkout.precuenta_format import get_precuenta_format
 from restaurant.orders.serialization import (
     _get_areas_with_live_tables,
     _load_orders_batch,
@@ -489,7 +491,7 @@ def send_order_to_kitchen(order_name, station=None, include_sent=0):
 
 @frappe.whitelist(methods=["POST"])
 def get_precuenta_data(order_name, tip_percentage=None, tip_amount=None):
-    """Return formatted non-fiscal Pre-cuenta data for customer review before invoicing."""
+    """Save the tip, number the non-fiscal precuenta and return the design its till prints."""
     _require_pos_user()
     if not order_name or not frappe.db.exists("Restaurant Order", order_name):
         frappe.throw(_("La cuenta u orden solicitada no existe."), frappe.DoesNotExistError)
@@ -506,15 +508,12 @@ def get_precuenta_data(order_name, tip_percentage=None, tip_amount=None):
             doc.tip_percentage = 0.0
             doc.tip_amount = max(0.0, flt(tip_amount, 2))
         doc.precuenta_printed = 1
+        # A reprint keeps the number of the first precuenta of the order.
+        doc.precuenta_number = doc.precuenta_number or make_autoname("PRE-.#####", doc=doc)
         doc.save()
 
-    company_name = doc.company or _get_default_company()
-    company_rtn = cstr(frappe.db.get_value("Company", company_name, "tax_id")) if company_name else ""
-
     return {
-        "company_name": company_name,
-        "company_rtn": company_rtn,
-        "printed_at": f"{nowdate()} {nowtime()[:8]}",
+        "print_format": get_precuenta_format(doc.pos_profile),
         "order": _serialize_order(doc),
     }
 

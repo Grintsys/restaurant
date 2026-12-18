@@ -5,7 +5,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
     async openPrecuentaModal(orderId = null) {
         if (!orderId) {
             if (!this.currentOrder.items.length) {
-                frappe.msgprint("Agrega platillos a la cuenta antes de generar la Pre-cuenta.");
+                frappe.msgprint("Agrega platillos a la cuenta antes de generar la precuenta.");
                 return;
             }
             const saved = await this.persistCurrentOrderSilently();
@@ -37,56 +37,16 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         }
 
         const backdrop = this.createModal(
-            `Pre-cuenta · ${this.escape(ord.order_name)}`,
+            `Precuenta ${this.escape(ord.precuenta_number || "")} · ${this.escape(ord.order_name)}`,
             `
-                <div class="rpos-receipt-paper" id="rpos-printable-precuenta">
-                    <h4>${this.escape(data.company_name)}</h4>
-                    <div style="text-align:center;font-size:11.5px;">RTN: ${this.escape(data.company_rtn)}</div>
-                    <div style="text-align:center;font-weight:800;margin:6px 0;padding:3px;background:var(--rpos-soft, #f1f5f9);border:1px solid var(--rpos-line, #cbd5e1);">
-                        PRE-CUENTA (NO ES FACTURA FISCAL)
-                    </div>
-                    <div><strong>Fecha:</strong> ${this.escape(data.printed_at)}</div>
-                    <div><strong>Cuenta:</strong> ${this.escape(ord.order_name)} (${this.escape(ord.name)})</div>
-                    ${ord.reference_note ? `<div><strong>Referencia:</strong> ${this.escape(ord.reference_note)}</div>` : ""}
-                    <div><strong>Mesa:</strong> ${this.escape(ord.table_label || ord.service_type)} · <strong>Invitados:</strong> ${ord.guests || 1}</div>
-                    <div><strong>Mesero:</strong> ${this.escape(ord.waiter_name || "General")}</div>
-                    <div><strong>Cliente:</strong> ${this.escape(ord.customer_name)}</div>
-                    <div><strong>RTN Cliente:</strong> ${this.escape(ord.tax_id || "______________________")}</div>
-                    <div class="rpos-receipt-hr"></div>
-                    ${(ord.items || []).map(it => `
-                        <div style="display:flex;justify-content:space-between;font-weight:700;">
-                            <span>${it.qty} x ${this.escape(it.item_name)}</span>
-                            <span>${this.formatMoney(it.amount)}</span>
-                        </div>
-                        ${it.options_summary ? `<div style="font-size:11px;padding-left:14px;">- ${this.escape(it.options_summary)}</div>` : ""}
-                    `).join("")}
-                    <div class="rpos-receipt-hr"></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><span>${this.formatMoney(ord.subtotal)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Importe Exento:</span><span>${this.formatMoney(ord.exempt_amount)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Importe Gravado 15%:</span><span>${this.formatMoney(ord.taxed_amount_15)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>ISV 15%:</span><span>${this.formatMoney(ord.isv_15)}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>ISV 18%:</span><span>${this.formatMoney(ord.isv_18)}</span></div>
-                    <div style="display:flex;justify-content:space-between;">
-                        <span>Servicio sugerido / Propina ${ord.tip_percentage > 0 ? `(${ord.tip_percentage}%)` : ""}:</span>
-                        <span>${this.formatMoney(ord.tip_amount)}</span>
-                    </div>
-                    <div class="rpos-receipt-hr"></div>
-                    <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:800;">
-                        <span>TOTAL SUGERIDO:</span>
-                        <span>${this.formatMoney(ord.grand_total)}</span>
-                    </div>
-                    <div class="rpos-receipt-hr"></div>
-                    <div style="font-size:11px;text-align:center;margin-top:8px;">
-                        Verifique sus datos para factura con RTN.<br>¡Gracias por su visita!
-                    </div>
-                </div>
+                ${this.buildTicketPreview("Restaurant Order", ord.name, data.print_format, `Precuenta ${ord.order_name}`)}
             `,
             `
                 <button type="button" class="rpos-btn-secondary" data-precuenta-tip>Ajustar Propina</button>
-                <button type="button" class="rpos-btn-primary" data-precuenta-print>🖨 Imprimir Pre-cuenta</button>
+                <button type="button" class="rpos-btn-primary" data-precuenta-print>🖨 Imprimir precuenta</button>
                 ${this.canInvoice() ? '<button type="button" class="rpos-btn-green" data-precuenta-pay>Pasar a Facturar</button>' : ""}
             `,
-            "520px"
+            "460px"
         );
 
         const resumeOrder = async (action) => {
@@ -103,14 +63,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         );
 
         backdrop.querySelector("[data-precuenta-print]").addEventListener("click", () => {
-            const html = backdrop.querySelector("#rpos-printable-precuenta").outerHTML;
-            const win = window.open("", "_blank", "width=420,height=640");
-            if (win) {
-                win.document.write(`<html><head><title>Pre-cuenta ${this.escape(ord.order_name)}</title></head><body style="font-family:monospace;padding:12px;">${html}</body></html>`);
-                win.document.close();
-                win.focus();
-                win.print();
-            }
+            this.printTicketPreview(backdrop, "Restaurant Order", ord.name, data.print_format);
         });
 
         backdrop.querySelector("[data-precuenta-pay]")?.addEventListener("click", () =>
@@ -908,21 +861,41 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         });
     }
 
+    /* The modal shows and prints the same page the server gives, so paper and screen never differ. */
+    buildTicketPreview(doctype, docname, printFormat, title) {
+        const url = `${frappe.urllib.get_base_url()}/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(docname)}&format=${encodeURIComponent(printFormat)}&no_letterhead=1`;
+        return `
+            <div style="display:flex;justify-content:center;background:var(--rpos-fill, #e2e8f0);padding:12px;border-radius:8px;max-height:70vh;overflow:auto;">
+                <iframe
+                    data-ticket-frame
+                    src="${this.escape(url)}"
+                    title="${this.escape(title)}"
+                    style="width:330px;min-height:540px;height:66vh;border:1px solid var(--rpos-line, #cbd5e1);background:var(--rpos-surface, #ffffff);box-shadow:0 4px 16px rgba(15,23,42,0.12);"
+                ></iframe>
+            </div>
+        `;
+    }
+
+    printTicketPreview(backdrop, doctype, docname, printFormat) {
+        const frame = backdrop.querySelector("[data-ticket-frame]");
+        try {
+            if (frame?.contentWindow) {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+                return;
+            }
+        } catch (e) {
+            // Fallback to new window printview if iframe print is blocked.
+        }
+        this.openPosaPrintView(doctype, docname, printFormat, 1);
+    }
+
     showInvoiceReceiptModal(invoice, order) {
         const printFormat = invoice?.print_format || this.getActivePosProfileObj().print_format || "Restaurante Formato 1";
-        const baseUrl = frappe.urllib.get_base_url();
-        const previewUrl = `${baseUrl}/printview?doctype=${encodeURIComponent("Sales Invoice")}&name=${encodeURIComponent(invoice.name)}&format=${encodeURIComponent(printFormat)}&no_letterhead=1`;
         const backdrop = this.createModal(
             `Factura Fiscal SAR · ${this.escape(invoice.name)}`,
             `
-                <div style="display:flex;justify-content:center;background:var(--rpos-fill, #e2e8f0);padding:12px;border-radius:8px;max-height:70vh;overflow:auto;">
-                    <iframe
-                        id="rpos-sar-ticket-frame"
-                        src="${this.escape(previewUrl)}"
-                        title="Ticket SAR ${this.escape(invoice.name)}"
-                        style="width:330px;min-height:540px;height:66vh;border:1px solid var(--rpos-line, #cbd5e1);background:var(--rpos-surface, #ffffff);box-shadow:0 4px 16px rgba(15,23,42,0.12);"
-                    ></iframe>
-                </div>
+                ${this.buildTicketPreview("Sales Invoice", invoice.name, printFormat, `Ticket SAR ${invoice.name}`)}
             `,
             `
                 <button type="button" class="rpos-btn-secondary" data-inv-desk>Ver factura completa</button>
@@ -937,17 +910,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             frappe.set_route("Form", "Sales Invoice", invoice.name);
         });
         backdrop.querySelector("[data-inv-print]").addEventListener("click", () => {
-            const frame = backdrop.querySelector("#rpos-sar-ticket-frame");
-            try {
-                if (frame?.contentWindow) {
-                    frame.contentWindow.focus();
-                    frame.contentWindow.print();
-                    return;
-                }
-            } catch (e) {
-                // Fallback to new window printview if iframe print is blocked.
-            }
-            this.openPosaPrintView("Sales Invoice", invoice.name, printFormat, 1);
+            this.printTicketPreview(backdrop, "Sales Invoice", invoice.name, printFormat);
         });
     }
 

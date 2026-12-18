@@ -477,34 +477,6 @@
     border-color: #1898e8;
 }
 
-/* Printable Pre-cuenta & SAR Invoice Receipt */
-.rpos-receipt-paper {
-    background: var(--rpos-surface, #ffffff);
-    color: var(--rpos-text, #0f172a);
-    padding: 20px;
-    border-radius: 8px;
-    border: 1px solid var(--rpos-line, #cbd5e1);
-    font-family: "Courier New", Courier, monospace;
-    font-size: 12.5px;
-    line-height: 1.45;
-    max-width: 380px;
-    margin: 0 auto;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-}
-
-.rpos-receipt-paper h4 {
-    margin: 0 0 4px;
-    text-align: center;
-    font-weight: 800;
-    font-size: 15px;
-    color: var(--rpos-text, #0f172a);
-}
-
-.rpos-receipt-hr {
-    border-top: 1px dashed #64748b;
-    margin: 8px 0;
-}
-
 /* Comandar button and station printer tiles */
 .rpos-ctrl-btn.is-command {
     background: var(--rpos-soft, #f8fafc);

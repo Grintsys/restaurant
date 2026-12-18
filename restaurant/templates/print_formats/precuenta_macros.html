@@ -1,0 +1,53 @@
+{#- Shared pieces of the two precuentas. Data comes from get_precuenta_context(doc). -#}
+{%- macro style() -%}
+<style>
+  .st.st-pre, .st.st-pre div, .st.st-pre span, .st.st-pre td, .st.st-pre th, .st.st-pre b {
+    font-family: "Courier New", Consolas, "Liberation Mono", monospace !important; font-size: 12px !important; line-height: 1.4;
+  }
+  .st-pre .st-image { max-width: 40mm; max-height: 22mm; object-fit: contain; margin-bottom: 3px; }
+  .st.st-pre .st-name { font-size: 13px !important; font-weight: 700; }
+  .st.st-pre .st-title { font-size: 18px !important; font-weight: 700; letter-spacing: 1px; margin-top: 6px; }
+  .st.st-pre .st-title-number { font-size: 15px !important; font-weight: 700; }
+  .st-pre .st-dash { border-top: 1px dashed #000; margin: 6px 0; }
+  .st-pre .st-block { margin: 8px 0; }
+  .st-pre .st-row { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 8px; }
+  .st-pre .st-row span { white-space: nowrap; }
+  .st-pre th { font-weight: 700; white-space: nowrap; }
+  .st-pre .st-qty { width: 1%; white-space: nowrap; padding-right: 8px !important; }
+  .st-pre td.st-label { white-space: nowrap; }
+  .st-pre .st-fill { margin-top: 8px; }
+  .st-pre .st-fill b { border-bottom: 1px solid #000; font-weight: 400; }
+  .st-pre .st-line { border-bottom: 1px solid #000; height: 22px; }
+  .st-pre .st-strong td { font-weight: 700; }
+  .st.st-pre .st-big td { font-size: 14px !important; }
+  .st-pre .st-blank { display: inline-block; width: 13mm; border-bottom: 1px solid #000; }
+</style>
+{%- endmacro -%}
+
+{%- macro heading(t) -%}
+{% if t.company_logo %}<img class="st-image" src="{{ t.company_logo | e }}" alt="{{ t.company_legal_name | e }}">{% endif %}
+<div class="st-name">{{ (t.commercial_name or t.company_legal_name) | e }}</div>
+{% if t.commercial_name %}<div>{{ t.company_legal_name | e }}</div>{% endif %}
+{% for line in t.branch_lines %}<div>{{ line | e }}</div>{% endfor %}
+{% if t.branch_name %}<div>SUCURSAL: {{ t.branch_name | e }}</div>{% endif %}
+{% if t.company_phone %}<div>TEL: {{ t.company_phone | e }}</div>{% endif %}
+{% if t.company_rtn %}<div>RTN: {{ t.company_rtn | e }}</div>{% endif %}
+{%- endmacro -%}
+
+{#- Two short facts on one line; the second drops below only when both do not fit. -#}
+{%- macro pair(left, right) -%}
+<div class="st-row"><span>{{ left | e }}</span><span>{{ right | e }}</span></div>
+{%- endmacro -%}
+
+{%- macro title(t) -%}
+<div class="st-title">PRECUENTA</div>
+{% if t.precuenta_number %}<div class="st-title-number">No. {{ t.precuenta_number | e }}</div>{% endif %}
+{%- endmacro -%}
+
+{%- macro place(t) -%}{{ "Mesa: " ~ t.table_label if t.table_label else t.service_type }}{%- endmacro -%}
+
+{%- macro lempiras(label, value, css="") -%}
+<tr class="{{ css }}"><td class="st-label">{{ label }}</td><td class="st-right">L {{ '{:,.2f}'.format(value or 0) }}</td></tr>
+{%- endmacro -%}
+
+{%- macro options(item) -%}{% if item.options %}<div class="st-subline">{{ item.options | e }}</div>{% endif %}{%- endmacro -%}

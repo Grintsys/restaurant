@@ -25,7 +25,13 @@
     @page { size: 80mm auto; margin: 3mm 2.5mm; }
     .print-format { width: 74mm; margin: 0 auto; padding: 0; }
   }
-  .st { width: 100%; max-width: 74mm; margin: 0 auto; font-size: 11px; line-height: 1.35; color: #000; background: #fff; overflow-wrap: anywhere; }
+  {#- On screen too the page is a ticket roll, not a letter sheet. #}
+  @media screen {
+    .print-format { max-width: 80mm !important; min-height: 0 !important; padding: 4mm 3mm !important; border-radius: 0 !important; }
+  }
+  {#- One text size for the whole ticket; each format enlarges only its titles. #}
+  .st * { font-size: inherit !important; }
+  .st { width: 100%; max-width: 74mm; margin: 0 auto; font-size: 12px !important; line-height: 1.35; color: #000; background: #fff; overflow-wrap: anywhere; }
   .st * { font-family: inherit; color: #000 !important; box-sizing: border-box; }
   .st table { width: 100%; border-collapse: collapse; margin: 0; }
   .st td, .st th { padding: 1px 0 !important; border: 0 !important; vertical-align: top; font-size: inherit; background: transparent !important; text-align: left; }

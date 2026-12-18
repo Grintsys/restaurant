@@ -23,6 +23,7 @@ jinja = {
     "methods": [
         "restaurant.checkout.sar_format.get_sar_ticket_context",
         "restaurant.checkout.sar_format.format_lempiras_in_words",
+        "restaurant.checkout.precuenta_format.get_precuenta_context",
     ]
 }
 
@@ -67,6 +68,7 @@ fixtures = [
                 "POS Profile-restaurant_enable_gift_cards",
                 "POS Profile-restaurant_enable_loyalty_program",
                 "POS Profile-restaurant_receipts_section",
+                "POS Profile-restaurant_precuenta_format",
                 "POS Profile-restaurant_allow_whatsapp_invoice",
                 "POS Profile-restaurant_allow_email_invoice",
                 "POS Profile-restaurant_receipts_column",

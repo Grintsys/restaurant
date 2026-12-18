@@ -24,6 +24,7 @@ function setup(canInvoice = true) {
     const frappe = {
         pages: { "restaurant-pos": {} },
         show_alert() {},
+        urllib: { get_base_url: () => "" },
         utils: { escape_html: value => String(value) },
         async call({ method, args }) {
             if (method === "restaurant.pos.get_precuenta_data") {

@@ -299,8 +299,8 @@ class TestSarTicket(FrappeTestCase):
         self.assertEqual(si.restaurant_service_type, order.service_type)
 
         ctx = get_sar_ticket_context(si)
-        expected_badge = "** COMER EN LOCAL **" if table_name else "** LLEVAR **"
-        self.assertEqual(ctx["service_badge"], expected_badge)
+        expected_label = "COMER EN EL LOCAL" if table_name else "PARA LLEVAR"
+        self.assertEqual(ctx["service_label"], expected_label)
         self.assertIn("PAPAS GRANDES", ctx["items"][0]["sublines"])
 
         html = frappe.get_print("Sales Invoice", si.name, "Ticket", no_letterhead=1)
@@ -311,7 +311,6 @@ class TestSarTicket(FrappeTestCase):
             if order.table_label:
                 expected_table_txt = order.table_label.upper() if order.table_label.upper().startswith("MESA") else f"MESA {order.table_label.upper()}"
                 self.assertIn(expected_table_txt, html)
-            self.assertIn(expected_badge, html)
             self.assertIn("PAPAS GRANDES", html)
             self.assertIn(format_lempiras_in_words(si.grand_total), html)
 

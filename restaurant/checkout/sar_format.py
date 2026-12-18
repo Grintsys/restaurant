@@ -7,6 +7,8 @@ import frappe
 from babel.dates import format_date
 from frappe.utils import cstr, flt, formatdate, get_fullname, getdate
 
+from restaurant.pos_settings.config import _get_effective_rpos_config
+
 # Printed when the till (POS Profile) has not chosen one of the invoice designs of this app.
 DEFAULT_INVOICE_FORMAT = "Restaurante Formato 1"
 
@@ -285,38 +287,34 @@ def _parse_posa_notes(notes):
     return res
 
 
-def _format_service_badge(service_type):
-    """Map Restaurant Order service_type to SAR receipt uppercase service badge."""
+def _format_service_label(service_type):
+    """Map Restaurant Order service_type to the uppercase service name printed on the receipt."""
     st = cstr(service_type or "").strip().lower()
     if not st:
         return ""
     if "llevar" in st or "pickup" in st or "takeout" in st:
-        return "** LLEVAR **"
+        return "PARA LLEVAR"
     if "domicilio" in st or "delivery" in st or "entrega" in st:
-        return "** DOMICILIO **"
+        return "ENTREGA A DOMICILIO"
     if "comer" in st or "mesa" in st or "local" in st or "dine" in st:
-        return "** COMER EN LOCAL **"
-    return f"** {st.upper()} **"
+        return "COMER EN EL LOCAL"
+    return st.upper()
 
 
-def get_sar_ticket_context(doc):
-    """Build normalized Honduras SAR thermal ticket context for a Sales Invoice document."""
-    if isinstance(doc, str):
-        doc = frappe.get_doc("Sales Invoice", doc)
+def _get_tax_flag(row):
+    """G when the line carries ISV, E when its item tax template sets every rate to zero."""
+    rates = frappe.parse_json(row.get("item_tax_rate") or "{}") or {}
+    return "E" if rates and not any(flt(rate) for rate in rates.values()) else "G"
 
-    company_doc = frappe.get_doc("Company", doc.company) if doc.company and frappe.db.exists("Company", doc.company) else None
-    company_legal_name = cstr((company_doc.company_name if company_doc else None) or doc.company or "EMPRESA").strip()
-    company_rtn = cstr(doc.get("company_tax_id") or (company_doc.tax_id if company_doc else "") or "").strip()
 
-    pos_profile_doc = None
-    if doc.get("pos_profile") and frappe.db.exists("POS Profile", doc.pos_profile):
-        pos_profile_doc = frappe.get_doc("POS Profile", doc.pos_profile)
+def get_company_heading(company, pos_profile=None, company_address=None):
+    """Company name, logo, addresses and contact printed at the top of every ticket."""
+    company_doc = frappe.get_doc("Company", company) if company and frappe.db.exists("Company", company) else None
+    company_legal_name = cstr((company_doc.company_name if company_doc else None) or company or "EMPRESA").strip()
 
-    company_addresses = _get_company_addresses(doc.company)
+    company_addresses = _get_company_addresses(company)
     branch_addr_name = cstr(
-        doc.get("company_address")
-        or (pos_profile_doc.company_address if pos_profile_doc else "")
-        or ""
+        company_address or (frappe.db.get_value("POS Profile", pos_profile, "company_address") if pos_profile else "") or ""
     ).strip()
 
     branch_addr = None
@@ -353,6 +351,26 @@ def get_sar_ticket_context(doc):
         or (company_doc.email if company_doc else "")
         or ""
     ).strip()
+
+    return {
+        "company_legal_name": company_legal_name.upper(),
+        "commercial_name": commercial_name.upper(),
+        "company_logo": cstr(company_doc.company_logo if company_doc else ""),
+        "company_website": cstr(company_doc.website if company_doc else ""),
+        "branch_lines": branch_lines,
+        "casa_matriz_lines": casa_matriz_lines,
+        "company_phone": company_phone,
+        "company_email": company_email,
+        "company_rtn": cstr(company_doc.tax_id if company_doc else "").strip(),
+    }
+
+
+def get_sar_ticket_context(doc):
+    """Build normalized Honduras SAR thermal ticket context for a Sales Invoice document."""
+    if isinstance(doc, str):
+        doc = frappe.get_doc("Sales Invoice", doc)
+
+    heading = get_company_heading(doc.company, doc.get("pos_profile"), doc.get("company_address"))
 
     posting_date_fmt = formatdate(doc.posting_date, "dd/MM/yyyy") if doc.posting_date else ""
     raw_time = cstr(doc.get("posting_time") or "").split(".")[0].strip()
@@ -421,6 +439,7 @@ def get_sar_ticket_context(doc):
             "rate": flt(row.get("rate"), 2),
             "amount": flt(row.get("amount"), 2),
             "sublines": sublines,
+            "tax_flag": _get_tax_flag(row),
             **net_line,
         })
 
@@ -429,6 +448,7 @@ def get_sar_ticket_context(doc):
         desc = cstr(tax_row.get("description") or "").lower()
         if "propina" in desc or "servicio" in desc:
             tip_amount += flt(tax_row.get("tax_amount"), 2)
+    consumption_total = flt(flt(doc.get("grand_total")) - tip_amount, 2)
 
     customer_name = cstr(doc.get("customer_name") or doc.get("customer") or "CONSUMIDOR FINAL").strip()
     customer_rtn = cstr(doc.get("tax_id") or "").strip()
@@ -446,15 +466,8 @@ def get_sar_ticket_context(doc):
     change_amount = flt(doc.get("change_amount"), 2)
 
     return {
-        "company_legal_name": company_legal_name.upper(),
-        "commercial_name": commercial_name.upper(),
-        "company_logo": cstr(company_doc.company_logo if company_doc else ""),
-        "company_website": cstr(company_doc.website if company_doc else ""),
-        "branch_lines": branch_lines,
-        "casa_matriz_lines": casa_matriz_lines,
-        "company_phone": company_phone,
-        "company_email": company_email,
-        "company_rtn": company_rtn,
+        **heading,
+        "company_rtn": cstr(doc.get("company_tax_id") or heading["company_rtn"]).strip(),
         "invoice_no": cstr(doc.name or ""),
         "posting_date_fmt": posting_date_fmt,
         "posting_date_long": (
@@ -480,7 +493,7 @@ def get_sar_ticket_context(doc):
         "exoneration_subtype": exoneration_subtype,
         "order_number": order_number,
         "table_label": table_label.upper() if table_label and table_label.upper() != "N/A" else "",
-        "service_badge": _format_service_badge(service_type),
+        "service_label": _format_service_label(service_type),
         "items": items,
         "discount_amount": flt(doc.get("discount_amount"), 2),
         "net_total": flt(doc.get("net_total"), 2),
@@ -494,12 +507,16 @@ def get_sar_ticket_context(doc):
         "isv_15": flt(doc.get("isv_15"), 2),
         "isv_18": flt(doc.get("isv_18"), 2),
         "tip_amount": flt(tip_amount, 2),
+        "tips_enabled": _get_effective_rpos_config(doc.get("pos_profile"))["tips_enabled"],
         "grand_total": flt(doc.get("grand_total"), 2),
+        # What was consumed, without the voluntary tip.
+        "consumption_total": consumption_total,
         "paid_amount": paid_amount,
         "change_amount": change_amount,
         "payments": payments,
         "amount_in_words": format_lempiras_in_words(doc.get("grand_total")),
         "amount_in_words_cents": format_amount_words_with_cents(doc.get("grand_total")),
+        "consumption_in_words_cents": format_amount_words_with_cents(consumption_total),
         "authorized_range_from": auth_from,
         "authorized_range_to": auth_to,
         "due_date_cai_fmt": due_date_cai_fmt,

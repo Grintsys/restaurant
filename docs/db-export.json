@@ -1,10 +1,10 @@
 {
-  "generado_at": "2026-12-17T18:55:34Z",
+  "generado_at": "2026-12-19T18:32:27Z",
   "motor": "MariaDB",
   "base": "development (Frappe v14)",
   "control_acceso": "servidor",
   "verificacion_path": "restaurant/pos_context.py",
-  "nota": "Exportado de la base real con un script de solo lectura. Frappe no usa llaves foráneas de MariaDB ni políticas por fila: las relaciones son campos Link que Frappe valida, y los permisos se verifican en el servidor.",
+  "nota": "Exportado de la base real mediante consultas de solo lectura. Contiene los DocTypes activos de Restaurante con tabla física. Los documentos únicos se almacenan en tabSingles y las tablas antiguas sin DocType activo quedan fuera del modelo de negocio vigente. Las relaciones son campos Link que Frappe valida; los permisos se verifican en el servidor.",
   "tablas": [
     {
       "nombre": "tabRestaurant Area",
@@ -420,7 +420,7 @@
     },
     {
       "nombre": "tabRestaurant Cash Count",
-      "filas": 2,
+      "filas": 4,
       "columnas": [
         {
           "nombre": "name",
@@ -649,6 +649,12 @@
           "tipo": "decimal(21,9)",
           "pk": false,
           "nulo": false
+        },
+        {
+          "nombre": "counted_opening_amount",
+          "tipo": "decimal(21,9)",
+          "pk": false,
+          "nulo": false
         }
       ],
       "indices": [
@@ -734,7 +740,7 @@
     },
     {
       "nombre": "tabRestaurant Cash Count Denomination",
-      "filas": 22,
+      "filas": 48,
       "columnas": [
         {
           "nombre": "name",
@@ -848,7 +854,7 @@
     },
     {
       "nombre": "tabRestaurant Cash Count Method",
-      "filas": 6,
+      "filas": 12,
       "columnas": [
         {
           "nombre": "name",
@@ -998,7 +1004,7 @@
     },
     {
       "nombre": "tabRestaurant Cash Count Movement",
-      "filas": 0,
+      "filas": 2,
       "columnas": [
         {
           "nombre": "name",
@@ -1130,7 +1136,7 @@
     },
     {
       "nombre": "tabRestaurant Cash Count Payment Detail",
-      "filas": 0,
+      "filas": 2,
       "columnas": [
         {
           "nombre": "name",
@@ -1549,7 +1555,7 @@
     },
     {
       "nombre": "tabRestaurant Command Group",
-      "filas": 10,
+      "filas": 16,
       "columnas": [
         {
           "nombre": "name",
@@ -1923,7 +1929,7 @@
     },
     {
       "nombre": "tabRestaurant Order",
-      "filas": 261,
+      "filas": 283,
       "columnas": [
         {
           "nombre": "name",
@@ -2236,6 +2242,12 @@
           "tipo": "int(11)",
           "pk": false,
           "nulo": false
+        },
+        {
+          "nombre": "precuenta_number",
+          "tipo": "varchar(140)",
+          "pk": false,
+          "nulo": true
         }
       ],
       "indices": [
@@ -2362,7 +2374,7 @@
     },
     {
       "nombre": "tabRestaurant Order Item",
-      "filas": 633,
+      "filas": 701,
       "columnas": [
         {
           "nombre": "name",
@@ -2993,7 +3005,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation Measurement",
-      "filas": 51,
+      "filas": 60,
       "columnas": [
         {
           "nombre": "name",
@@ -3159,7 +3171,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation POS",
-      "filas": 2,
+      "filas": 3,
       "columnas": [
         {
           "nombre": "name",
@@ -3356,7 +3368,7 @@
     },
     {
       "nombre": "tabRestaurant Preparation Ticket",
-      "filas": 140,
+      "filas": 149,
       "columnas": [
         {
           "nombre": "name",

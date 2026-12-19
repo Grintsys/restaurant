@@ -130,7 +130,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
     renderSplitActions() {
         const quote = this.splitQuote || this.calculateLocalSplitQuote();
         const ready = Boolean(quote && this.selectedSplitItems().length && !this.operationBusy);
-        return `<button type="button" class="rpos-split-pay" data-action="split-pay" ${ready && (quote.can_split || quote.all_selected) ? "" : "disabled"}>Pago</button>
+        // Only roles that can invoice see Pago; the server also rejects anyone else.
+        const payButton = this.canInvoice()
+            ? `<button type="button" class="rpos-split-pay" data-action="split-pay" ${ready && (quote.can_split || quote.all_selected) ? "" : "disabled"}>Pago</button>`
+            : "";
+        return `${payButton}
             <div class="rpos-split-secondary-actions">
                 <button type="button" data-action="split-create" ${ready && quote.can_split ? "" : "disabled"}>Dividir orden</button>
                 <button type="button" data-action="split-transfer" ${ready ? "" : "disabled"}>Transferir</button>

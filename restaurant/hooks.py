@@ -113,7 +113,7 @@ update_website_context = "restaurant.website_seo.apply_website_context"
 
 # Enable PWA manifest metadata and static-shell Service Worker on Frappe web pages (/login, /privacidad).
 web_include_js = [
-    "/assets/restaurant/js/restaurant_pwa.js?v=3",
+    "/assets/restaurant/js/restaurant_pwa.js?v=4",
 ]
 
 # Install operational roles before schema sync and minimal link permissions after it.
@@ -124,7 +124,18 @@ after_install = "restaurant.setup.ensure_link_permissions"
 # Extend the native Item form without replacing selling or stock controllers.
 doctype_js = {"Item": "public/js/item_restaurant.js", "POS Profile": "public/js/pos_profile_restaurant.js"}
 doctype_list_js = {"Item": "public/js/item_restaurant_list.js"}
+permission_query_conditions = {
+    "Employee": "restaurant.pos_auth.waiter_employee_query",
+}
+
+has_permission = {
+    "Employee": "restaurant.pos_auth.waiter_employee_permission",
+}
+
 doc_events = {
+    "Employee": {
+        "before_validate": "restaurant.pos_auth.validate_waiter_employee",
+    },
     "Item": {
         "validate": "restaurant.catalog.item_configuration.validate_item",
         "on_update": "restaurant.catalog.item_configuration.sync_recipe_bundle_status",
@@ -137,6 +148,7 @@ doc_events = {
             "restaurant.checkout.accounts.validate_pos_profile_tip_account",
             "restaurant.pos_context.validate_pos_profile_branch",
         ],
+        "on_trash": "restaurant.pos_settings.config.prevent_supervisor_profile_deletion",
     },
     "Product Bundle": {
         "validate": "restaurant.catalog.item_configuration.validate_managed_bundle",

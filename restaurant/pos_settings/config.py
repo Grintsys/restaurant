@@ -123,15 +123,19 @@ def _comparable(doc, df):
 
 
 def validate_profile_editor(doc, method=None):
-    """POS Profile hook: a restaurant supervisor edits only restaurant options, and only of their own branch."""
-    if doc.flags.ignore_permissions or PROFILE_ADMIN_ROLES & set(frappe.get_roles()):
+    """POS Profile hook: supervisors stay in their branch, and need Accounts Manager for fiscal and accounting data."""
+    roles = set(frappe.get_roles())
+    if doc.flags.ignore_permissions or "System Manager" in roles:
         return
     before = doc.get_doc_before_save()
+    if "Restaurant Manager" in roles:
+        branch = _get_assigned_user_branch()
+        if branch and any(till.get("branch") and till.branch != branch for till in (before, doc) if till):
+            frappe.throw(_("No puedes cambiar la configuración de una caja de otra sucursal."), frappe.PermissionError)
+    if PROFILE_ADMIN_ROLES & roles:
+        return
     if not before:
         frappe.throw(_("Solo Contabilidad o un administrador puede crear un Perfil de POS."), frappe.PermissionError)
-    branch = _get_assigned_user_branch()
-    if branch and before.get("branch") and before.branch != branch:
-        frappe.throw(_("No puedes cambiar la configuración de una caja de otra sucursal."), frappe.PermissionError)
     for df in doc.meta.fields:
         if df.fieldtype in no_value_fields and df.fieldtype not in frappe.model.table_fields:
             continue
@@ -146,6 +150,17 @@ def validate_profile_editor(doc, method=None):
                 _("Solo Contabilidad o un administrador puede cambiar «{0}» en el Perfil de POS.").format(_(df.label)),
                 frappe.PermissionError,
             )
+
+
+def prevent_supervisor_profile_deletion(doc, method=None):
+    """POS Profile hook: supervisors disable a till instead of deleting it, so its history stays."""
+    roles = set(frappe.get_roles())
+    if doc.flags.ignore_permissions or "System Manager" in roles or "Restaurant Manager" not in roles:
+        return
+    frappe.throw(
+        _("No se puede borrar una caja. Marca «Deshabilitado» en el Perfil de POS para dejar de usarla y conservar su historial."),
+        frappe.PermissionError,
+    )
 
 
 def validate_profile_images(doc, method=None):

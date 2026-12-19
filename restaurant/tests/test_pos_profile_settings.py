@@ -130,6 +130,39 @@ class TestPosProfileSettings(FrappeTestCase):
         with self.assertRaises(frappe.PermissionError):
             till.save()
 
+    def test_business_supervisor_creates_and_disables_tills_but_never_deletes_them(self):
+        # Given the supervisor who runs the business, with the native accounting role,
+        # When the supervisor creates a till, changes its fiscal data, disables it and tries to delete it,
+        # Then everything works except the deletion, so the history of the till stays.
+        frappe.set_user(self.make_user("Restaurant Manager", "Accounts User", "Accounts Manager"))
+        till = frappe.copy_doc(frappe.get_doc("POS Profile", self.profile))
+        till.applicable_for_users = []
+        till.insert(set_name=f"Caja QA {uuid4().hex[:6]}")
+        till.prefix = "OTRO-.####"
+        till.disabled = 1
+        till.save()
+        self.assertEqual(frappe.db.get_value("POS Profile", till.name, ["prefix", "disabled"]), ("OTRO-.####", 1))
+        with self.assertRaisesRegex(frappe.PermissionError, "Deshabilitado"):
+            frappe.delete_doc("POS Profile", till.name)
+        self.assertTrue(frappe.db.exists("POS Profile", till.name))
+        frappe.set_user("Administrator")
+        frappe.delete_doc("POS Profile", till.name)
+        self.assertFalse(frappe.db.exists("POS Profile", till.name))
+
+    def test_accounting_role_does_not_open_the_till_of_another_branch(self):
+        own, other = (
+            frappe.get_doc({"doctype": "Branch", "branch": f"{label} {uuid4().hex[:6]}"}).insert().name
+            for label in ("Propia", "Otra")
+        )
+        manager = self.make_user("Restaurant Manager", "Accounts User", "Accounts Manager")
+        frappe.defaults.set_user_default("branch", own, manager)
+        self.set_profile(branch=other)
+        frappe.set_user(manager)
+        till = frappe.get_doc("POS Profile", self.profile)
+        till.restaurant_tips_enabled = 0
+        with self.assertRaisesRegex(frappe.PermissionError, "otra sucursal"):
+            till.save()
+
     def test_supervisor_cannot_configure_the_till_of_another_branch(self):
         branch = frappe.get_doc({"doctype": "Branch", "branch": f"Otra {uuid4().hex[:6]}"}).insert().name
         manager = self.make_user("Restaurant Manager")

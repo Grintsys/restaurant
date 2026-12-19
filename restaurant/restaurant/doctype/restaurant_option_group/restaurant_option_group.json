@@ -109,6 +109,14 @@
    "report": 1
   },
   {
+   "role": "Restaurant Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "select": 1,
+   "report": 1
+  },
+  {
    "role": "Item Manager",
    "read": 1,
    "write": 1,

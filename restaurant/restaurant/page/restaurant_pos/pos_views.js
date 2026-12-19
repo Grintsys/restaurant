@@ -155,6 +155,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
     renderTableMapOverlay(tbl, fallbackLabel = "M") {
         if (!tbl || !tbl.name) {
+            // Only supervisors open the map designer; others just see the decoration.
+            if (!this.getPermissions().is_supervisor) return "";
             return `
                 <button type="button" class="rtm-assign-btn" data-action="open-map-designer">
                     ASIGNAR MESA
@@ -302,7 +304,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     `).join("")}
                 </div>
                 <div class="rpos-subbar-right">
-                    <button type="button" class="rpos-area-tab rpos-subbar-icon-btn" data-action="open-map-designer" title="Editar Mapa de Mesas">✎</button>
+                    ${this.getPermissions().is_supervisor ? `<button type="button" class="rpos-area-tab rpos-subbar-icon-btn" data-action="open-map-designer" title="Editar Mapa de Mesas">✎</button>` : ""}
                     <button type="button" class="rpos-area-tab rpos-subbar-icon-btn" data-action="quick-table-number" title="Buscar mesa por número">#</button>
                 </div>
             </div>
@@ -480,7 +482,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         <button type="button" class="rpos-key" data-key="7">7</button>
                         <button type="button" class="rpos-key" data-key="8">8</button>
                         <button type="button" class="rpos-key" data-key="9">9</button>
-                        <button type="button" class="rpos-key ${this.numpadMode === "price" ? "is-mode-active" : ""}" data-mode="price">Precio</button>
+                        <button type="button" class="rpos-key ${this.numpadMode === "price" ? "is-mode-active" : ""}" data-mode="price" ${this.canInvoice() ? "" : 'disabled style="opacity:0.4;cursor:not-allowed;" title="Cambio de precio no habilitado para este rol"'}>Precio</button>
                         <button type="button" class="rpos-key is-sign" data-key="+/-">+/-</button>
                         <button type="button" class="rpos-key" data-key="0">0</button>
                         <button type="button" class="rpos-key is-decimal" data-key=".">,</button>

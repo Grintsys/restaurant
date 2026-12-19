@@ -880,6 +880,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 return;
             }
 
+            // Same rule as save_customer_with_rtn: only cashiers and supervisors edit Customers.
+            const canEditCustomers = this.canInvoice();
             const q = searchQuery.trim().toLowerCase();
             const filtered = customers.filter(c => {
                 if (!q) return true;
@@ -891,7 +893,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 return `
                     <div class="rpos-cust-row" data-cust-pick="${this.escape(c.name)}" style="display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--rpos-line, #f1f5f9);cursor:pointer;background:${isSelected ? "#e8f0f9" : "#ffffff"};">
                         <div style="font-weight:700;font-size:14px;color:var(--rpos-text, #0f172a);">${this.escape(c.customer_name)}</div>
-                        <button type="button" data-cust-edit="${this.escape(c.name)}" title="Editar cliente" style="width:44px;height:44px;background:var(--rpos-surface, #ffffff);border:1px solid var(--rpos-line, #cbd5e1);color:var(--rpos-text, #1e293b);border-radius:6px;font-weight:700;cursor:pointer;">≡</button>
+                        ${canEditCustomers ? `<button type="button" data-cust-edit="${this.escape(c.name)}" title="Editar cliente" style="width:44px;height:44px;background:var(--rpos-surface, #ffffff);border:1px solid var(--rpos-line, #cbd5e1);color:var(--rpos-text, #1e293b);border-radius:6px;font-weight:700;cursor:pointer;">≡</button>` : ""}
                     </div>
                 `;
             }).join("") : `

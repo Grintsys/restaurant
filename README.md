@@ -10,7 +10,7 @@ MIT
 
 ## Entregas académicas (Semanas 1 a 10)
 
-- Participante: **Manuel Padilla**, Ingeniería en Sistemas, CEUTEC.
+- Participante: **Manuel Padilla**, Ingeniería en Informática, CEUTEC.
 - Token de identificación de la entrega: **`LEARN-CAP-57D6DFA7`**.
 - Repositorio principal (Upstream académico): `https://github.com/SOLFAHSA/restaurant.git`
 - App en línea (HTTPS): [bienvenida](https://demo.grintsys.com/restaurant-welcome) · [inicio de sesión](https://demo.grintsys.com/login)
@@ -27,6 +27,7 @@ MIT
 | 7 · Calidad comprobable | [Estrategia de pruebas](docs/pruebas.md) | [Semana 7](docs/bitacora/semana-7.md) |
 | 8 · Seguridad y confianza | [Revisión de seguridad](docs/seguridad.md) | [Semana 8](docs/bitacora/semana-8.md) |
 | 9 · Listo para el mercado | [Operación y rendimiento](docs/operacion.md) | [Semana 9](docs/bitacora/semana-9.md) |
+| 10 · Lanzamiento | [Manual de usuario por rol](docs/manual.md) · [Presentación del producto](https://demo.grintsys.com/presentacion) ([archivo](restaurant/www/presentacion.html)) | [Semana 10](docs/bitacora/semana-10.md) |
 
 Este token identifica la entrega académica del participante; no modifica la
 licencia ni la atribución del proyecto Grintsys.

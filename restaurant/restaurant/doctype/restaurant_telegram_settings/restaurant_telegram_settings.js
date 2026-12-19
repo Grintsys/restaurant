@@ -1,6 +1,7 @@
 // The token never reaches this form: the server reads it and talks to Telegram.
 frappe.ui.form.on("Restaurant Telegram Settings", {
     refresh(frm) {
+        if (!frm.perm?.[0]?.write) return;
         frm.add_custom_button("Detectar mi chat", () => detectChat(frm));
         frm.add_custom_button("Enviar prueba", () => sendTest(frm));
     },

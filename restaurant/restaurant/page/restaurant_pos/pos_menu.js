@@ -85,7 +85,6 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             <span>Reimprimir Comandas</span>
                         </button>
 
-                        ${this.getPermissions().can_access_backend ? `
                         <button type="button" class="rpos-pos-menu-tile" data-menu-tile="backend">
                             <span class="rpos-pos-menu-icon" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -94,7 +93,6 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             </span>
                             <span>Panel administrativo</span>
                         </button>
-                        ` : ""}
 
                         <button type="button" class="rpos-pos-menu-tile" data-menu-tile="install-app">
                             <span class="rpos-pos-menu-icon" aria-hidden="true">
@@ -103,6 +101,15 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                 </svg>
                             </span>
                             <span>Instalar aplicación</span>
+                        </button>
+
+                        <button type="button" class="rpos-pos-menu-tile" data-menu-tile="manual">
+                            <span class="rpos-pos-menu-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>
+                                </svg>
+                            </span>
+                            <span>Manual de usuario</span>
                         </button>
 
                         ${!this.getPermissions().is_waiter_only ? `
@@ -135,6 +142,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 if (tile === "cash-count") return this.openCashCountModal("Arqueo de Cierre");
                 if (tile === "reprint-commands") return this.openReprintCommandsModal();
                 if (tile === "install-app") return this.installPosApp();
+                if (tile === "manual") return window.LeafRestaurantPwa?.openPage("/manual");
                 if (tile === "backend") {
                     frappe.set_route("Workspaces", "Restaurante");
                     return;

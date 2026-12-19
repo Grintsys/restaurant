@@ -122,7 +122,7 @@ La primera visita descarga la plataforma completa: 1 346 KB comprimidos en la de
 - **Implementación:** [restaurant/integrations/notifications.py](../restaurant/integrations/notifications.py).
 - **Disparo automático en servidor:** `doc_events` en [hooks.py](../restaurant/hooks.py) envía una alerta en español al cerrar la caja (`POS Closing Shift`) o al guardar un arqueo parcial (`Restaurant Cash Count`), únicamente cuando existe descuadre real (más de `0.009`), sin datos personales ni sensibles:
   > `"Alerta de caja LEAF: descuadre de {currency} {diff:,.2f} en {branch_label} ({cierre o arqueo} {doc.name})."`
-- **Configuración:** pantalla «Alertas de Telegram» (`/app/restaurant-telegram-settings`), solo para `System Manager`. El token se guarda cifrado y nunca vuelve al navegador ni se escribe en código o en Git ([decisión 008](decisiones/008-alertas-de-telegram-en-una-pantalla-propia.md)).
+- **Configuración:** pantalla «Alertas de Telegram» (`/app/restaurant-telegram-settings`), para `System Manager` y, desde el 18/12/2026, `Restaurant Manager`. El token se guarda cifrado y nunca vuelve al navegador ni se escribe en código o en Git ([decisión 008](decisiones/008-alertas-de-telegram-en-una-pantalla-propia.md)).
 - **Conexión real comprobada (16/12/2026):** el bot entregó el mensaje de prueba en el entorno local.
 - **Resiliencia:**
   - `timeout = 5` segundos en la petición HTTP.

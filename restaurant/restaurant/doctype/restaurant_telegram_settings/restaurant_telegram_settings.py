@@ -21,7 +21,7 @@ class RestaurantTelegramSettings(Document):
             frappe.throw(_("Para activar las alertas guarda primero el token del bot y detecta tu chat."))
 
     def _get_token(self):
-        frappe.only_for("System Manager")
+        self.check_permission("write")
         token = self.get_password("bot_token", raise_exception=False)
         if not token:
             frappe.throw(_("Escribe el token del bot y presiona Guardar."))

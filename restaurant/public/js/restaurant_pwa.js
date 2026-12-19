@@ -18,6 +18,12 @@
     });
 
     window.LeafRestaurantPwa = {
+        // Opens a page beside the current one, so unsent dishes stay on screen: a normal tab in the
+        // browser, a window of the app when installed. window.open with a features string can open a
+        // bare pop-up window instead, which looks like the app even in the browser.
+        openPage(url) {
+            Object.assign(document.createElement("a"), { href: url, target: "_blank", rel: "noopener" }).click();
+        },
         async requestInstall() {
             if (installed) return "installed";
             if (!installPrompt) return "unavailable";

@@ -90,7 +90,6 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
             is_direct_cashier: false,
             can_manage_tables: false,
             can_create_accounts: false,
-            can_access_backend: false,
             is_supervisor: false,
             requires_supervisor_auth: true,
             linked_waiter: null,

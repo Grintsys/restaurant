@@ -338,7 +338,6 @@ def get_pos_bootstrap():
             "is_direct_cashier": is_direct_cashier(),
             "can_manage_tables": not is_direct_cashier(),
             "can_create_accounts": not is_direct_cashier(),
-            "can_access_backend": supervisor_flag,
             "is_supervisor": supervisor_flag,
             "requires_supervisor_auth": not supervisor_flag,
             "linked_waiter": linked_waiter,

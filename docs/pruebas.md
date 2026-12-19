@@ -76,7 +76,7 @@ No se prueba todo: se prueba primero **donde más duele fallar**. En un restaura
 | Nivel | Qué prueba | Herramienta | Cantidad al 17/12/2026 |
 | :--- | :--- | :--- | :--- |
 | Unitaria | Una regla aislada, en milisegundos | Node (`node:test`) para la lógica de pantalla; el pipeline las corre desde el 10/12/2026 | 23 |
-| Integración | El caso de uso con la base de datos de prueba: orden, factura nativa, contabilidad e inventario | `FrappeTestCase` | 565 |
+| Integración | El caso de uso con la base de datos de prueba: orden, factura nativa, contabilidad e inventario | `FrappeTestCase` | 575 |
 | Extremo a extremo | La app completa en un navegador, como un usuario | Playwright 1.55.1 (`e2e/`) | 37 (ver `e2e/README.md`) |
 
 **Lectura honesta:** la pirámide del proyecto está cargada hacia la integración. Es esperable en un módulo de ERP, porque casi cada regla depende de documentos nativos (factura, impuestos, inventario) que solo existen en la base de datos. Las reglas de cálculo que no tocan la base se irán separando en pruebas unitarias. Las de extremo a extremo son **pocas** frente al total: cubren los flujos completos, los permisos críticos y el uso desde el teléfono.
@@ -122,11 +122,11 @@ Prueba unitaria de pantalla: `node restaurant/tests/ui/precuenta_state.cjs`.
 | La prueba del ticket promedio del tablero calculaba el valor esperado con la misma fórmula del código | ✅ Corregido el 25/11/2026: ahora usa L 345.00 en 3 facturas = L 115.00 |
 | `test_fiscal_numbering` depende de cambios en el ERPNext de Grintsys que aún no están aprobados | Reportarlos a Grintsys y ajustar las pruebas según su decisión |
 
-### Última corrida local (17/12/2026)
+### Última corrida local (19/12/2026)
 
-- **Navegador:** 37 de 37.
+- **Navegador:** 37 de 37 en la corrida del 17/12/2026; el pipeline las repite en cada pull request.
 - **Pantalla (Node):** 23 de 23.
-- **Módulo:** 565 pruebas, con 15 que no pasan en mi computadora:
+- **Módulo:** 575 pruebas, con 15 que no pasan en mi computadora:
   - 11 de `test_fiscal_numbering`, ya justificadas en [`known_test_failures.txt`](../.github/known_test_failures.txt).
   - 3 de `test_sar_ticket`, porque el CAI del sitio local de pruebas está vencido.
   - 1 de `test_sar_ticket`, porque busca el importe de una factura antigua que en mi sitio local tiene otro valor.

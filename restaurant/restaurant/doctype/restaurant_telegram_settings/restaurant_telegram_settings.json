@@ -62,6 +62,12 @@
  "owner": "Administrator",
  "permissions": [
   {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "role": "Restaurant Manager"
+  },
+  {
    "create": 1,
    "read": 1,
    "write": 1,

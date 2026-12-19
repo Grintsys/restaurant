@@ -48,18 +48,33 @@ class TestTelegramSettings(FrappeTestCase):
         with self.assertRaises(frappe.ValidationError):
             self.save(enabled=1, bot_token=TOKEN, chat_id="")
 
-    def test_only_the_system_manager_can_open_or_use_it(self):
+    def test_supervisor_can_configure_telegram_but_waiter_cannot(self):
+        from restaurant.setup import ensure_supervisor_permissions
+
+        ensure_supervisor_permissions()
         self.save(enabled=1, bot_token=TOKEN, chat_id="99")
         manager = frappe.get_doc({
             "doctype": "User", "email": f"qa-telegram-{frappe.generate_hash(length=8)}@example.com",
             "first_name": "QA Telegram", "send_welcome_email": 0, "roles": [{"role": "Restaurant Manager"}],
         }).insert(ignore_permissions=True).name
+        waiter = frappe.get_doc({
+            "doctype": "User", "email": f"qa-telegram-waiter-{frappe.generate_hash(length=8)}@example.com",
+            "first_name": "QA Telegram", "send_welcome_email": 0, "roles": [{"role": "Restaurant User"}],
+        }).insert(ignore_permissions=True).name
         self.addCleanup(frappe.set_user, "Administrator")
         frappe.set_user(manager)
         settings = frappe.get_doc(DOCTYPE)
-        self.assertFalse(settings.has_permission("read"))
+        self.assertTrue(settings.has_permission("read"))
+        self.assertTrue(settings.has_permission("write"))
+        settings.chat_id = "100"
+        settings.save()
+        with patch(POST, return_value=answer({"message_id": 1})) as post:
+            settings.send_test()
+            post.assert_called_once()
+        frappe.set_user(waiter)
+        settings = frappe.get_doc(DOCTYPE)
+        self.assertFalse(settings.has_permission("write"))
         for method in (settings.detect_chats, settings.send_test):
-            # Frappe skips only_for while tests run; turn it on to check the real rule.
             with patch.dict(frappe.local.flags, in_test=False), patch(POST) as post, self.assertRaises(
                 frappe.PermissionError
             ):

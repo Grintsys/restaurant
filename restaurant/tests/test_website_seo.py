@@ -3,6 +3,7 @@
 import importlib
 import json
 import os
+import re
 import unittest
 
 import frappe
@@ -121,6 +122,90 @@ class TestWebsiteSeoAndPwa(FrappeTestCase):
             sw = handle.read()
         self.assertIn('"/api/"', sw)
         self.assertIn("OFFLINE_URL", sw)
+
+
+    def test_product_presentation_is_a_self_contained_page_with_the_course_sections(self):
+        path = os.path.join(frappe.get_app_path("restaurant"), "www", "presentacion.html")
+        with open(path, encoding="utf-8") as handle:
+            html = handle.read()
+
+        sections = ["problema", "solucion", "funcionalidades", "arquitectura", "tecnologias", "manual", "cliente", "autor"]
+        for section in sections:
+            self.assertIn(f'<section id="{section}"', html)
+        self.assertGreaterEqual(html.count("<svg"), 3)
+        self.assertIn("LEARN-CAP-57D6DFA7", html)
+        self.assertIn("https://demo.grintsys.com", html)
+        self.assertIn("https://github.com/SOLFAHSA/restaurant", html)
+        # Self-contained: only its own inline script; no external scripts, styles, fonts or images; Jinja must not touch it.
+        for forbidden in ("<script src", 'rel="stylesheet"', "@import", "fonts.g", 'src="http', "{{", "{%", "{#"):
+            self.assertNotIn(forbidden, html)
+
+    def test_user_manual_page_renders_the_repository_manual_with_app_images(self):
+        manual_page = importlib.import_module("restaurant.www.manual")
+        context = frappe._dict()
+        manual_page.get_context(context)
+
+        html = context.manual_html
+        self.assertIn('id="2-perfil-rol-mesero"', html)
+        self.assertNotIn("../restaurant/public/", html)
+        sources = re.findall(r'src="/assets/restaurant/(images/manual/[^"]+)"', html)
+        self.assertGreater(len(sources), 0)
+        public_path = os.path.join(frappe.get_app_path("restaurant"), "public")
+        for source in sources:
+            self.assertTrue(os.path.exists(os.path.join(public_path, source)), source)
+        # Every table-of-contents entry must jump to a heading of the page.
+        for chapter in context.toc_groups:
+            for item in [chapter, *chapter["children"]]:
+                self.assertIn(f'id="{item["anchor"]}"', html)
+        self.assertEqual(context.toc_groups[1]["number"], "1")
+        self.assertTrue(context.toc_groups[1]["children"])
+        # Icons are drawn as the POS draws them, not left as plain characters.
+        self.assertIn('class="lm-ico is-svg"', html)
+        for character in ("☰", "🛍", "⇧", "🗑"):
+            self.assertNotIn(character, html)
+        self.assertIn("Allow: /manual", DEFAULT_ROBOTS_TXT)
+
+    def test_manual_anchors_match_the_links_written_in_the_markdown(self):
+        manual_page = importlib.import_module("restaurant.www.manual")
+        self.assertEqual(manual_page.github_slug("2. Perfil rol mesero"), "2-perfil-rol-mesero")
+        self.assertEqual(
+            manual_page.github_slug("1. Para todos: entrar, instalar la app y salir"),
+            "1-para-todos-entrar-instalar-la-app-y-salir",
+        )
+        self.assertEqual(manual_page.github_slug("7. Perfil rol dueño o administrador"), "7-perfil-rol-dueño-o-administrador")
+
+    def test_manual_shows_each_role_only_its_own_chapters(self):
+        manual_page = importlib.import_module("restaurant.www.manual")
+        with open(manual_page.manual_path(), encoding="utf-8") as handle:
+            source = handle.read()
+
+        def chapters(roles):
+            markdown_text, label = manual_page.build_manual(source, roles)
+            return [number for number, _, _ in manual_page.split_chapters(markdown_text)[1]], label
+
+        # Frappe adds Guest and All to every signed-in user; they must not open the whole manual.
+        self.assertEqual(chapters(["Restaurant User", "All", "Guest"]), ([2], "Mesero"))
+        self.assertEqual(chapters(["Restaurant User", "Restaurant Cashier"]), ([4], "Cajero"))
+        self.assertEqual(chapters(["Restaurant Cashier", "Restaurant Direct Cashier"]), ([4, 5], "Cajero de mostrador"))
+        self.assertEqual(chapters(["Restaurant Manager", "Restaurant User"]), ([6], "Gerente o supervisor"))
+        self.assertEqual(chapters(["Restaurant Manager", "Restaurant User", "Accounts User", "Accounts Manager"]),
+                         ([6], "Gerente o supervisor"))
+        self.assertEqual(chapters(["System Manager"]), ([1, 2, 3, 4, 5, 6, 7, 8], None))
+        self.assertEqual(chapters([]), ([1, 2, 3, 4, 5, 6, 7, 8], None))
+
+        waiter_html, _ = manual_page.render_manual(manual_page.build_manual(source, ["Restaurant User"])[0])
+        self.assertNotIn('id="4-perfil-rol-cajero"', waiter_html)
+        self.assertIn('class="lm-legend"', waiter_html)
+        self.assertIn('class="lm-fig"', waiter_html)
+
+        cashier_html, _ = manual_page.render_manual(manual_page.build_manual(source, ["Restaurant Cashier"])[0])
+        for topic in ("43-abrir-la-caja", "46-la-pantalla-de-pago", "413-arqueo-de-caja", "414-cerrar-la-caja-registradora", "417-clientes"):
+            self.assertIn(f'id="{topic}"', cashier_html)
+        self.assertNotIn('id="2-perfil-rol-mesero"', cashier_html)
+        # A chapter served alone must not link to another chapter that the reader cannot see.
+        for role_html in (waiter_html, cashier_html):
+            for anchor in re.findall(r'href="#([^"]+)"', role_html):
+                self.assertIn(f'id="{anchor}"', role_html)
 
 
 if __name__ == "__main__":

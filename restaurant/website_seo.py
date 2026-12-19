@@ -15,6 +15,8 @@ DEFAULT_ROBOTS_TXT = "\n".join([
     "Allow: /restaurant-welcome",
     "Allow: /privacidad",
     "Allow: /tarjeta-social",
+    "Allow: /presentacion",
+    "Allow: /manual",
     "Disallow: /app",
     "Disallow: /api",
     "Disallow: /desk",

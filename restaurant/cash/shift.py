@@ -62,6 +62,29 @@ def open_pos_shift(pos_profile=None, opening_amount=0, balance_details=None, com
             frappe.PermissionError,
         )
 
+    existing_till_shift = frappe.db.sql(
+        """
+        SELECT name, user
+        FROM `tabPOS Opening Shift`
+        WHERE pos_profile = %s AND docstatus = 1 AND status = 'Open'
+        ORDER BY creation DESC
+        LIMIT 1
+        FOR UPDATE
+        """,
+        (prof_doc.name,),
+        as_dict=True,
+    )
+    if existing_till_shift:
+        holder = existing_till_shift[0]
+        if holder.user != frappe.session.user:
+            frappe.throw(
+                _(
+                    "La caja {0} ya tiene un turno abierto ({1}) por {2}. "
+                    "Cierra ese turno antes de abrir uno nuevo en la misma caja."
+                ).format(prof_doc.name, holder.name, get_fullname(holder.user))
+            )
+        return _get_active_opening_shift(frappe.session.user)
+
     rows = []
     if balance_details:
         parsed = frappe.parse_json(balance_details) if isinstance(balance_details, str) else balance_details

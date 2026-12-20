@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, get_datetime
+from frappe.utils import cint, cstr, flt, get_datetime
 
 MAX_RECIPE_ROWS = 100
 MAX_GROUP_OPTIONS = 50
@@ -16,6 +16,24 @@ GROUP_FIELDS = ("group_name", "min_selections", "max_selections", "currency", "d
 OPTION_FIELDS = ("option_label", "effect", "item_code", "replaces_item", "qty", "uom", "additional_amount", "is_default")
 
 
+def _ingredient_unit_cost(ingredient):
+    """Weighted inventory valuation rate from active Bins, falling back to Item valuation/last purchase rate."""
+    bins = frappe.get_all(
+        "Bin",
+        filters={"item_code": ingredient.name, "actual_qty": [">", 0]},
+        fields=["actual_qty", "stock_value", "valuation_rate"],
+    )
+    total_qty = sum(flt(b.actual_qty) for b in bins)
+    if total_qty > 0:
+        total_val = sum(flt(b.stock_value) for b in bins)
+        if total_val > 0:
+            return flt(total_val / total_qty, 4)
+        rates = [flt(b.valuation_rate) for b in bins if flt(b.valuation_rate) > 0]
+        if rates:
+            return flt(sum(rates) / len(rates), 4)
+    return flt(ingredient.get("valuation_rate") or ingredient.get("last_purchase_rate") or 0, 4)
+
+
 @frappe.whitelist()
 def get_configuration(item_code):
     """Read configuration without changing Item, stock, or sales."""
@@ -25,18 +43,24 @@ def get_configuration(item_code):
     bundle = _get_bundle(item.name)
     recipe = {"exists": bool(bundle), "name": None, "modified": None,
               "editable": bool(can_write and frappe.has_permission("Product Bundle", "create")),
-              "readonly_reason": "", "rows": []}
+              "readonly_reason": "", "rows": [], "total_cost": 0.0}
     if bundle and bundle.has_permission("read"):
         reason = _bundle_readonly_reason(bundle)
         recipe.update({"name": bundle.name, "modified": bundle.modified,
                        "editable": bool(can_write and bundle.has_permission("write") and not reason),
                        "readonly_reason": reason})
+        total_cost = 0.0
         for row in bundle.items:
             ingredient = _read_item(row.item_code)
             uom, factor = _snapshot_unit(row, ingredient.stock_uom)
+            unit_cost = _ingredient_unit_cost(ingredient)
+            line_cost = flt(flt(row.qty) * unit_cost, 2)
+            total_cost += line_cost
             recipe["rows"].append({"item_code": row.item_code, "item_name": ingredient.item_name or ingredient.name,
                                    "qty": float(Decimal(str(row.qty)) / factor), "uom": uom,
-                                   "stock_qty": row.qty, "stock_uom": ingredient.stock_uom})
+                                   "stock_qty": row.qty, "stock_uom": ingredient.stock_uom,
+                                   "unit_cost": unit_cost, "line_cost": line_cost})
+        recipe["total_cost"] = flt(total_cost, 2)
     elif bundle:
         recipe["editable"] = False
         recipe["readonly_reason"] = _("No tienes permiso para consultar la receta nativa de este producto.")

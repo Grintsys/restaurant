@@ -7,6 +7,37 @@ from frappe.utils import cint, cstr
 from restaurant.pos_context import _get_default_company
 
 
+def _get_active_sar_authorizations(prefix, company=None):
+    """Query active Sales Invoice CAI authorizations from leaf_fiscal (primary) or legacy CAI."""
+    if frappe.db.exists("DocType", "Fiscal Authorization") and frappe.db.table_exists("Fiscal Authorization"):
+        filters = {
+            "docstatus": 1,
+            "status": "Active",
+            "regime_type": "CAI",
+            "document_type": "Sales Invoice",
+            "naming_series": prefix,
+        }
+        if company:
+            filters["company"] = company
+        rows = frappe.get_all(
+            "Fiscal Authorization",
+            filters=filters,
+            fields=["cai_code as cai", "issue_deadline", "initial_number", "final_number"],
+            limit=2,
+        )
+        if rows:
+            return rows
+
+    if frappe.db.exists("DocType", "CAI") and frappe.db.table_exists("CAI"):
+        return frappe.get_all(
+            "CAI",
+            filters={"status": "Active", "prefix": prefix, "select_doc_for_series": "Sales Invoice"},
+            fields=["cai", "issue_deadline", "initial_number", "final_number"],
+            limit=2,
+        )
+    return []
+
+
 def _resolve_sar_fiscal_info(pos_profile=None, company=None):
     """Read the configured series and its active authorization for the POS bootstrap."""
     company = company or _get_default_company()
@@ -22,12 +53,7 @@ def _resolve_sar_fiscal_info(pos_profile=None, company=None):
     if not prefix:
         return fiscal_info
 
-    authorizations = frappe.get_all(
-        "CAI",
-        filters={"status": "Active", "prefix": prefix, "select_doc_for_series": "Sales Invoice"},
-        fields=["cai", "issue_deadline", "initial_number", "final_number"],
-        limit=2,
-    )
+    authorizations = _get_active_sar_authorizations(prefix, company=company)
     if len(authorizations) == 1:
         authorization = authorizations[0]
         series_key = prefix.rsplit(".", 1)[0]

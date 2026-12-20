@@ -11,7 +11,8 @@
  "field_order": [
   "stage_name",
   "color",
-  "alert_minutes"
+  "alert_minutes",
+  "sequence_note"
  ],
  "fields": [
   {
@@ -37,6 +38,12 @@
    "in_list_view": 1,
    "allow_in_quick_entry": 1,
    "description": "Cero desactiva la alerta de demora de esta etapa."
+  },
+  {
+   "fieldname": "sequence_note",
+   "fieldtype": "HTML",
+   "label": "Nota sobre el orden",
+   "options": "<div class=\"alert alert-info\" style=\"margin-top: 8px; margin-bottom: 0;\"><strong>Nota sobre el orden de las etapas:</strong> Este catálogo define etapas reutilizables (nombre, color y tiempo de alerta). La secuencia u orden en que avanzan los pedidos se configura arrastrando las filas en la tabla <strong>Etapas</strong> dentro de cada <strong>Pantalla de preparación (KDS)</strong>, permitiendo flujos distintos por estación (por ejemplo, Cocina Caliente vs. Bar y Bebidas).</div>"
   }
  ],
  "permissions": [

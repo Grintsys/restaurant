@@ -80,6 +80,8 @@ async function fillLink(page, scope, fieldname, value) {
 async function openDialog(page) {
     const dialog = page.locator(".modal.show").last();
     await expect(dialog).toBeVisible();
+    // Frappe refreshes the fields when the opening animation ends; anything typed before that is lost.
+    await page.waitForFunction(() => window.cur_dialog?.display);
     return dialog;
 }
 

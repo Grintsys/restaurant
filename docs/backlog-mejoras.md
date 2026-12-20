@@ -1,7 +1,7 @@
 # Backlog de mejoras del MVP y seguimiento de usuarios
 
 **Proyecto** Módulo Restaurante de LEAF ERP v14  
-**Corte** 18 de noviembre de 2026, miércoles de semana 6, según el calendario comunicado por Manuel.  
+**Corte** 18 de noviembre de 2026, miércoles de semana 6, según el calendario del curso.  
 **Estado** PROPOSED para prioridad, clasificación académica y programación. Los resultados técnicos previos conservan su alcance y fecha.  
 **Responsable propuesto** Manuel Padilla, con revisión funcional de Grintsys.
 
@@ -29,13 +29,13 @@ La severidad se asigna por el efecto observado y la frecuencia se registra como 
 - ANALYZED. Registro histórico de semana 5 en [pruebas de usuarios](pruebas-usuarios.md), con hallazgos H-01 a H-06 y correcciones declaradas.
 - ANALYZED. [Visión inicial](vision.md), [plan de diez semanas](plan.md) y [bitácora de semana 5](bitacora/semana-5.md).
 - VERIFIED en las comprobaciones previas de esta sesión del 18/11/2026. Inventario directo, CAI, desglose de descuentos, corrección de sincronización de precuenta y consultas de facturación en development. Se referencia el resultado previo y sus pruebas, conservando las verificaciones operativas pendientes.
-- ANALYZED. Los documentos disponibles carecen de un padrón anónimo de 3 a 5 participantes, frecuencia por hallazgo y citas individuales de las pruebas históricas. El registro disponible de Manuel permite atribuirle su reporte de precuenta como prueba del desarrollador. La pertenencia de participantes al segmento y su independencia se deben acreditar.
+- ANALYZED. Los documentos disponibles carecen de un padrón anónimo de 3 a 5 participantes, frecuencia por hallazgo y citas individuales de las pruebas históricas. El reporte de precuenta es una prueba mía, como desarrollador. La pertenencia de participantes al segmento y su independencia se deben acreditar.
 - VERIFIED. Consulta GitHub del 18/11/2026 mediante la conexión JEMM6192. El remoto local es SOLFAHSA/restaurant, público, con Issues habilitado. La búsqueda de issues devolvió cero resultados. La cuenta conectada tiene lectura y carece de push y triage según la respuesta del repositorio. La publicación posterior se completó mediante la sesión del navegador SOLFAHSA, después de que la integración devolviera 403 al intentar crear el primer issue.
 - VERIFIED. Existe el tag remoto semana-5. La consulta de una GitHub Release con ese tag devolvió 404. Conviene confirmar con el docente si requiere además una Release y acreditar la versión en línea.
 
 ## 3. Backlog inicial
 
-Los identificadores locales están enlazados a los 13 issues publicados con autorización de Manuel. Las fichas conservan el contenido aprobado y los estados de aceptación pendientes. Frecuencia y cita se completarán desde evidencia real. Los hallazgos técnicos conservan su fuente técnica.
+Los identificadores locales están enlazados a los 13 issues que publiqué. Las fichas conservan el contenido aprobado y los estados de aceptación pendientes. Frecuencia y cita se completarán desde evidencia real. Los hallazgos técnicos conservan su fuente técnica.
 
 | ID local | Origen | Título | Severidad propuesta | Estado actual | Semana propuesta |
 |---|---|---|---|---|---|
@@ -48,7 +48,7 @@ Los identificadores locales están enlazados a los 13 issues publicados con auto
 | [M6-01 · #7](https://github.com/SOLFAHSA/restaurant/issues/7) | Semana 6, auditoría y corrección del 18/11/2026 | Completar la aceptación del inventario directo al facturar | Bloqueante | Verificado técnicamente en development, pendiente de aceptación operativa | 6 |
 | [M6-02 · #8](https://github.com/SOLFAHSA/restaurant/issues/8) | Semana 6, auditoría y corrección del 18/11/2026 | Completar la aceptación de CAI y numeración fiscal | Bloqueante | Verificado técnicamente en development, pendiente de aceptación operativa | 6 |
 | [M6-03 · #9](https://github.com/SOLFAHSA/restaurant/issues/9) | Semana 6, corrección y reimpresiones del 18/11/2026 | Completar la aceptación del desglose de descuentos en Ticket SAR | Grave | Verificado en ticket renderizado, pendiente de aceptación operativa | 6 |
-| [M6-04 · #10](https://github.com/SOLFAHSA/restaurant/issues/10) | Semana 6, reporte de Manuel del 18/11/2026 | Continuar al cobro después de una precuenta sin recargar el POS | Grave | Corrección verificada técnicamente y uso sin F5 confirmado por Manuel, en validación final | 6 |
+| [M6-04 · #10](https://github.com/SOLFAHSA/restaurant/issues/10) | Semana 6, reporte propio del 18/11/2026 | Continuar al cobro después de una precuenta sin recargar el POS | Grave | Corrección verificada técnicamente y uso sin F5 que comprobé, en validación final | 6 |
 | [M6-05 · #11](https://github.com/SOLFAHSA/restaurant/issues/11) | Semana 6, revisión de ticket del 18/11/2026 | Completar y verificar el RTN del emisor en el ticket | Grave | CAI y perfil propio configurados y verificados, pendiente aceptación operativa | 6 |
 | [M6-06 · #12](https://github.com/SOLFAHSA/restaurant/issues/12) | Semana 6, cobertura pendiente al 18/11/2026 | Completar la matriz de cobro y cierre de caja pendiente | Por evaluar en cada hallazgo | DEF-2026-017 corregido, 17 casos de aceptación aprobados, pendiente aceptación de interfaz | 7-8 |
 | [M6-07 · #13](https://github.com/SOLFAHSA/restaurant/issues/13) | Revisión documental de semana 5 realizada en semana 6 | Completar la evidencia de validación con 3 a 5 participantes del segmento | Por evaluar en cada hallazgo | Pendiente | 6 |
@@ -384,9 +384,9 @@ Registrar fecha de revalidación, participante anónimo, resultado esperado y ob
 ### M6-04 - Continuar al cobro después de una precuenta sin recargar el POS
 
 **Tipo** Error de usuario  
-**Origen** Semana 6, reporte de Manuel del 18/11/2026  
+**Origen** Semana 6, reporte propio del 18/11/2026  
 **Severidad propuesta** Grave  
-**Estado** Corrección verificada técnicamente y uso sin F5 confirmado por Manuel, en validación final  
+**Estado** Corrección verificada técnicamente y uso sin F5 que comprobé, en validación final  
 **Semana propuesta** 6  
 **Responsable propuesto** Manuel Padilla  
 **Issue GitHub** [#10](https://github.com/SOLFAHSA/restaurant/issues/10)
@@ -405,7 +405,7 @@ Pendiente de completar con los participantes realmente expuestos a esta tarea. E
 
 **Cita textual**
 
-Reporte de Manuel en esta sesión del 18/11/2026, como desarrollador que realiza la prueba. “tengo que estar prácticamente como actualizando, dándole actualizar a la página o F5 para que funcione”.
+Reporte mío del 18/11/2026, como desarrollador que realiza la prueba. “tengo que estar prácticamente como actualizando, dándole actualizar a la página o F5 para que funcione”.
 
 **Procedimiento de aceptación**
 
@@ -417,9 +417,9 @@ El POS usa la versión devuelta por el servidor. El cobro opera sobre la cuenta 
 
 Registrar fecha de revalidación, participante anónimo, resultado esperado y obtenido, evidencia anonimizada y commit o PR correspondiente. La corrección con evidencia técnica queda En validación hasta completar la aceptación aplicable.
 
-**Aceptación de uso comunicada por Manuel**
+**Aceptación de uso**
 
-VERIFIED. En el seguimiento de esta sesión se preguntó si, después de generar la precuenta, pudo continuar y facturar sin actualizar la página ni presionar F5. Manuel respondió “Sí, terminé sin actualizar”.
+VERIFIED. Después de generar la precuenta, pude continuar y facturar sin actualizar la página ni presionar F5. Mi nota de ese día: “Sí, terminé sin actualizar”.
 
 Esta confirmación completa la aceptación del recorrido precuenta a factura sin recarga por parte del desarrollador que realizó la prueba. Se conservan las validaciones técnicas previas. Para cerrar el conjunto de criterios del issue quedan documentar la revalidación desde Órdenes y con mesero, y vincular el commit o PR de la corrección.
 
@@ -515,7 +515,7 @@ Registrar fecha de revalidación, participante anónimo, resultado esperado y ob
 
 **Avance VERIFIED del 18/11/2026** Se aprobaron impuestos mixtos, descuento global por porcentaje y monto, descuento del 100% por línea, vuelto y pago mixto con arqueo de cierre temporal. Falló el descuento global del 100%, DEF-2026-017. [Informe de ejecución](qa/aceptacion-cobro-caja-2026-11-18.md).
 
-**Corrección posterior VERIFIED** Manuel autorizó el ajuste de DEF-2026-017. Se respetan net_amount=0 y el total final nativo para el pago predeterminado. La regresión ampliada aprobó 17 casos, con un total de 51 entre las suites ejecutadas. Las 17 facturas existentes y sus ledgers conservaron su huella. Pendiente aceptación de interfaz y salida de impresora según el alcance del issue. [Informe actualizado](qa/aceptacion-cobro-caja-2026-11-18.md).
+**Corrección posterior VERIFIED** Aprobé y apliqué el ajuste de DEF-2026-017. Se respetan net_amount=0 y el total final nativo para el pago predeterminado. La regresión ampliada aprobó 17 casos, con un total de 51 entre las suites ejecutadas. Las 17 facturas existentes y sus ledgers conservaron su huella. Pendiente aceptación de interfaz y salida de impresora según el alcance del issue. [Informe actualizado](qa/aceptacion-cobro-caja-2026-11-18.md).
 
 ### M6-07 - Completar la evidencia de validación con 3 a 5 participantes del segmento
 
@@ -629,7 +629,7 @@ ANALYZED. La documentación histórica aporta un guion, seis hallazgos y decisio
 
 ## 9. Registro de publicación
 
-**Estado de evidencia** VERIFIED. Manuel autorizó publicar los 13 borradores en SOLFAHSA/restaurant.
+**Estado de evidencia** VERIFIED. Publiqué los 13 borradores en SOLFAHSA/restaurant.
 
 La integración GitHub devolvió 403 Resource not accessible by integration al crear el primer issue. Se utilizó la sesión autenticada del navegador SOLFAHSA y se publicaron los issues #1 a #13. La API de lectura confirmó 13 URLs únicas, estado Open y coincidencia exacta de título y descripción con cada borrador aprobado.
 

@@ -5,8 +5,14 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from restaurant.pos import _get_effective_rpos_config, pay_and_invoice_order
-from restaurant.checkout.sar_format import format_lempiras_in_words, get_sar_ticket_context
+from restaurant.checkout.sar_format import (
+    _get_net_lines,
+    format_amount_words_with_cents,
+    format_lempiras_in_words,
+    get_sar_ticket_context,
+)
 from restaurant.tests.fixtures import (
+    set_till_taxes,
     ensure_restaurant_test_baseline,
     get_test_sales_tax_template,
     item_tax_rows,
@@ -52,6 +58,69 @@ class TestSarTicket(FrappeTestCase):
             format_lempiras_in_words(1000000.00),
             "**UN MILLON DE LEMPIRAS EXACTOS**",
         )
+
+    def test_amount_in_words_with_cents(self):
+        self.assertEqual(format_amount_words_with_cents(393), "TRESCIENTOS NOVENTA Y TRES CON 00/100 LEMPIRAS")
+        self.assertEqual(format_amount_words_with_cents(17.75), "DIECISIETE CON 75/100 LEMPIRAS")
+
+    def test_net_lines_without_discount_use_the_stored_net_values(self):
+        # L 705.00 with ISV included = 613.04 + 91.96.
+        doc = frappe._dict(net_total=613.04, isv_15=91.96, items=[
+            frappe._dict(qty=3, rate=235, net_rate=204.346667, net_amount=613.04),
+        ])
+        lines, invoice_discount, line_discounts = _get_net_lines(doc)
+        self.assertEqual(lines[0]["net_gross_amount"], 613.04)
+        self.assertEqual((invoice_discount, line_discounts), (0.0, 0.0))
+
+    def test_net_lines_show_discounts_without_isv(self):
+        # L 115.00 with 10 % off the line (L 11.50) and then L 10.35 off the invoice: L 93.15 = 81.00 + 12.15.
+        doc = frappe._dict(
+            net_total=81, isv_15=12.15, discount_amount=10.35, apply_discount_on="Grand Total",
+            items=[frappe._dict(qty=1, rate=103.5, discount_amount=11.5, net_rate=81, net_amount=81)],
+        )
+        lines, invoice_discount, line_discounts = _get_net_lines(doc)
+        self.assertEqual((lines[0]["net_price"], lines[0]["net_discount"], lines[0]["net_amount"]), (100, 10, 90))
+        self.assertEqual((invoice_discount, line_discounts), (9, 10))
+
+    def test_net_lines_support_a_fully_discounted_invoice(self):
+        doc = frappe._dict(
+            net_total=0, discount_amount=115, apply_discount_on="Grand Total",
+            items=[frappe._dict(qty=1, rate=115, net_rate=0, net_amount=0)],
+        )
+        lines, invoice_discount, _line_discounts = _get_net_lines(doc)
+        self.assertEqual((lines[0]["net_amount"], invoice_discount), (115, 115))
+
+    def test_restaurant_invoice_formats_print_every_sar_value(self):
+        doc = frappe.new_doc("Sales Invoice")
+        doc.update({
+            "name": "000-001-01-00000123", "company": frappe.get_all("Company", limit=1, pluck="name")[0],
+            "company_tax_id": "08011990123456", "customer_name": "Cliente <b>Prueba</b>", "tax_id": "05011990000001",
+            "posting_date": "2026-12-11", "posting_time": "15:05:00", "cai": "AAAAAA-BBBBBB-CCCCCC-DDDDDD-EEEEEE-01",
+            "due_date_cai": "2027-09-21", "authorized_range": "000-001-01-00000001 al 000-001-01-00000500",
+            "tax_category": "Exonerado", "custom_orden_compra_exenta": "OC-77", "custom_constancia_exonerado": "CR-88",
+            "cashier": "Administrator", "pos_profile": "Caja de Prueba", "restaurant_waiter_name": "Ana Mesera",
+            "custom_registro_sag": "SAG-99", "custom_carnet_diplomatico": "DIP-55",
+            "custom_subtipo_exonerado": "Subtipo de prueba", "net_total": 613.04, "taxed_amount_15": 613.04, "isv_15": 91.96,
+            "grand_total": 705, "paid_amount": 1000, "change_amount": 295,
+        })
+        doc.append("items", {"item_name": "Super Combo", "qty": 3, "rate": 235, "net_rate": 204.346667})
+        for mode, amount in (("Efectivo", 605), ("Tarjeta", 250.25), ("Transferencia", 144.75), ("Cheque", 0)):
+            doc.append("payments", {"mode_of_payment": mode, "amount": amount})
+        for name in ("Restaurante Formato 1", "Restaurante Formato 2", "Restaurante Formato 3 con Logo"):
+            folder = frappe.scrub(name)
+            path = frappe.get_app_path("restaurant", "restaurant", "print_format", folder, f"{folder}.html")
+            html = frappe.render_template(frappe.read_file(path), {"doc": doc})
+            for expected in (
+                "000-001-01-00000123", "08011990123456", "05011990000001", "AAAAAA-BBBBBB-CCCCCC-DDDDDD-EEEEEE-01",
+                "21/09/2027", "000-001-01-00000001", "000-001-01-00000500", "SUPER COMBO", "OC-77", "CR-88", "SAG-99",
+                "DIP-55", "Subtipo de prueba", "EFECTIVO", "605.00", "TARJETA", "250.25", "TRANSFERENCIA", "144.75", "1,000.00",
+                "613.04", "91.96", "705.00", "295.00", "SETECIENTOS CINCO", "&lt;B&gt;",
+            ):
+                self.assertIn(expected, html, f"{name}: {expected}")
+            self.assertNotIn("CHEQUE", html, name)
+            self.assertIn("CAJA DE PRUEBA", html.upper(), name)
+            for label, person in (("MESERO:", "ANA MESERA"), ("CAJERO:", "ADMINISTRATOR")):
+                self.assertRegex(html.upper(), rf"{label}\s*(</TD><TD>)?{person}", name)
 
     def test_sar_custom_fields_and_rounding_defaults(self):
         cust_meta = frappe.get_meta("Customer")
@@ -119,12 +188,7 @@ class TestSarTicket(FrappeTestCase):
         customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")
         if not (company and pos_profile and customer):
             self.skipTest("Site missing baseline Company / POS Profile / Customer")
-        frappe.db.set_value(
-            "POS Profile",
-            pos_profile,
-            "taxes_and_charges",
-            get_test_sales_tax_template(company, included_in_print_rate=0, include_18=True),
-        )
+        set_till_taxes(pos_profile, get_test_sales_tax_template(company, included_in_print_rate=0, include_18=True), False)
 
         test_item_code = "_TEST_SAR_PLATILLO"
         if not frappe.db.exists("Item", test_item_code):
@@ -235,8 +299,8 @@ class TestSarTicket(FrappeTestCase):
         self.assertEqual(si.restaurant_service_type, order.service_type)
 
         ctx = get_sar_ticket_context(si)
-        expected_badge = "** COMER EN LOCAL **" if table_name else "** LLEVAR **"
-        self.assertEqual(ctx["service_badge"], expected_badge)
+        expected_label = "COMER EN EL LOCAL" if table_name else "PARA LLEVAR"
+        self.assertEqual(ctx["service_label"], expected_label)
         self.assertIn("PAPAS GRANDES", ctx["items"][0]["sublines"])
 
         html = frappe.get_print("Sales Invoice", si.name, "Ticket", no_letterhead=1)
@@ -247,7 +311,6 @@ class TestSarTicket(FrappeTestCase):
             if order.table_label:
                 expected_table_txt = order.table_label.upper() if order.table_label.upper().startswith("MESA") else f"MESA {order.table_label.upper()}"
                 self.assertIn(expected_table_txt, html)
-            self.assertIn(expected_badge, html)
             self.assertIn("PAPAS GRANDES", html)
             self.assertIn(format_lempiras_in_words(si.grand_total), html)
 

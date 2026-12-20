@@ -63,7 +63,7 @@
 .rpos-idle-time {
     font-size: 34px;
     font-weight: 500;
-    color: #1e293b;
+    color: var(--rpos-text, #1e293b);
     letter-spacing: -0.5px;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -80,7 +80,7 @@
 .rpos-idle-day {
     font-size: 14px;
     font-weight: 600;
-    color: #334155;
+    color: var(--rpos-text, #334155);
     line-height: 1.2;
     text-transform: lowercase;
 }
@@ -88,7 +88,7 @@
 .rpos-idle-date {
     font-size: 13px;
     font-weight: 500;
-    color: #475569;
+    color: var(--rpos-muted, #475569);
     line-height: 1.2;
 }
 
@@ -128,7 +128,7 @@
 .rpos-idle-brand-title {
     font-size: 28px;
     font-weight: 800;
-    color: #1e293b;
+    color: var(--rpos-text, #1e293b);
     margin: 0;
     letter-spacing: 1px;
 }
@@ -148,7 +148,7 @@
     border-radius: 999px;
     font-size: 14px;
     font-weight: 600;
-    color: #334155;
+    color: var(--rpos-text, #334155);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
     animation: rposPulse 2.5s infinite ease-in-out;
 }
@@ -161,21 +161,21 @@
 
 
 
-/* Large Touch Scrollbars mode from Restaurant Settings */
+/* Large touch scrollbars option of the POS Profile */
 .rpos-shell.is-large-scrollbars *::-webkit-scrollbar {
     width: 18px;
     height: 18px;
 }
 
 .rpos-shell.is-large-scrollbars *::-webkit-scrollbar-track {
-    background: #f1f5f9;
+    background: var(--rpos-soft, #f1f5f9);
     border-radius: 9px;
 }
 
 .rpos-shell.is-large-scrollbars *::-webkit-scrollbar-thumb {
     background: #94a3b8;
     border-radius: 9px;
-    border: 3px solid #f1f5f9;
+    border: 3px solid var(--rpos-line, #f1f5f9);
 }
 
 .rpos-shell.is-large-scrollbars *::-webkit-scrollbar-thumb:hover {

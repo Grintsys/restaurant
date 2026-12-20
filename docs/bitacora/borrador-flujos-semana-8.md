@@ -13,7 +13,7 @@ Para cada flujo la plataforma pide: URL de la pantalla, archivo de código y un 
 | 4 | **Cocina (KDS)** | `/app/restaurant-kds` | `restaurant/kds.py` (`get_kds_state`, `toggle_item`) y `restaurant_kds.js` | «Cocina KDS» (`restaurant_kds.js:16`) | `test_kds.py` (30 pruebas) |
 | 5 | **Dividir o transferir cuenta** | `/app/restaurant-pos` → Acciones | `restaurant/order_operations.py` (`split_account`, `transfer_account`) y `restaurant_pos.js` | «Dividir la cuenta» (`restaurant_pos.js:4605`) o botón «Dividir orden» (`:4644`) | `test_order_operations.py` (35 pruebas) |
 
-## Pendiente de comprobar en la demo (lo hace Manuel)
+## Pendiente de comprobar en la demo (lo hago yo)
 - [ ] `/app/restaurant-kds` abre y muestra las comandas.
 - [ ] En el POS, una cuenta en curso → Acciones → aparece «Dividir».
 - [ ] Texto exacto del flujo 3 (cobro con varios métodos).

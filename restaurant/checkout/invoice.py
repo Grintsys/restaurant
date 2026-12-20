@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, nowdate, nowtime
 
+from restaurant.catalog.taxes import are_prices_tax_inclusive, set_tax_inclusion
 from restaurant.checkout.accounts import _resolve_payment_account, _resolve_tip_account
 from restaurant.checkout.discounts import _approve_checkout_discounts
 from restaurant.checkout.option_components import get_option_components
@@ -18,6 +19,7 @@ from restaurant.pos_context import (
     _require_pos_user,
 )
 from restaurant.pos_settings.config import _get_effective_rpos_config
+from restaurant.utils import is_row_cancelled
 
 
 def _sync_order_totals_from_invoice(order, invoice):
@@ -176,9 +178,9 @@ def pay_and_invoice_order(
     # Load the native tax master after POS defaults and preserve the service charge.
     from erpnext.controllers.accounts_controller import get_taxes_and_charges
 
-    _set_doc_field(si, "taxes", get_taxes_and_charges(
-        "Sales Taxes and Charges Template", si.taxes_and_charges,
-    ) + service_taxes)
+    native_taxes = get_taxes_and_charges("Sales Taxes and Charges Template", si.taxes_and_charges)
+    set_tax_inclusion(native_taxes, are_prices_tax_inclusive(pos_profile, si.taxes_and_charges))
+    _set_doc_field(si, "taxes", native_taxes + service_taxes)
     adjust_exonerated = getattr(si, "adjust_exonerated_rates_and_validate_sar", None)
     if callable(adjust_exonerated):
         adjust_exonerated()
@@ -269,9 +271,7 @@ def _check_enabled_in_pos(
 
     if not cint(rpos_cfg.get("allow_line_discount", 1)):
         for row in doc.items:
-            if cint(getattr(row, "is_cancelled", 0)) or row.kds_status == "Cancelado":
-                continue
-            if flt(row.discount_percentage) > 0:
+            if flt(row.discount_percentage) > 0 and not is_row_cancelled(row):
                 frappe.throw(_("Los descuentos por línea están deshabilitados en la configuración del POS."), frappe.PermissionError)
 
     if (flt(global_discount_percentage) > 0 or flt(global_discount_amount) > 0) and not cint(rpos_cfg.get("allow_global_discount", 1)):
@@ -314,10 +314,7 @@ def _build_invoice_items(doc, prof_doc, warehouse, cost_center):
     """One invoice line per active order line, plus its combo choices and extras at zero."""
     # Without a POS Profile income account ERPNext picks it natively (item, item group, brand, company default).
     income_account = prof_doc.income_account if prof_doc and getattr(prof_doc, "income_account", None) else None
-    billable_rows = [
-        row for row in doc.items
-        if not cint(getattr(row, "is_cancelled", 0)) and row.kds_status != "Cancelado"
-    ]
+    billable_rows = [row for row in doc.items if not is_row_cancelled(row)]
     invoice_items = []
     line_defaults = {
         key: value
@@ -528,7 +525,7 @@ def _check_payments_cover_total(si, prof_doc, company, grand_total):
 
 def _serialize_invoice(si, doc, prof_doc):
     """The invoice data the POS needs to print the SAR ticket."""
-    from restaurant.checkout.sar_format import format_lempiras_in_words
+    from restaurant.checkout.sar_format import DEFAULT_INVOICE_FORMAT, format_lempiras_in_words
 
     return {
         "name": si.name,
@@ -548,7 +545,7 @@ def _serialize_invoice(si, doc, prof_doc):
         "due_date_cai": cstr(si.due_date_cai),
         "authorized_range": cstr(si.get("authorized_range")),
         "prefix": cstr(si.get("naming_series")) or prof_doc.prefix,
-        "print_format": (prof_doc.print_format if prof_doc and prof_doc.print_format else "Ticket"),
+        "print_format": (prof_doc and prof_doc.print_format) or DEFAULT_INVOICE_FORMAT,
         "net_total": flt(si.net_total, 2),
         "discount_amount": flt(si.get("discount_amount"), 2),
         "taxed_amount_15": flt(si.get("taxed_amount_15"), 2),

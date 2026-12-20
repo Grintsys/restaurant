@@ -109,17 +109,121 @@ class TestRBACSecurityRegression(FrappeTestCase):
     def test_manager_can_pick_pos_profile_and_currency(self):
         # Given a supervisor who configures kitchen displays and cash denominations, and a waiter who does not,
         # When each one looks up POS Profiles and Currencies,
-        # Then only the supervisor may select them, and neither may change them.
+        # Then only the supervisor configures the till, and neither creates tills or changes currencies.
         manager = self._make_user("qa-manager-pos", ["Restaurant Manager"])
         waiter = self._make_user("qa-waiter-pos", ["Restaurant User"])
         frappe.set_user(manager)
         self.assertTrue(frappe.has_permission("POS Profile", "select"))
-        self.assertFalse(frappe.has_permission("POS Profile", "read"))
-        self.assertFalse(frappe.has_permission("POS Profile", "write"))
+        self.assertTrue(frappe.has_permission("POS Profile", "write"))
+        self.assertFalse(frappe.has_permission("POS Profile", "create"))
+        self.assertFalse(frappe.has_permission("POS Profile", "delete"))
         self.assertTrue(frappe.has_permission("Currency", "select"))
         self.assertFalse(frappe.has_permission("Currency", "write"))
         frappe.set_user(waiter)
         self.assertFalse(frappe.has_permission("POS Profile", "select"))
+
+    def test_supervisor_has_operational_master_permissions(self):
+        manager = self._make_user("qa-manager-masters", ["Restaurant Manager", "Restaurant User"])
+        waiter = self._make_user("qa-waiter-masters", ["Restaurant User"])
+        company = frappe.db.get_value("Company", {}, "name")
+        gender = frappe.db.get_value("Gender", {}, "name")
+        frappe.set_user(manager)
+        for doctype in ("Item", "Item Group", "Item Price", "Customer"):
+            for right in ("read", "create", "write"):
+                self.assertTrue(frappe.has_permission(doctype, right), (doctype, right))
+        for doctype in ("Purchase Order", "BOM"):
+            self.assertTrue(frappe.has_permission(doctype, "read"), doctype)
+            self.assertFalse(frappe.has_permission(doctype, "write"), doctype)
+        self.assertTrue(frappe.has_permission("Bank", "create"))
+        self.assertTrue(frappe.has_permission("Bank", "write"))
+        # Password reset links leave through these accounts: only administrators manage them.
+        for doctype in ("Email Account", "Email Domain"):
+            for right in ("read", "create", "write", "delete"):
+                self.assertFalse(frappe.has_permission(doctype, right), (doctype, right))
+        self.assertTrue(frappe.has_permission("Restaurant Telegram Settings", "write"))
+        self.assertTrue(frappe.has_permission("Employee", "create"))
+        self.assertTrue(frappe.has_permission("Employee", "write"))
+        self.assertFalse(frappe.has_permission("Employee", "delete"))
+        from restaurant.pos_auth import waiter_employee_permission, waiter_employee_query
+
+        self.assertIn("'Mesero'", waiter_employee_query(manager))
+        self.assertFalse(waiter_employee_permission(frappe._dict(designation="Contador"), "read", manager))
+        self.assertFalse(waiter_employee_permission(frappe._dict(designation="Contador"), "create", manager))
+        self.assertFalse(waiter_employee_permission(frappe._dict(designation="Contador"), "write", manager))
+        self.assertIsNone(waiter_employee_permission(frappe._dict(designation="Mesero"), "read", manager))
+        employee = frappe.get_doc({
+            "doctype": "Employee", "first_name": f"QA Mesero {self.suffix}",
+            "company": company, "gender": gender, "designation": "Mesero",
+            "date_of_birth": "1990-01-01", "date_of_joining": "2020-01-01", "status": "Active",
+            "create_user_permission": 0,
+        }).insert()
+        employee.last_name = "Prueba"
+        employee.save()
+        employee.designation = "Contador"
+        with self.assertRaises(frappe.PermissionError):
+            employee.save()
+        frappe.set_user(waiter)
+        for doctype in ("Item", "Item Price", "Customer"):
+            self.assertFalse(frappe.has_permission(doctype, "create"), doctype)
+        self.assertFalse(frappe.has_permission("Email Account", "read"))
+        self.assertFalse(frappe.has_permission("Employee", "create"))
+
+    def test_supervisor_can_create_and_edit_mode_of_payment(self):
+        manager = self._make_user("qa-manager-payment-mode", ["Restaurant Manager", "Restaurant User"])
+        waiter = self._make_user("qa-waiter-payment-mode", ["Restaurant User"])
+        account = frappe.db.get_value("Account", {"account_type": "Cash", "is_group": 0}, ["name", "company"], as_dict=True)
+        frappe.set_user(manager)
+        self.assertTrue(frappe.has_permission("Mode of Payment", "create"))
+        self.assertTrue(frappe.has_permission("Mode of Payment", "write"))
+        self.assertTrue(frappe.has_permission("Account", "select"))
+        self.assertFalse(frappe.has_permission("Account", "write"))
+        mode = frappe.get_doc({
+            "doctype": "Mode of Payment", "mode_of_payment": f"QA Restaurante {self.suffix}",
+            "type": "Cash", "enabled": 1,
+            "accounts": [{"company": account.company, "default_account": account.name}],
+        }).insert()
+        mode.enabled = 0
+        mode.save()
+        self.assertEqual(frappe.db.get_value("Mode of Payment", mode.name, "enabled"), 0)
+        frappe.set_user(waiter)
+        self.assertFalse(frappe.has_permission("Mode of Payment", "create"))
+        self.assertFalse(frappe.has_permission("Mode of Payment", "write"))
+
+    def test_supervisor_profile_has_native_accounting_and_bank_access(self):
+        from restaurant.setup import ensure_restaurant_role_profiles
+
+        ensure_restaurant_role_profiles("Supervisor de Restaurante")
+        manager = frappe.get_doc({
+            "doctype": "User", "email": f"qa-supervisor-accounting-{self.suffix}@leaf.test",
+            "first_name": "QA Supervisor", "user_type": "System User", "send_welcome_email": 0,
+            "role_profile_name": "Supervisor de Restaurante",
+        }).insert(ignore_permissions=True).name
+        waiter = self._make_user("qa-waiter-banks", ["Restaurant User"])
+        frappe.set_user(manager)
+        self.assertTrue({"Restaurant Manager", "Accounts User", "Accounts Manager"}.issubset(frappe.get_roles()))
+        for doctype in ("Account", "Bank Account", "Sales Invoice", "Purchase Invoice", "Payment Entry", "Journal Entry"):
+            self.assertTrue(frappe.has_permission(doctype, "create"), doctype)
+            self.assertTrue(frappe.has_permission(doctype, "write"), doctype)
+        self.assertTrue(frappe.has_permission("GL Entry", "read"))
+        self.assertFalse(frappe.has_permission("GL Entry", "create"))
+        bank = frappe.get_doc({"doctype": "Bank", "bank_name": f"QA Banco {self.suffix}"}).insert()
+        bank.website = "https://example.com"
+        bank.save()
+        self.assertEqual(frappe.db.get_value("Bank", bank.name, "website"), "https://example.com")
+        for right in ("create", "write"):
+            self.assertTrue(frappe.has_permission("POS Profile", right), right)
+        self.assertTrue(frappe.has_permission("Print Format", "select"))
+        with self.assertRaises(frappe.PermissionError):
+            frappe.get_doc({
+                "doctype": "Email Account", "email_account_name": f"QA Restaurante {self.suffix}",
+                "email_id": f"qa-restaurant-{self.suffix}@example.com",
+                "enable_incoming": 0, "enable_outgoing": 0,
+            }).insert()
+        frappe.set_user(waiter)
+        self.assertFalse(frappe.has_permission("Bank", "create"))
+        self.assertFalse(frappe.has_permission("Bank", "write"))
+        self.assertFalse(frappe.has_permission("Email Account", "create"))
+        self.assertFalse(frappe.has_permission("Restaurant Telegram Settings", "write"))
 
     def test_manager_can_pick_the_company_and_uom_in_the_reports(self):
         # Given a supervisor who opens the Restaurant reports, which filter by company,

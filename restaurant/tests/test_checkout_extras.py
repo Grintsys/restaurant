@@ -81,16 +81,29 @@ class TestCouponCodes(TestCase):
 
 
 class TestInvoiceSharing(TestCase):
-    def test_whatsapp_link_uses_a_clean_phone_and_never_sends_by_itself(self):
+    def whatsapp(self, phone):
         document = invoice_doc()
-        with pos_session({"allow_whatsapp_invoice": 1}, {"Sales Invoice": document}):
-            result = extras.get_whatsapp_invoice_share_link("SINV-1", phone="+504 9999-0000")
-
+        with (
+            pos_session({"allow_whatsapp_invoice": 1}, {"Sales Invoice": document}),
+            patch.object(extras, "get_public_invoice_url", return_value="https://demo/factura?key=abc") as public_url,
+        ):
+            result = extras.get_whatsapp_invoice_share_link("SINV-1", phone=phone)
         document.check_permission.assert_called_once_with("read")
+        public_url.assert_called_once_with(document)
+        return result
+
+    def test_whatsapp_link_uses_a_clean_phone_and_never_sends_by_itself(self):
+        result = self.whatsapp("+504 9999-0000")
         self.assertTrue(result["url"].startswith("https://wa.me/50499990000?text="))
         text = unquote(result["url"].split("text=", 1)[1])
         self.assertIn("Total: HNL 1,234.50", text)
-        self.assertIn("CAI: CAI-123", text)
+
+    def test_whatsapp_message_carries_the_same_link_as_the_qr(self):
+        text = unquote(self.whatsapp("9999-0000")["url"].split("text=", 1)[1])
+        self.assertIn("https://demo/factura?key=abc", text)
+
+    def test_an_eight_digit_number_gets_the_honduras_code(self):
+        self.assertTrue(self.whatsapp("9999-0000")["url"].startswith("https://wa.me/50499990000?text="))
 
     def test_whatsapp_can_be_disabled_in_the_pos(self):
         with pos_session({"allow_whatsapp_invoice": 0}, {}), self.assertRaises(frappe.ValidationError):
@@ -106,9 +119,24 @@ class TestInvoiceSharing(TestCase):
             result = extras.send_invoice_email("SINV-1")
 
         document.check_permission.assert_called_once_with("read")
-        self.assertEqual(attach_print.call_args.kwargs["print_format"], "Ticket")
+        self.assertEqual(attach_print.call_args.kwargs["print_format"], "Restaurante Formato 1")
         self.assertEqual(sendmail.call_args.kwargs["recipients"], ["ana@example.com"])
         self.assertEqual(result, {"status": "sent", "recipient": "ana@example.com", "invoice": "SINV-1"})
+
+    def test_email_uses_the_print_format_of_the_till(self):
+        document = invoice_doc()
+        document.pos_profile = "POS 01"
+        with (
+            pos_session({"allow_email_invoice": 1}, {"Sales Invoice": document}, customer_value="ana@example.com"),
+            patch.object(extras.frappe.db, "get_value", side_effect=lambda doctype, *_args, **_kwargs: (
+                "Restaurante Formato 2" if doctype == "POS Profile" else "ana@example.com"
+            )),
+            patch.object(frappe, "attach_print", return_value={"fname": "SINV-1.pdf"}) as attach_print,
+            patch.object(frappe, "sendmail"),
+        ):
+            extras.send_invoice_email("SINV-1")
+
+        self.assertEqual(attach_print.call_args.kwargs["print_format"], "Restaurante Formato 2")
 
     def test_email_without_an_address_is_not_sent(self):
         with (

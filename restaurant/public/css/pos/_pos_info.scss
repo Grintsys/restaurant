@@ -1,9 +1,9 @@
 /* Restaurant POS styles, part of restaurant_pos.bundle.scss: order and product information dialogs. */
 /* Order and product information modals: one card per section, LEAF palette. */
 .rpos-info-card {
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--rpos-line, #e5e7eb);
     border-radius: 10px;
-    background: #f8fafc;
+    background: var(--rpos-soft, #f8fafc);
     padding: 14px 16px;
 }
 
@@ -25,7 +25,7 @@
     gap: 6px;
     font-size: 15px;
     font-weight: 700;
-    color: #111827;
+    color: var(--rpos-text, #111827);
 }
 
 .rpos-info-pill {
@@ -33,14 +33,14 @@
     border-radius: 999px;
     font-size: 11.5px;
     font-weight: 600;
-    background: #ffedd5;
-    color: #9a3412;
+    background: var(--rpos-tint-amber, #ffedd5);
+    color: var(--rpos-ink-amber, #9a3412);
 }
 
-.rpos-info-pill[data-stage="En preparación"] { background: #fef08a; color: #854d0e; }
+.rpos-info-pill[data-stage="En preparación"] { background: var(--rpos-tint-amber, #fef08a); color: var(--rpos-ink-amber, #854d0e); }
 .rpos-info-pill[data-stage="Listo"],
-.rpos-info-pill[data-stage="Entregado"] { background: #dcfce7; color: #166534; }
-.rpos-info-pill[data-stage="Cerrado"] { background: #e5e7eb; color: #374151; }
+.rpos-info-pill[data-stage="Entregado"] { background: var(--rpos-tint-green, #dcfce7); color: var(--rpos-ink-green, #166534); }
+.rpos-info-pill[data-stage="Cerrado"] { background: var(--rpos-fill, #e5e7eb); color: var(--rpos-text, #374151); }
 
 .rpos-info-grid {
     display: grid;
@@ -50,13 +50,13 @@
 
 .rpos-info-label {
     font-size: 12px;
-    color: #6b7280;
+    color: var(--rpos-muted, #6b7280);
 }
 
 .rpos-info-value {
     font-size: 13.5px;
     font-weight: 700;
-    color: #111827;
+    color: var(--rpos-text, #111827);
     margin-top: 2px;
     word-break: break-word;
 }
@@ -69,8 +69,8 @@
     font-size: 13px;
 }
 
-.rpos-info-rows dt { font-weight: 500; color: #374151; }
-.rpos-info-rows dd { margin: 0; color: #111827; }
+.rpos-info-rows dt { font-weight: 500; color: var(--rpos-text, #374151); }
+.rpos-info-rows dd { margin: 0; color: var(--rpos-text, #111827); }
 
 .rpos-stock-dot {
     display: inline-block;

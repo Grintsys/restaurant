@@ -27,8 +27,9 @@ from restaurant.pos_auth import (
 )
 
 from restaurant.pos_context import (  # noqa: F401
+    _get_reserved_profiles,
     _require_pos_user,
-    _get_active_user_branch,
+    _get_working_branch,
     _get_default_company,
     _get_default_customer,
     _get_default_pos_profile,
@@ -36,6 +37,8 @@ from restaurant.pos_context import (  # noqa: F401
     _get_order_company,
 )
 from restaurant.cash.shift import (  # noqa: F401
+    DEFAULT_CLOSING_FORMAT,
+    DEFAULT_MOVEMENT_FORMAT,
     open_pos_shift,
     get_shift_cash_movements,
     create_cash_movement,
@@ -44,18 +47,17 @@ from restaurant.cash.shift import (  # noqa: F401
 )
 from restaurant.pos_settings.config import (  # noqa: F401
     _get_effective_rpos_config,
-    get_pos_idle_settings,
-    save_pos_idle_settings,
-    get_restaurant_pos_config,
-    save_restaurant_pos_config,
+    get_customer_display_settings,
+    get_idle_settings,
     get_self_order_config,
 )
 from restaurant.pos_settings.stations import (  # noqa: F401
+    get_company_logo,
     get_command_stations,
     get_order_presets,
 )
 from restaurant.catalog.taxes import (  # noqa: F401
-    is_tax_template_inclusive,
+    are_prices_tax_inclusive,
     resolve_sales_tax_template,
 )
 from restaurant.catalog.menu import (  # noqa: F401
@@ -83,7 +85,6 @@ from restaurant.orders.changes import (  # noqa: F401
     transfer_order_table,
     split_order,
     get_order_operation_context,
-    preview_split_order,
     cancel_sent_order_item,
     clear_pos_order,
     cancel_pos_order,
@@ -92,6 +93,7 @@ from restaurant.orders.changes import (  # noqa: F401
 from restaurant.checkout.accounts import (  # noqa: F401
     _resolve_sar_fiscal_info,
 )
+from restaurant.checkout.sar_format import DEFAULT_INVOICE_FORMAT
 from restaurant.checkout.stock import (  # noqa: F401
     validate_restaurant_invoice_stock,
 )
@@ -112,7 +114,7 @@ from restaurant.checkout.extras import (  # noqa: F401
 
 
 @frappe.whitelist()
-def get_pos_bootstrap(area_name=None):
+def get_pos_bootstrap():
     """Return all operational context needed to launch the Restaurant POS."""
     _require_pos_user()
     opening_shift = _get_active_opening_shift(frappe.session.user)
@@ -133,16 +135,25 @@ def get_pos_bootstrap(area_name=None):
         "hide_expected_amount",
         "close_pos_format",
         "cash_movements_format",
-        "print_format_for_online",
         "letter_head",
         "taxes_and_charges",
     )
     for opt_field in optional_prof_fields:
         if prof_meta.has_field(opt_field):
             prof_fields.append(opt_field)
+    linked_waiter = get_linked_employee_for_user()
+    active_branch = _get_working_branch(opening_shift=opening_shift, linked_waiter=linked_waiter)
+
+    # A till without branch is still listed: opening it explains what is missing.
+    profile_filters = {"disabled": 0}
+    if active_branch and not is_supervisor():
+        profile_filters["branch"] = ["in", ["", active_branch]]
+    if not is_waiter_only():
+        # Waiters never open a till, but their accounts need its settings.
+        profile_filters["name"] = ["not in", _get_reserved_profiles() or [""]]
     raw_profiles = frappe.get_all(
         "POS Profile",
-        filters={"disabled": 0},
+        filters=profile_filters,
         fields=prof_fields,
         order_by="creation asc",
     )
@@ -163,30 +174,11 @@ def get_pos_bootstrap(area_name=None):
             })
 
     default_customer_fallback = _get_default_customer()
-    resolved_tpl_cache = {}
-    inclusive_tpl_cache = {}
-
-    def _profile_tax_inclusive(prof_company, prof_name, raw_tpl=None):
-        cache_key = (prof_company or "", prof_name if raw_tpl else "")
-        if cache_key not in resolved_tpl_cache:
-            resolved_tpl_cache[cache_key] = resolve_sales_tax_template(
-                prof_company,
-                pos_profile=prof_name if raw_tpl else None,
-                raise_if_missing=False,
-            )
-        tpl_name = resolved_tpl_cache[cache_key]
-        if tpl_name not in inclusive_tpl_cache:
-            inclusive_tpl_cache[tpl_name] = bool(is_tax_template_inclusive(tpl_name))
-        return inclusive_tpl_cache[tpl_name]
-
     pos_profiles = []
     for prof in raw_profiles:
         payments = payments_by_profile.get(prof.name) or [
             {"mode_of_payment": "Efectivo", "default": 1}
         ]
-        prof_tax_inclusive = _profile_tax_inclusive(
-            prof.company, prof.name, prof.get("taxes_and_charges")
-        )
         pos_profiles.append({
             "name": prof.name,
             "company": prof.company,
@@ -197,23 +189,21 @@ def get_pos_bootstrap(area_name=None):
             "default_customer": prof.customer or default_customer_fallback,
             "prefix": prof.get("prefix") or "",
             "company_address": prof.get("company_address") or "",
-            "print_format": prof.get("print_format") or "Ticket",
+            "print_format": prof.get("print_format") or DEFAULT_INVOICE_FORMAT,
             "disable_rounded_total": cint(prof.get("disable_rounded_total") if prof.get("disable_rounded_total") is not None else 1),
             "hide_expected_amount": cint(prof.get("hide_expected_amount") or 0),
-            "close_pos_format": prof.get("close_pos_format") or "",
-            "cash_movements_format": prof.get("cash_movements_format") or "",
-            "print_format_for_online": prof.get("print_format_for_online") or "",
+            "close_pos_format": prof.get("close_pos_format") or DEFAULT_CLOSING_FORMAT,
+            "cash_movements_format": prof.get("cash_movements_format") or DEFAULT_MOVEMENT_FORMAT,
             "letter_head": prof.get("letter_head") or "",
-            "tax_inclusive": prof_tax_inclusive,
+            "tax_inclusive": are_prices_tax_inclusive(
+                prof.name, resolve_sales_tax_template(prof.company, pos_profile=prof.name, raise_if_missing=False)
+            ),
             "payments": payments,
         })
 
     companies_list = sorted({prof["company"] for prof in pos_profiles if prof.get("company")})
     if not companies_list and company:
         companies_list = [company]
-
-    linked_waiter = get_linked_employee_for_user()
-    active_branch = _get_active_user_branch(opening_shift=opening_shift, linked_waiter=linked_waiter)
 
     active_prof_name = (
         opening_shift["pos_profile"]
@@ -326,20 +316,14 @@ def get_pos_bootstrap(area_name=None):
     orders = [_serialize_order(row, serial_ctx=serial_ctx) for row in order_docs]
 
     fiscal_info = _resolve_sar_fiscal_info(pos_profile=active_prof_name, company=company)
-    tax_inclusive = bool(
-        is_tax_template_inclusive(
-            resolve_sales_tax_template(company, pos_profile=active_prof_name, raise_if_missing=False)
-        )
+    tax_inclusive = are_prices_tax_inclusive(
+        active_prof_name,
+        resolve_sales_tax_template(company, pos_profile=active_prof_name, raise_if_missing=False),
     )
 
-    if active_prof_name:
-        try:
-            profile_cfg = get_restaurant_pos_config(pos_profile=active_prof_name)
-            for k, v in profile_cfg.items():
-                if k not in rpos_config or rpos_config[k] is None:
-                    rpos_config[k] = v
-        except Exception:
-            frappe.log_error("Failed to load restaurant POS config in bootstrap", "Restaurant POS")
+    presets = get_order_presets()
+    for preset in presets:
+        preset["is_default"] = int(preset["preset_name"] == rpos_config["default_preset"])
 
     return {
         "cashier": {
@@ -354,7 +338,6 @@ def get_pos_bootstrap(area_name=None):
             "is_direct_cashier": is_direct_cashier(),
             "can_manage_tables": not is_direct_cashier(),
             "can_create_accounts": not is_direct_cashier(),
-            "can_access_backend": supervisor_flag,
             "is_supervisor": supervisor_flag,
             "requires_supervisor_auth": not supervisor_flag,
             "linked_waiter": linked_waiter,
@@ -363,6 +346,7 @@ def get_pos_bootstrap(area_name=None):
         "company": {
             "name": company or "Empresa Demostrativa",
             "tax_id": fiscal_info["company_tax_id"],
+            "company_logo": get_company_logo(company),
             "currency": "HNL",
         },
         "opening_shift": opening_shift,
@@ -377,8 +361,9 @@ def get_pos_bootstrap(area_name=None):
         "modes_of_payment": modes_of_payment,
         "orders": orders,
         "command_stations": get_command_stations(active_branch),
-        "presets": get_order_presets(),
-        "idle_wallpaper": get_pos_idle_settings(),
+        "presets": presets,
+        "idle_wallpaper": get_idle_settings(rpos_config),
+        "customer_display": get_customer_display_settings(rpos_config),
         "rounding_method": frappe.get_system_settings("rounding_method") or "Banker's Rounding (legacy)",
         "tax_inclusive": tax_inclusive,
         "rpos_config": rpos_config,

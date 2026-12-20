@@ -14,6 +14,8 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         $(wrapper).find(".page-head").hide();
 
         this.activeTab = "Caja";
+        // On a phone, Caja shows either the products or the account; wider screens show both.
+        this.ticketOpen = false;
         this.selectedAreaName = "";
         this.selectedCategory = "ALL";
         this.productSearch = "";
@@ -49,15 +51,9 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         this.bootstrapRefreshing = false;
         this.kdsSendBusy = false;
         this.payBusy = false;
-        this.darkMode = false;
-        try {
-            this.darkMode = window.localStorage?.getItem("rpos_dark_mode") === "1";
-        } catch (e) {
-            this.darkMode = false;
-        }
 
         this.shell = document.createElement("div");
-        this.shell.className = `rpos-shell${this.darkMode ? " is-dark-mode" : ""}`;
+        this.shell.className = "rpos-shell";
         this.page.main[0].appendChild(this.shell);
     }
 
@@ -69,10 +65,11 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         const cfg = this.getRposConfig();
         const basePrice = Number(item?.price || 0);
         const taxRate = Number(item?.tax_rate ?? 15);
-        if (cfg.price_display_mode === "Precio sin impuesto incluido" && taxRate > 0) {
-            return this.formatMoney(basePrice / (1 + taxRate / 100));
-        }
-        return this.formatMoney(basePrice);
+        const factor = 1 + Math.max(0, taxRate) / 100;
+        const showTax = cfg.price_display_mode !== "Precio sin impuesto incluido";
+        const includesTax = this.taxInclusive ?? this.syncTaxInclusive();
+        if (includesTax === showTax) return this.formatMoney(basePrice);
+        return this.formatMoney(showTax ? basePrice * factor : basePrice / factor);
     }
 
     escape(value) {
@@ -93,7 +90,6 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
             is_direct_cashier: false,
             can_manage_tables: false,
             can_create_accounts: false,
-            can_access_backend: false,
             is_supervisor: false,
             requires_supervisor_auth: true,
             linked_waiter: null,
@@ -237,17 +233,17 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         const itemLabel = options.itemLabel || "";
         const requester = frappe.session.user || "";
         const warningBanner = options.warningText
-            ? `<div style="background:#FEE2E2;border:1px solid #EF4444;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:#991B1B;font-size:12.5px;">${this.escape(options.warningText)}</div>`
+            ? `<div style="background:var(--rpos-tint-red, #FEE2E2);border:1px solid #EF4444;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:var(--rpos-ink-red, #991B1B);font-size:12.5px;">${this.escape(options.warningText)}</div>`
             : "";
         return new Promise(resolve => {
             const backdrop = this.createModal(
                 "Autorización de supervisor requerida",
                 `
-                    <div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:#92400E;font-size:13px;">
+                    <div style="background:var(--rpos-tint-amber, #FEF3C7);border:1px solid #F59E0B;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:var(--rpos-ink-amber, #92400E);font-size:13px;">
                         Esta operación requiere autorización de un supervisor. Ingrese el código de seguridad para continuar.
                     </div>
                     ${warningBanner}
-                    <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:#334155;display:grid;gap:4px;">
+                    <div style="background:var(--rpos-soft, #F8FAFC);border:1px solid var(--rpos-line, #E2E8F0);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:var(--rpos-text, #334155);display:grid;gap:4px;">
                         <div><strong>Operación solicitada:</strong> ${this.escape(actionLabel)}</div>
                         <div><strong>Cuenta u orden afectada:</strong> ${this.escape(orderLabel)}</div>
                         ${itemLabel ? `<div><strong>Producto afectado:</strong> ${this.escape(itemLabel)}</div>` : ""}
@@ -331,7 +327,7 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
             const backdrop = this.createModal(
                 "Cuenta Protegida por Mesero",
                 `
-                    <div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:#1E3A8A;font-size:13px;">
+                    <div style="background:var(--rpos-tint-blue, #EFF6FF);border:1px solid #93C5FD;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:var(--rpos-ink-blue, #1E3A8A);font-size:13px;">
                         Esta cuenta está asignada a <strong>${this.escape(waiterLabel)}</strong>. Ingresa tu código/PIN de mesero para abrirla.
                     </div>
                     <div class="rpos-field">
@@ -505,7 +501,6 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
         const requestId = ++this.bootstrapRequestId;
         const request = frappe.call({
             method: "restaurant.pos.get_pos_bootstrap",
-            args: { area_name: this.selectedAreaName || null },
         });
         // Frappe v14 does not forward a timeout option from frappe.call to AJAX.
         let timer;
@@ -723,6 +718,11 @@ globalThis.LeafRestaurantPOSBase = class LeafRestaurantPOSBase {
             const chosenOptions = [];
             let allGroupsSatisfied = true;
             for (const grp of combo.option_groups) {
+                // Only one line is matched per group, so a group that needs more is chosen in the dish options.
+                if (Number(grp.min_selections || 0) > 1) {
+                    allGroupsSatisfied = false;
+                    break;
+                }
                 const opts = grp.options || [];
                 const foundIdx = items.findIndex((line, lIdx) =>
                     !matchedLineIndices.includes(lIdx) &&

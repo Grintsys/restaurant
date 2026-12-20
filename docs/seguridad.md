@@ -2,7 +2,7 @@
 
 **Proyecto:** Módulo Restaurante para Leaf ERP (Frappe v14, ERPNext v14 de Grintsys)
 **Alcance:** repositorio `SOLFAHSA/restaurant`, rama `feature/modulo-restaurante`, y la app en línea `https://demo.grintsys.com`
-**Fecha de la revisión:** 5 de diciembre de 2026 · **Segunda revisión:** 11 de diciembre de 2026 (fase 5 del orden del código, PR #127)
+**Fecha de la revisión:** 5 de diciembre de 2026 · **Segunda revisión:** 11 de diciembre de 2026 (fase 5 del orden del código, PR #127) · **Tercera:** 16 de diciembre · **Cuarta:** 17 de diciembre
 **Método:** revisión estática del código con scripts de solo lectura, pruebas automáticas y comprobación de la app en línea con peticiones HTTP normales. No se ejecutaron ataques.
 **Estado de evidencia:** VERIFIED = comprobado en código o ejecución; ANALYZED = inspeccionado pero con revisión manual pendiente; PENDING = trabajo abierto.
 
@@ -12,7 +12,7 @@
 
 | # | Amenaza | Qué se revisó | Hallazgo principal | Estado |
 |---|---|---|---|---|
-| 1 | Control de acceso roto | 63 métodos `@frappe.whitelist()` (recuento del 11/12) | Ningún método acepta invitados; todos exigen sesión y rol, directa o indirectamente | VERIFIED (invitados) / ANALYZED (detalle) |
+| 1 | Control de acceso roto | 61 métodos `@frappe.whitelist()` (recuento del 17/12) | Solo `restaurant.api.health` acepta invitados y no devuelve datos del negocio; los demás exigen sesión y rol | VERIFIED (invitados) / ANALYZED (detalle) |
 | 2 | Inyección y salida sin escapar | 13 llamadas `frappe.db.sql`, avisos y plantillas JS, montos de dinero | Todo el SQL usa parámetros; 17 avisos del POS sin escapar, corregidos en el PR #127; los montos se validan en el servidor | VERIFIED (SQL, avisos y montos) / ANALYZED (plantillas) |
 | 3 | Datos expuestos | Secretos en Git, archivos subidos, datos personales | Sin secretos versionados; la carga de imágenes ahora valida el contenido real; política de privacidad publicada | VERIFIED |
 | 4 | Configuración insegura | Cabeceras, errores al usuario | La app en línea envía 4 cabeceras de seguridad; el error de la impresora de red ya no muestra el detalle técnico (PR #127); falta CSP | VERIFIED (cabeceras y errores) / PENDING (CSP, depende de Grintsys) |
@@ -31,7 +31,9 @@
 - **5 métodos usan `ignore_permissions=True`** al insertar o guardar (`open_pos_shift`, `create_cash_movement`, `close_pos_shift`, `pay_and_invoice_order`, `save_restaurant_pos_config`). En los cinco la autorización se comprueba **antes** en el servidor (VERIFIED): `_require_pos_user()` más `user_can_invoice()` para caja y cobro, `_require_manager_user()` para la configuración, y cerrar un turno ajeno exige ser supervisor. Se mantiene `ignore_permissions` porque estas operaciones las ejecuta un rol operativo (cajero) que normalmente no tiene permiso nativo de creación sobre esos documentos (ANALYZED, por confirmar con la matriz de permisos); es el punto más sensible y debe cubrirse con pruebas.
 - **Aislamiento por empresa:** los métodos que cargan una orden llaman a `_check_order_company(doc)`, de modo que un usuario no puede operar órdenes de otra empresa por nombre (VERIFIED en `orders/changes.py`, `kitchen/kds.py` y `checkout/invoice.py`).
 - **Segunda revisión (11/12/2026):** el recuento repetido da 63 métodos y **0 con `allow_guest`** (VERIFIED). Ningún método nuevo quedó abierto con la reorganización por carpetas: los archivos se movieron con `git mv` y conservan sus verificaciones.
-- El resto de los métodos (56) muestra llamadas a verificación de permisos en su cuerpo, según la heurística del script (ANALYZED; no se leyó cada uno).
+- **Tercera revisión (16/12/2026):** quedan **61 métodos en 21 archivos** (VERIFIED). Quité `preview_split_order`, que ninguna pantalla usaba. El único con `allow_guest=True` es `restaurant.api.health`, el estado de salud que pide el monitoreo: solo acepta GET y no devuelve datos del negocio. Leí los 18 métodos internos sin verificación visible en su cuerpo: todos comprueban el permiso con el reporte nativo o delegan en una función que sí valida el permiso.
+- **Cuarta revisión (17/12/2026):** con la pantalla del cliente y los tickets de caja siguen siendo **61 métodos** y uno solo público (VERIFIED). Los cajeros recibieron permiso de impresión sobre su cierre y sus movimientos de efectivo, sin permisos nuevos de escritura.
+- El resto de los métodos (56 el 5/12) muestra llamadas a verificación de permisos en su cuerpo, según la heurística del script (ANALYZED; no se leyó cada uno).
 
 **Qué se corrigió.** Nada en esta entrega: no se encontró ningún método abierto.
 
@@ -51,18 +53,18 @@
 
 | Monto | Regla en el servidor | Archivo |
 | :--- | :--- | :--- |
-| Cantidad de cada platillo | Mayor que cero | `orders/validation.py:250` |
-| Precio de mesero sin precio de catálogo | Se rechaza si el catálogo no tiene precio | `orders/validation.py:255` |
-| Precio base y precio de opciones | Nunca negativos (`max(0, …)`), redondeados a 2 decimales | `orders/validation.py:258` y `:266` |
-| Descuento por línea | Entre 0 % y 100 % | `orders/validation.py:268` |
-| Descuento sobre el límite | Exige autorización de supervisor y motivo | `checkout/discounts.py:34` y `:43` |
-| Descuento global | Tope de 100 %; se rechaza si la configuración del POS lo deshabilita | `checkout/invoice.py:154` y `:278` |
-| Propina | Entre 0 % y 100 %, o monto no negativo; se rechaza si está deshabilitada | `orders/validation.py:374` y `:379`, `checkout/invoice.py:268` y `:305` a `:310` |
-| Importe recibido | Una factura con total cero no admite importe | `checkout/invoice.py:515` |
-| Certificado de regalo | Mayor que cero y sin superar el saldo ni el total por cobrar | `checkout/gift_certificates.py:49` |
-| Apertura de caja | Nunca negativa | `cash/shift.py:54` a `:66` |
-| Entrada o salida de efectivo | Mayor que cero y con motivo | `cash/shift.py:148` a `:153` |
-| Denominaciones del arqueo | Solo las válidas | `cash/cash_count.py:510` |
+| Cantidad de cada platillo | Mayor que cero | `orders/validation.py` |
+| Precio de mesero sin precio de catálogo | Se rechaza si el catálogo no tiene precio | `orders/validation.py` |
+| Precio base y precio de opciones | Nunca negativos (`max(0, …)`), redondeados a 2 decimales | `orders/validation.py` |
+| Descuento por línea | Entre 0 % y 100 % | `orders/validation.py` |
+| Descuento sobre el límite | Exige autorización de supervisor y motivo | `checkout/discounts.py` |
+| Descuento global | Tope de 100 %; se rechaza si la configuración del POS lo deshabilita | `checkout/invoice.py` |
+| Propina | Entre 0 % y 100 %, o monto no negativo; se rechaza si está deshabilitada | `orders/validation.py`, `checkout/invoice.py` |
+| Importe recibido | Una factura con total cero no admite importe | `checkout/invoice.py` |
+| Certificado de regalo | Mayor que cero y sin superar el saldo ni el total por cobrar | `checkout/gift_certificates.py` |
+| Apertura de caja | Nunca negativa | `cash/shift.py` |
+| Entrada o salida de efectivo | Mayor que cero y con motivo | `cash/shift.py` |
+| Denominaciones del arqueo | Solo las válidas | `cash/cash_count.py` |
 
   Los impuestos (ISV) y el CAI no se calculan en el módulo: los resuelve ERPNext de Grintsys en la factura nativa (directiva Grintsys de impuestos).
 - Los reportes construyen sus consultas con el ORM y filtros en diccionario; las 13 llamadas a `frappe.db.sql` usan parámetros (VERIFIED). El orden (`order_by`) de cada reporte no se revisó a mano uno por uno (ANALYZED).
@@ -78,11 +80,13 @@
 **Qué se encontró.**
 - **No hay `.env`, `site_config.json` ni claves privadas versionados**, ni en el árbol actual ni agregados alguna vez en la historia (VERIFIED con `git ls-files` y `git log --diff-filter=A`). El CI incluye el job «Revisar secretos de la base de pruebas». GitHub tiene activados el análisis de secretos y la protección de subida (`secret_scanning`, `secret_scanning_push_protection`; VERIFIED con la API de GitHub).
 - **Carga de archivos:** la función que validaba las imágenes de las áreas (`location.py::_validate_image`, hoy en `tables/location.py`) solo comprobaba la extensión, así que un programa renombrado a `.png` pasaba. Frappe revisa por su cuenta únicamente los `.jpg` (al quitarles los metadatos EXIF); los `.png`, `.gif` y `.webp` no se revisaban. Las dos imágenes de Restaurant Settings (fondo y logo) no tenían ninguna revisión propia.
+- **Token de Telegram** (16/12/2026): se guarda cifrado en `Restaurant Telegram Settings`, lo administran `System Manager` y, desde el 18/12/2026, `Restaurant Manager`, y no vuelve al navegador, al historial de versiones ni a los registros de errores (VERIFIED con `test_telegram_settings.py`; [decisión 008](decisiones/008-alertas-de-telegram-en-una-pantalla-propia.md)).
 - `www/verificacion.txt` contiene el token público de la entrega; es público a propósito y no es un secreto.
 - Los datos personales (nombre, RTN, correo o teléfono, pedido y notas) están descritos en la política de privacidad, con quién los ve y cómo se corrigen o eliminan.
 
 **Qué se corrigió.**
-- **Carga de archivos segura** (PR #90, VERIFIED con 11 pruebas en `test_file_upload_security.py`): la función compartida `validate_image_upload` (`restaurant/utils.py`) abre el archivo con Pillow y exige que sea una imagen real cuyo formato coincida con su extensión. Se usa en las áreas y en Restaurant Settings (solo cuando el campo cambia, para no bloquear datos viejos). Se quitó AVIF de los formatos permitidos porque la versión instalada de Pillow no puede verificarlo. Se comprobó que 3 de las pruebas fallan si se quita la revisión.
+- **Carga de archivos segura** (PR #90, VERIFIED con 11 pruebas en `test_file_upload_security.py`): la función compartida `validate_image_upload` (`restaurant/utils.py`) abre el archivo con Pillow y exige que sea una imagen real cuyo formato coincida con su extensión. Se usa en las áreas y, desde el 15/12/2026, en el fondo y el logo del Perfil de POS, que reemplazó a Restaurant Settings (solo cuando el campo cambia, para no bloquear datos viejos). Se quitó AVIF de los formatos permitidos porque la versión instalada de Pillow no puede verificarlo. Se comprobó que 3 de las pruebas fallan si se quita la revisión.
+- **Imágenes de publicidad** (17/12/2026): las tres imágenes de la pantalla del cliente pasan por la misma revisión (VERIFIED con `test_pos_profile_settings.py`).
 - **Tamaño máximo:** no se programó otra regla; se reutiliza la de Frappe, que limita el tamaño al guardar el archivo (`File.check_max_file_size`, 25 MB por defecto o el valor de «Configuración del sistema»).
 - **Decisión consciente:** no se obliga a que las imágenes sean privadas. Las fotos de áreas y el logo no son datos sensibles y forzarlo podría romper el logo en impresiones y páginas públicas.
 - **Política de privacidad** publicada en `/privacidad` (PR #83) y **token de propiedad** en `/verificacion.txt` (PR #82), ambos comprobados en `https://demo.grintsys.com` (VERIFIED).
@@ -131,7 +135,7 @@
 1. Agregar una `Content-Security-Policy` en el servidor web (nginx) del despliegue y comprobar `developer_mode` y CORS (depende de Grintsys).
 2. Revisar a mano el orden (`order_by`) y los campos construidos a partir de filtros en cada reporte.
 3. Añadir el enlace a `/privacidad` en el pie de página y en el menú Ayuda de la demo (configuración del sitio, no versionada).
-4. Declarar el idioma español en `/login`.
+4. ✅ Idioma español en `/login`: `restaurant_pwa.js` declara `lang="es"` al cargar la página. El HTML que envía Frappe sigue diciendo `en`, porque cambiarlo exige modificar el núcleo.
 5. Avisar a Grintsys de las dependencias de Frappe, ERPNext y POS Awesome para que registren su propia auditoría de paquetes.
 
 ## Cómo se reproduce esta revisión

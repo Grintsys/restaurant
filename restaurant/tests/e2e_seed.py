@@ -65,7 +65,6 @@ def seed():
         company, abbr = _ensure_hnl_company(company_name, company_suffix)
         tax_templates = _ensure_tax_templates(company, abbr)
         _ensure_selling_price_list(price_list)
-        pos_profile, sar_prefix = _ensure_pos_profile_and_cai(company, price_list)
         seeded_items = _ensure_branch_and_catalog(
             abbr=abbr,
             uom=uom,
@@ -76,6 +75,7 @@ def seed():
             item_secondary=item_secondary,
             ingredients=ingredients,
         )
+        pos_profile, sar_prefix = _ensure_pos_profile_and_cai(company, price_list, branch_name)
         area_name, free_tables = _ensure_floor_and_settings(branch_name)
         users = _ensure_e2e_users(company, password)
         frappe.db.commit()
@@ -268,7 +268,7 @@ def _ensure_selling_price_list(price_list_name):
     frappe.db.set_default("selling_price_list", price_list_name)
 
 
-def _ensure_pos_profile_and_cai(company, price_list_name):
+def _ensure_pos_profile_and_cai(company, price_list_name, branch_name):
     _ensure_customer()
     customer = frappe.db.get_value("Customer", {"customer_name": QA_CUSTOMER, "disabled": 0}, "name")
     if not customer:
@@ -301,6 +301,7 @@ def _ensure_pos_profile_and_cai(company, price_list_name):
             "doctype": "POS Profile",
             "name": DEFAULT_POS_PROFILE,
             "company": company,
+            "branch": branch_name,
             "currency": "HNL",
             "warehouse": warehouse,
             "customer": customer,
@@ -311,6 +312,7 @@ def _ensure_pos_profile_and_cai(company, price_list_name):
             "write_off_cost_center": company_defaults.cost_center,
             "cost_center": company_defaults.cost_center,
             "write_off_limit": 1,
+            "disable_rounded_total": 1,
             "payments": [{"mode_of_payment": QA_CASH_MOP, "default": 1}],
             "restaurant_tip_account": tip_account,
         })
@@ -319,6 +321,9 @@ def _ensure_pos_profile_and_cai(company, price_list_name):
     else:
         profile = frappe.get_doc("POS Profile", existing_profile)
         changed = False
+        if not profile.branch:
+            profile.branch = branch_name
+            changed = True
         if profile.selling_price_list != price_list_name:
             profile.selling_price_list = price_list_name
             changed = True
@@ -526,9 +531,6 @@ def _ensure_floor_and_settings(branch_name):
                 "schedule_start_time": "12:00",
                 "schedule_end_time": "22:00",
             }).insert(ignore_permissions=True)
-
-    frappe.db.set_single_value("Restaurant Settings", "auto_validate_orders", 1)
-    frappe.db.set_single_value("Restaurant Settings", "restrict_categories", 0)
 
     area_name = frappe.db.get_value("Restaurant Area", {"area_name": SEED_AREA_NAME}, "name")
     if not area_name:

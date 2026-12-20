@@ -4,7 +4,6 @@ They pin today's behavior so the checkout can be split into smaller pieces witho
 Every rejected checkout must leave the order without an invoice.
 """
 
-import json
 from uuid import uuid4
 
 import frappe
@@ -24,10 +23,9 @@ class TestCheckoutGuards(FrappeTestCase):
         self.prepare_checkout()
 
     def set_config(self, **values):
-        key = f"rpos_cfg_{self.sale.profile}"
-        config = json.loads(frappe.db.get_default(key) or "{}")
-        config.update(values)
-        frappe.db.set_default(key, json.dumps(config))
+        frappe.db.set_value(
+            "POS Profile", self.sale.profile, {f"restaurant_{key}": value for key, value in values.items()},
+        )
 
     def assert_rejected(self, order, message, exception=frappe.ValidationError, **kwargs):
         kwargs.setdefault("payments", [{"mode_of_payment": self.cash, "amount": 500}])

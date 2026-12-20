@@ -165,4 +165,20 @@ test.describe.serial("Parte B: el mesero atiende una mesa", () => {
         const [line] = activeItems(await serverOrder(page));
         expect(Number(line.qty)).toBe(2);
     });
+
+    test("B9 · Cuando el mesero pide la precuenta, entonces sale numerada, con su mesa y su total, y avisa que no es fiscal", async () => {
+        await page.keyboard.press("Escape");
+        await page.locator('[data-action="open-actions-modal"]').click();
+        await page.locator('[data-act-tile="precuenta"]').click();
+        const ticket = page.frameLocator("[data-ticket-frame]").locator(".st-pre");
+        await expect(ticket).toContainText("ESTA NO ES SU FACTURA FISCAL");
+        const order = await serverOrder(page);
+        expect(order.precuenta_number).toMatch(/^PRE-\d{5}$/);
+        await expect(ticket).toContainText(order.precuenta_number);
+        await expect(ticket).toContainText(order.name);
+        await expect(ticket).toContainText(`Mesa: ${order.table_label}`);
+        await expect(ticket).toContainText(order.waiter_name);
+        const total = Number(order.grand_total - order.tip_amount);
+        await expect(ticket).toContainText(total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    });
 });

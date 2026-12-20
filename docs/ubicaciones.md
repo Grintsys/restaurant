@@ -100,7 +100,7 @@ Rutas relativas a la raíz de la app `restaurant`:
 - `README.md`
 - `docs/ubicaciones.md`
 - `restaurant/hooks.py`
-- `restaurant/location.py`
+- `restaurant/tables/location.py`
 - `restaurant/setup.py`
 - `restaurant/translations/es.csv`
 - `restaurant/fixtures/custom_html_block.json`
@@ -151,7 +151,7 @@ Archivos modificados en esta simplificación, desde la raíz de la app:
 - docs/ubicaciones.md
 - restaurant/demo_data.py
 - restaurant/fixtures/custom_html_block.json
-- restaurant/location.py
+- restaurant/tables/location.py
 - restaurant/restaurant/doctype/restaurant_area/restaurant_area.js
 - restaurant/restaurant/doctype/restaurant_area/restaurant_area.json
 - restaurant/restaurant/doctype/restaurant_area/test_restaurant_area.py

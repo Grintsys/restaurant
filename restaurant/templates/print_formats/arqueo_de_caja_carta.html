@@ -1,0 +1,134 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{#- Letter-size cash count. Every figure comes from get_cash_count_print(doc). -#}
+{%- set a = get_cash_count_print(doc) -%}
+{%- set m = sar.money -%}
+{%- set tone = {"Cuadrado": "ok", "Sobrante": "over", "Faltante": "short"}.get(a.status, "ok") -%}
+<style>
+  .ac { position: relative; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #0f172a; }
+  .ac > * { position: relative; z-index: 1; }
+  .ac > .ac-watermark { position: absolute; z-index: 0; top: 28%; left: 15%; width: 70%; opacity: 0.07; }
+  .ac table { width: 100%; border-collapse: collapse; }
+  .ac td, .ac th { padding: 4px 6px !important; font-size: 11px; vertical-align: top; }
+  .ac .ac-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 8px; border-bottom: 3px solid #2f8500; }
+  .ac .ac-logo { max-height: 56px; max-width: 150px; margin-bottom: 4px; }
+  .ac .ac-company { font-size: 15px; font-weight: 700; color: #002456; }
+  .ac .ac-title { text-align: right; }
+  .ac .ac-title h1 { margin: 0; font-size: 22px; color: #002456; }
+  .ac .ac-number { font-size: 13px; font-weight: 700; }
+  .ac .ac-badge { display: inline-block; margin-top: 4px; padding: 3px 12px; border-radius: 999px; font-weight: 700; font-size: 12px; color: #fff; }
+  .ac .ac-badge.ok { background: #2f8500; } .ac .ac-badge.over { background: #1d4ed8; } .ac .ac-badge.short { background: #c62828; }
+  .ac .ac-info { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 12px; margin: 10px 0; padding: 8px 10px; background: #f4f7fb; border-radius: 8px; }
+  .ac .ac-info span { display: block; font-size: 9.5px; text-transform: uppercase; color: #475569; }
+  .ac .ac-info b { font-size: 11.5px; }
+  .ac .ac-cols { display: flex; gap: 12px; margin-top: 10px; }
+  .ac .ac-cols > div { flex: 1; }
+  .ac h3 { margin: 12px 0 4px; font-size: 12.5px; color: #002456; border-bottom: 1px solid #cbd5e1; padding-bottom: 2px; }
+  .ac .ac-grid th { background: #002456; color: #fff; text-align: left; font-weight: 700; }
+  .ac .ac-grid td { border-bottom: 1px solid #e2e8f0; }
+  .ac .num { text-align: right; white-space: nowrap; }
+  .ac .ac-total td { font-weight: 700; border-top: 2px solid #002456; border-bottom: 0; }
+  .ac .ac-summary { border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; background: #fafcff; }
+  .ac .ac-summary td { border-bottom: 1px dashed #cbd5e1; }
+  .ac .ac-result { margin-top: 8px; padding: 8px 10px; border-radius: 8px; display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; color: #fff; }
+  .ac .ac-result.ok { background: #2f8500; } .ac .ac-result.over { background: #1d4ed8; } .ac .ac-result.short { background: #c62828; }
+  .ac .ac-sign { display: flex; justify-content: space-around; margin-top: 46px; }
+  .ac .ac-sign div { width: 38%; border-top: 1px solid #000; padding-top: 3px; text-align: center; font-weight: 700; }
+  .ac .ac-foot { margin-top: 16px; text-align: center; font-size: 9.5px; color: #64748b; }
+</style>
+<div class="ac">
+  {% if a.company_logo %}<img class="ac-watermark" src="{{ a.company_logo | e }}" alt="">{% endif %}
+  <div class="ac-top">
+    <div>
+      {% if a.company_logo %}<img class="ac-logo" src="{{ a.company_logo | e }}" alt="{{ a.company_legal_name | e }}"><br>{% endif %}
+      <div class="ac-company">{{ a.company_legal_name | e }}</div>
+      {% if a.company_rtn %}<div>RTN: {{ a.company_rtn | e }}</div>{% endif %}
+      {% for line in a.branch_lines %}<div>{{ line | e }}</div>{% endfor %}
+    </div>
+    <div class="ac-title">
+      <h1>Arqueo de Caja</h1>
+      <div class="ac-number">No. {{ a.name | e }}</div>
+      <div>{{ a.count_type | e }}</div>
+      <span class="ac-badge {{ tone }}">{{ a.status | upper | e }}</span>
+    </div>
+  </div>
+
+  <div class="ac-info">
+    <div><span>Fecha</span><b>{{ a.posting }}</b></div>
+    <div><span>Cajero</span><b>{{ a.cashier_name | e }}</b></div>
+    <div><span>Estación</span><b>{{ a.pos_profile | e }}</b></div>
+    <div><span>Sucursal</span><b>{{ a.branch | e }}</b></div>
+    <div><span>Desde</span><b>{{ a.period_start }}</b></div>
+    <div><span>Hasta</span><b>{{ a.posting }}</b></div>
+    <div><span>Moneda</span><b>{{ a.currency | e }}</b></div>
+    <div><span>Fondo según cajero</span><b>{{ m(a.counted_fund) }}</b></div>
+  </div>
+
+  <h3>Comparativo por forma de pago</h3>
+  <table class="ac-grid">
+    <tr><th>Concepto</th>{% if a.show_system %}<th class="num">Según sistema</th>{% endif %}<th class="num">Según cajero</th>{% if a.show_system %}<th class="num">Diferencia</th>{% endif %}</tr>
+    <tr><td>Fondo de caja</td>{% if a.show_system %}<td class="num">{{ m(a.system_fund) }}</td>{% endif %}<td class="num">{{ m(a.counted_fund) }}</td>{% if a.show_system %}<td class="num">{{ m(a.counted_fund - a.system_fund) }}</td>{% endif %}</tr>
+    {% for row in a.methods %}
+    <tr><td>{{ row.mode_of_payment | e }}</td>{% if a.show_system %}<td class="num">{{ m(row.system) }}</td>{% endif %}<td class="num">{{ m(row.cashier) }}</td>{% if a.show_system %}<td class="num">{{ m(row.cashier - row.system) }}</td>{% endif %}</tr>
+    {% endfor %}
+    <tr class="ac-total"><td>Total</td>{% if a.show_system %}<td class="num">{{ m(a.total_expected) }}</td>{% endif %}<td class="num">{{ m(a.total_counted) }}</td>{% if a.show_system %}<td class="num">{{ m(a.total_counted - a.total_expected) }}</td>{% endif %}</tr>
+  </table>
+
+  <div class="ac-cols">
+    <div>
+      <h3>Conteo de efectivo</h3>
+      <table class="ac-grid">
+        <tr><th>Denominación</th><th class="num">Valor</th><th class="num">Cant.</th><th class="num">Total</th></tr>
+        {% for d in a.denominations %}
+        <tr><td>{{ d.label | e }}</td><td class="num">{{ m(d.unit) }}</td><td class="num">{{ d.quantity }}</td><td class="num">{{ m(d.subtotal) }}</td></tr>
+        {% else %}
+        <tr><td colspan="4">Sin efectivo contado</td></tr>
+        {% endfor %}
+        <tr class="ac-total"><td colspan="3">Billetes {{ m(a.bills_total) }} · Monedas {{ m(a.coins_total) }}</td><td class="num">{{ m(a.cash_counted) }}</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Otros medios de pago</h3>
+      <table class="ac-grid">
+        <tr><th>Forma de pago</th><th>Banco</th><th>Referencia</th><th class="num">Monto</th></tr>
+        {% for group in a.details %}{% for row in group.rows %}
+        <tr><td>{{ group.mode_of_payment | e }}</td><td>{{ row.bank | e }}</td><td>{{ row.reference | e }}</td><td class="num">{{ m(row.amount) }}</td></tr>
+        {% endfor %}{% else %}
+        <tr><td colspan="4">Sin cheques, tarjetas ni transferencias</td></tr>
+        {% endfor %}
+      </table>
+      {% if a.show_system %}
+      <h3>Resumen según sistema</h3>
+      <div class="ac-summary">
+        <table>
+          <tr><td>Ingresos de dinero según sistema</td><td class="num">{{ m(a.system_income) }}</td></tr>
+          <tr><td>Devoluciones (-)</td><td class="num">{{ m(a.refunds) }}</td></tr>
+          <tr><td>Total recibido</td><td class="num">{{ m(a.total_received) }}</td></tr>
+          <tr><td>Ingresos de caja (+)</td><td class="num">{{ m(a.cash_income) }}</td></tr>
+          <tr><td>Egresos de caja (-)</td><td class="num">{{ m(a.cash_expense) }}</td></tr>
+          <tr><td><b>Total caja según sistema</b></td><td class="num"><b>{{ m(a.total_expected) }}</b></td></tr>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if a.movements %}
+  <h3>Ingresos y egresos de efectivo</h3>
+  <table class="ac-grid">
+    <tr><th>Fecha</th><th>Código</th><th>Concepto</th><th>Tipo</th><th class="num">Monto</th></tr>
+    {% for mv in a.movements %}
+    <tr><td>{{ mv.moment }}</td><td>{{ mv.code | e }}</td><td>{{ mv.note | e }}</td><td>{{ mv.type }}</td><td class="num">{{ m(mv.amount) }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  <div class="ac-result {{ tone }}">
+    <span>Total caja según cajero: L {{ m(a.total_counted) }}</span>
+    <span>{{ a.status | upper | e }}{% if a.show_system and a.status != "Cuadrado" %}: L {{ m(a.difference) }}{% endif %}</span>
+  </div>
+
+  {% if a.notes %}<h3>Observaciones</h3><div>{{ a.notes | e }}</div>{% endif %}
+
+  <div class="ac-sign"><div>Elaborado por: {{ a.cashier_name | e }}</div><div>Auditado por</div></div>
+  <div class="ac-foot">** LEAF ERP ** · Impreso por {{ a.printed_by | e }} el {{ a.printed_at }}</div>
+</div>

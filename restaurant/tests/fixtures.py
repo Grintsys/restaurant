@@ -26,6 +26,9 @@ QA_STAGES = DEFAULT_STAGES
 _ensured = False
 
 
+QA_BRANCH = "Sucursal QA Restaurante"
+
+
 def ensure_restaurant_test_baseline():
     """Create the minimum baseline required by the Restaurant tests, only if missing."""
     global _ensured
@@ -151,11 +154,19 @@ def _ensure_pos_profile(company):
         "write_off_cost_center": values.cost_center,
         "cost_center": values.cost_center,
         "write_off_limit": 1,
+        "disable_rounded_total": 1,
         "payments": [{"mode_of_payment": QA_CASH_MOP, "default": 1}],
         "restaurant_tip_account": get_test_tip_account(company),
     })
     profile.insert(ignore_permissions=True, set_name=QA_POS_PROFILE)
     return ["POS Profile"]
+
+
+def assign_test_branch(user):
+    """Give a staff user the branch that the POS requires, without touching any till."""
+    if not frappe.db.exists("Branch", QA_BRANCH):
+        frappe.get_doc({"doctype": "Branch", "branch": QA_BRANCH}).insert(ignore_permissions=True)
+    frappe.defaults.set_user_default("branch", QA_BRANCH, user)
 
 
 def get_test_tip_account(company):
@@ -327,6 +338,11 @@ def get_test_sales_tax_template(company, included_in_print_rate=0, include_18=Fa
     }).insert(ignore_permissions=True).name
 
 
+def set_till_taxes(profile, template, inclusive):
+    """Point a till to a tax template and to the matching native "Tax Inclusive" flag."""
+    frappe.db.set_value("POS Profile", profile, {"taxes_and_charges": template, "posa_tax_inclusive": int(inclusive)})
+
+
 def item_tax_rows(rate=15):
     """Item Tax rows that give a test item an explicit native template for every company."""
     rows = []
@@ -353,14 +369,10 @@ def ensure_item_tax(item_code, rate=15):
     item.save(ignore_permissions=True)
 
 
-def existing_invoice_name():
-    """Return a Sales Invoice to use as a link target, creating a draft on a clean test site."""
-    name = frappe.db.get_value("Sales Invoice", {}, "name")
-    if name:
-        return name
+def make_test_item():
+    """Create a sellable, non-stock Item with ISV, so a test never depends on the site's own catalog."""
     ensure_restaurant_test_baseline()
-    company = _get_company()
-    item = frappe.get_doc({
+    return frappe.get_doc({
         "doctype": "Item",
         "item_code": f"QA-LINK-{frappe.generate_hash(length=8)}",
         "item_name": "Producto de enlace de prueba",
@@ -369,11 +381,20 @@ def existing_invoice_name():
         "is_stock_item": 0,
         "is_sales_item": 1,
         "taxes": item_tax_rows(),
-    }).insert(ignore_permissions=True)
+    }).insert(ignore_permissions=True).name
+
+
+def existing_invoice_name():
+    """Return a Sales Invoice to use as a link target, creating a draft on a clean test site."""
+    name = frappe.db.get_value("Sales Invoice", {}, "name")
+    if name:
+        return name
+    item = make_test_item()
+    company = _get_company()
     return frappe.get_doc({
         "doctype": "Sales Invoice",
         "company": company,
         "customer": frappe.db.get_value("Customer", {"disabled": 0}, "name"),
         "naming_series": QA_SAR_PREFIX,
-        "items": [{"item_code": item.name, "qty": 1, "rate": 1}],
+        "items": [{"item_code": item, "qty": 1, "rate": 1}],
     }).insert(ignore_permissions=True).name

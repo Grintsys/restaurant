@@ -1,6 +1,6 @@
 // Accessibility & 360px mobile layout verification (Module 9, Class 1).
 const { test, expect } = require("@playwright/test");
-const { login } = require("./helpers");
+const { itemName, login, openPos } = require("./helpers");
 
 const MOBILE_VIEWPORT = { width: 360, height: 640 };
 
@@ -75,5 +75,27 @@ test.describe("Accesibilidad básica y diseño móvil a 360 px", () => {
         } finally {
             await context.close();
         }
+    });
+
+    test("A3 · Dado el POS a 360 px, cuando el cajero agrega un platillo y toca «Ver cuenta», entonces ve la cuenta con el total y puede volver a los productos", async ({ page }) => {
+        await login(page, "CASHIER");
+        await openPos(page);
+        const products = page.locator(".rpos-products-grid");
+        const payment = page.locator(".rpos-bottom-btn.is-pay");
+        const toggle = page.locator(".rpos-ticket-toggle");
+
+        await expect(products).toBeVisible();
+        await expect(payment).toBeHidden();
+        await page.locator(".rpos-prod-card", { hasText: itemName() }).first().click();
+        await expect(toggle).toContainText("Ver cuenta (1)");
+
+        await toggle.click();
+        await expect(page.locator("[data-line-idx]", { hasText: itemName() })).toBeVisible();
+        await expect(payment).toBeVisible();
+        await expect(products).toBeHidden();
+        await assertNoHorizontalOverflow(page, "Cuenta");
+
+        await toggle.click();
+        await expect(products).toBeVisible();
     });
 });

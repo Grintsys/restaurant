@@ -1,6 +1,5 @@
 """Integration tests for Restaurant Sales Invoice stock movements."""
 
-import json
 from uuid import uuid4
 
 import frappe
@@ -77,10 +76,7 @@ class TestRestaurantInvoiceStock(FrappeTestCase):
         }).insert(ignore_permissions=True).name
 
     def set_auto_submit(self, enabled):
-        frappe.db.set_default(
-            f"rpos_cfg_{self.profile}",
-            json.dumps({"auto_validate_orders": enabled, "enabled_payments": [self.mode_of_payment]}),
-        )
+        frappe.db.set_value("POS Profile", self.profile, "restaurant_auto_validate_orders", enabled)
 
     def receive_stock(self, item, qty, warehouse=None):
         make_stock_entry(

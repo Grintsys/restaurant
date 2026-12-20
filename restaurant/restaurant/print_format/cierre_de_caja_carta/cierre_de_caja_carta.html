@@ -1,0 +1,162 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{#- Letter-size sales closing of the shift. Every figure comes from get_closing_report(doc). -#}
+{%- set r = get_closing_report(doc) -%}
+{%- set m = sar.money -%}
+{%- macro pair(label, value, strong=False) -%}
+<tr{% if strong %} class="cc-strong"{% endif %}><td>{{ label }}</td><td class="cc-num">{{ m(value) }}</td></tr>
+{%- endmacro -%}
+<style>
+  .cc { position: relative; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; }
+  .cc > * { position: relative; z-index: 1; }
+  {#- Company logo behind the report, faint and centered; no transform, so the PDF engine places it too. #}
+  .cc > .cc-watermark { position: absolute; z-index: 0; top: 28%; left: 15%; width: 70%; opacity: 0.08; pointer-events: none; }
+  .cc * { color: #000 !important; box-sizing: border-box; }
+  .cc table { width: 100%; border-collapse: collapse; margin: 0; }
+  .cc td, .cc th { padding: 2px 5px !important; vertical-align: top; font-size: 11px; background: transparent !important; }
+  .cc .cc-grid td, .cc .cc-grid th { border: 1px solid #000 !important; }
+  .cc .cc-grid th { font-weight: 700; text-align: center; background: #e9e9e9 !important; }
+  .cc .cc-label { font-weight: 700; text-align: right; white-space: nowrap; }
+  .cc .cc-num { text-align: right; white-space: nowrap; }
+  .cc .cc-strong td { font-weight: 700; font-size: 12px; }
+  .cc .cc-total td { border-top: 1px dashed #000 !important; font-weight: 700; }
+  .cc .cc-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .cc .cc-company { font-size: 15px; font-weight: 700; }
+  .cc .cc-title { font-size: 15px; font-weight: 700; text-align: right; border-bottom: 3px solid #000; display: inline-block; padding-bottom: 2px; margin-top: 6px; white-space: nowrap; }
+  .cc .cc-period { text-align: center; margin: 8px 0 10px; }
+  .cc .cc-band { border: 1px solid #000; background: #e9e9e9; text-align: center; font-size: 13px; font-weight: 700; padding: 3px; margin-top: 12px; }
+  .cc .cc-box { border: 1px solid #000; padding: 5px 8px; }
+  .cc .cc-cols { display: flex; gap: 10px; }
+  .cc .cc-cols > div { flex: 1; }
+  .cc .cc-sub { font-weight: 700; }
+  .cc .cc-note { font-size: 10px; }
+  .cc .cc-sign { width: 40%; margin: 46px auto 0; border-top: 1px solid #000; padding-top: 3px; text-align: center; font-weight: 700; }
+  .cc .cc-foot { margin-top: 18px; text-align: center; font-size: 10px; }
+</style>
+<div class="cc">
+  {% if r.company_logo %}<img class="cc-watermark" src="{{ r.company_logo | e }}" alt="">{% endif %}
+  <div class="cc-top">
+    <div>
+      <div class="cc-company">{{ r.company_legal_name | e }}</div>
+      {% if r.commercial_name %}<div>{{ r.commercial_name | e }}</div>{% endif %}
+      {% if r.company_rtn %}<div><b>RTN: {{ r.company_rtn | e }}</b></div>{% endif %}
+      {% for line in r.branch_lines %}<div>{{ line | e }}</div>{% endfor %}
+      {% if r.company_phone %}<div>Tel.: {{ r.company_phone | e }}</div>{% endif %}
+    </div>
+    <div style="text-align:right">
+      <div>{{ r.date_long }}</div>
+      <div>{{ r.closing_name | e }}</div>
+      <div class="cc-title">Operaciones de caja resumidas</div>
+    </div>
+  </div>
+  <div class="cc-period">
+    del {{ r.period_start }} al {{ r.period_end }} — Caja: {{ r.pos_profile | e }}{% if r.branch %} ({{ r.branch | e }}){% endif %} — Cajero: {{ r.cashier_name | e }}
+  </div>
+
+  {% if r.show_sales %}
+  {%- set c = r.sales.cash -%}{%- set k = r.sales.credit -%}{%- set t = r.sales.total -%}
+  <div class="cc-cols">
+    <div style="flex:1.35">
+      <table class="cc-grid">
+        <tr><th>FACTURACIÓN</th><th>Contado</th><th>Crédito</th><th>Total</th></tr>
+        {% for label, field in (("Base imponible", "taxable"), ("Impuesto", "taxes"), ("Monto exento", "exempt_amount"), ("Monto exonerado", "exonerated_amount"), ("Propina", "tip"), ("Total", "total")) %}
+        <tr><td class="cc-label">{{ label }}</td><td class="cc-num">{{ m(c[field]) }}</td><td class="cc-num">{{ m(k[field]) }}</td><td class="cc-num">{{ m(t[field]) }}</td></tr>
+        {% endfor %}
+        <tr><td class="cc-label">Cantidad</td><td class="cc-num">{{ c.count }}</td><td class="cc-num">{{ k.count }}</td><td class="cc-num">{{ t.count }}</td></tr>
+      </table>
+    </div>
+    <div>
+      <table class="cc-grid">
+        <tr><th>Base imponible</th><th>Alícuota</th><th>Impuestos</th></tr>
+        <tr><td class="cc-num">{{ m(t.taxed_amount_15) }}</td><td class="cc-num">15.00%</td><td class="cc-num">{{ m(t.isv_15) }}</td></tr>
+        <tr><td class="cc-num">{{ m(t.taxed_amount_18) }}</td><td class="cc-num">18.00%</td><td class="cc-num">{{ m(t.isv_18) }}</td></tr>
+        <tr><td class="cc-num">{{ m(t.exempt_amount) }}</td><td class="cc-label">Exento</td><td class="cc-num">0.00</td></tr>
+        <tr class="cc-strong"><td class="cc-num">{{ m(t.taxable) }}</td><td class="cc-label">Total</td><td class="cc-num">{{ m(t.taxes) }}</td></tr>
+      </table>
+      <table style="margin-top:6px">
+        <tr class="cc-strong"><td>FAC INICIAL #:</td><td class="cc-num">{{ r.first_invoice or "—" }}</td></tr>
+        <tr class="cc-strong"><td>FAC FINAL #:</td><td class="cc-num">{{ r.last_invoice or "—" }}</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="cc-band">Operaciones de caja</div>
+  <div class="cc-cols cc-box" style="border-top:0">
+    <div>
+      <div class="cc-sub">Desglose de ingresos por ventas:</div>
+      <div class="cc-note">(Cobros sobre ventas realizadas al contado o abonos directos)</div>
+      <table>
+        {{ pair("Fondo de caja:", r.fund) }}
+        {% for row in r.sales_by_mode %}{{ pair((row.mode_of_payment | e) ~ ":", row.amount) }}{% endfor %}
+        <tr class="cc-total"><td>Total neto:</td><td class="cc-num">{{ m(r.total_with_fund) }}</td></tr>
+        {{ pair("(+) Anticipos o adelantados:", r.advances) }}
+        <tr class="cc-strong"><td>TOTAL INGRESO DIRECTO:</td><td class="cc-num">{{ m(r.total_direct) }}</td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="cc-sub">Desglose de cobranza:</div>
+      <div class="cc-note">(Cobros realizados desde la opción de cuentas por cobrar)</div>
+      <table>
+        {% for row in r.collections_by_mode %}{{ pair((row.mode_of_payment | e) ~ ":", row.amount) }}{% endfor %}
+        <tr class="cc-strong cc-total"><td>TOTAL COBRANZA:</td><td class="cc-num">{{ m(r.total_collections) }}</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="cc-cols" style="margin-top:10px">
+    {% for title, key in (("Devoluciones al contado", "cash"), ("Devoluciones al crédito", "credit"), ("Total devoluciones", "total")) %}
+    {%- set d = r.returns[key] -%}
+    <div class="cc-box">
+      <div class="cc-sub">{{ title }} ({{ d.count }})</div>
+      <table>
+        {{ pair("Neto", d.subtotal | abs) }}
+        {{ pair("Imp.", d.taxes | abs) }}
+        <tr class="cc-total"><td>Total</td><td class="cc-num">{{ m(d.total | abs) }}</td></tr>
+      </table>
+    </div>
+    {% endfor %}
+  </div>
+  {% if r.cancelled_count %}<div class="cc-note" style="margin-top:4px">Facturas anuladas en el turno: {{ r.cancelled_count }} por L {{ m(r.cancelled_total) }}</div>{% endif %}
+
+  <div class="cc-band">Distribución de dinero recibido</div>
+  <div class="cc-cols cc-box" style="border-top:0">
+    <div>
+      <table>{% for row in r.received_by_mode %}{{ pair((row.mode_of_payment | e) ~ ":", row.amount) }}{% endfor %}</table>
+    </div>
+    <div style="background:#f3f3f3">
+      <table>
+        {{ pair("Fondo de caja:", r.fund) }}
+        {{ pair("Total ingresos:", r.total_income, True) }}
+        {{ pair("Anticipos:", r.advances) }}
+        {{ pair("(-) Devoluciones:", r.total_refunds) }}
+        <tr class="cc-strong cc-total"><td style="font-size:13px">TOTAL RECIBIDO:</td><td class="cc-num" style="font-size:13px">{{ m(r.total_received) }}</td></tr>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="cc-band">Cuadre de caja</div>
+  <table class="cc-grid">
+    <tr><th>Forma de pago</th><th>Fondo</th>{% if r.show_sales %}<th>Esperado</th>{% endif %}<th>Contado</th>{% if r.show_sales %}<th>Diferencia</th>{% endif %}</tr>
+    {% for p in r.reconciliation %}
+    <tr><td>{{ p.mode_of_payment | e }}</td><td class="cc-num">{{ m(p.opening_amount) }}</td>{% if r.show_sales %}<td class="cc-num">{{ m(p.expected_amount) }}</td>{% endif %}<td class="cc-num">{{ m(p.closing_amount) }}</td>{% if r.show_sales %}<td class="cc-num">{{ m(p.difference) }}</td>{% endif %}</tr>
+    {% endfor %}
+    <tr class="cc-strong"><td>Total</td><td class="cc-num">{{ m(r.fund) }}</td>{% if r.show_sales %}<td class="cc-num">{{ m(r.total_expected) }}</td>{% endif %}<td class="cc-num">{{ m(r.total_counted) }}</td>{% if r.show_sales %}<td class="cc-num">{{ m(r.total_difference) }}</td>{% endif %}</tr>
+  </table>
+  {% if r.cash_income or r.cash_withdrawals %}
+  <div class="cc-cols" style="margin-top:8px">
+    {% for title, rows in (("Entradas de efectivo", r.cash_income), ("Salidas de efectivo", r.cash_withdrawals)) %}
+    <div class="cc-box">
+      <div class="cc-sub">{{ title }}</div>
+      <table>
+        {% for movement in rows %}{{ pair((movement.note or "Sin motivo") | e, movement.amount) }}{% endfor %}
+        <tr class="cc-total"><td>Total</td><td class="cc-num">{{ m(rows | sum(attribute="amount")) }}</td></tr>
+      </table>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="cc-sign">Firma del cajero</div>
+  <div class="cc-sign">Supervisor</div>
+  <div class="cc-foot">** LEAF ERP ** · Usuario: {{ r.printed_by | e }} {{ r.printed_at }}</div>
+</div>

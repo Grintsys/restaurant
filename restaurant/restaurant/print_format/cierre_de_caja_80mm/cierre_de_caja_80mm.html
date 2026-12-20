@@ -1,0 +1,143 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{#- Sales closing of the shift. Every figure comes from get_closing_report(doc). -#}
+{%- set r = get_closing_report(doc) -%}
+{%- macro row(label, value, strong=False) -%}
+<tr{% if strong %} class="st-strong"{% endif %}><td>{{ label }}</td><td class="st-right">{{ sar.money(value) }}</td></tr>
+{%- endmacro -%}
+{%- macro count_row(label, value) -%}
+<tr class="st-small"><td>{{ label }}</td><td class="st-right">{{ value }}</td></tr>
+{%- endmacro -%}
+{%- macro section(title, subtitle="") -%}
+<div class="st-section"><div class="st-section-title">{{ title }}</div>{% if subtitle %}<div>{{ subtitle }}</div>{% endif %}</div>
+{%- endmacro -%}
+{{ sar.base_style() }}
+<style>
+  .st-close { font-family: Arial, Helvetica, sans-serif; }
+  .st-close .st-name { font-size: 15px !important; font-weight: 700; line-height: 1.2; }
+  .st-close .st-title { font-size: 16px !important; font-weight: 700; text-decoration: underline; margin-top: 10px; }
+  .st-close .st-heading { font-size: 13px !important; font-weight: 700; text-align: center; margin-top: 8px; }
+  .st-close .st-section { border-top: 2px solid #000; margin-top: 10px; padding-top: 4px; text-align: center; }
+  .st-close .st-section-title { font-size: 13px !important; font-weight: 700; }
+  .st-close .st-block { margin-top: 4px; }
+  .st-close .st-box { border: 1px solid #000; padding: 4px 5px; margin-top: 8px; }
+  .st-close .st-box td { white-space: nowrap; overflow-wrap: normal; }
+  .st-close .st-box .st-strong td { font-size: 12px !important; }
+  .st-close .st-strong td { font-size: 13px !important; }
+  .st-close .st-total td { border-top: 1px dashed #000 !important; padding-top: 3px !important; font-weight: 700; }
+  .st-close .st-small td { font-size: 11px !important; }
+  .st-close .st-mode td:first-child { padding-left: 10px !important; }
+  .st-close .st-sign { border-top: 1px solid #000; margin: 42px 8px 0; padding-top: 3px; text-align: center; font-weight: 700; }
+  .st-close .st-foot { margin-top: 16px; text-align: center; font-size: 11px !important; }
+</style>
+<div class="st st-close">
+  <div class="st-center">
+    <div class="st-name">{{ r.company_legal_name | e }}</div>
+    {% if r.commercial_name %}<div>{{ r.commercial_name | e }}</div>{% endif %}
+    {% if r.company_rtn %}<div><b>RTN {{ r.company_rtn | e }}</b></div>{% endif %}
+    {% for line in r.branch_lines %}<div>{{ line | e }}</div>{% endfor %}
+    {% if r.company_phone %}<div>Tel.: {{ r.company_phone | e }}</div>{% endif %}
+    <div class="st-title">CIERRE DE VENTAS</div>
+    <div>{{ r.closing_name | e }}</div>
+    <div>Corte del: {{ r.period_start }}</div>
+    <div>Al: {{ r.period_end }}</div>
+    <div>Caja: {{ r.pos_profile | e }}{% if r.branch %} · {{ r.branch | e }}{% endif %}</div>
+    <div>Cajero: {{ r.cashier_name | e }}</div>
+    <div>{{ r.date_long }}</div>
+  </div>
+
+  {% if r.show_sales %}
+  {%- set s = r.sales.total -%}
+  <div class="st-heading">OPERACIONES RESUMIDAS DE CAJA</div>
+  {{ section("FACTURACIÓN (CONTADO/CRÉDITO)") }}
+  <table class="st-block">
+    {{ row("Exento", s.exempt_amount) }}
+    {% if s.exonerated_amount %}{{ row("Exonerado", s.exonerated_amount) }}{% endif %}
+    {{ row("Gravado 15%", s.taxed_amount_15) }}
+    {{ row("Gravado 18%", s.taxed_amount_18) }}
+    {{ row("Sub Total", s.subtotal, True) }}
+    {{ row("Impuesto al 15%", s.isv_15) }}
+    {{ row("Impuesto al 18%", s.isv_18) }}
+    {{ row("Total Impuestos", s.taxes, True) }}
+    {% if s.tip %}{{ row("Propina voluntaria", s.tip) }}{% endif %}
+    {{ row("Total Final", s.total, True) }}
+  </table>
+  <div class="st-box">
+    <table>
+      {{ row("FACTURACIÓN AL CONTADO", r.sales.cash.total, True) }}
+      {{ count_row("Cantidad de documentos:", r.sales.cash.count) }}
+      {{ row("FACTURACIÓN AL CRÉDITO", r.sales.credit.total, True) }}
+      {{ count_row("Cantidad de documentos:", r.sales.credit.count) }}
+      <tr class="st-total"><td>Total documentos:</td><td class="st-right">{{ s.count }}</td></tr>
+    </table>
+    {#- Own table: the invoice numbers are wider than the amounts above. #}
+    <table>
+      <tr class="st-total"><td>FAC INICIAL #:</td><td class="st-right">{{ r.first_invoice or "—" }}</td></tr>
+      <tr class="st-strong"><td>FAC FINAL #:</td><td class="st-right">{{ r.last_invoice or "—" }}</td></tr>
+    </table>
+  </div>
+
+  {{ section("DESGLOSE DE INGRESO POR VENTAS", "(Cobros por ventas realizadas)") }}
+  <table class="st-block">
+    {{ row("Fondo de caja:", r.fund) }}
+    {% for m in r.sales_by_mode %}<tr class="st-mode"><td>{{ m.mode_of_payment | e }}:</td><td class="st-right">{{ sar.money(m.amount) }}</td></tr>{% endfor %}
+    {% if r.advances %}{{ row("(+) Anticipos:", r.advances) }}{% endif %}
+    <tr class="st-total"><td>TOTAL INGRESO</td><td class="st-right">{{ sar.money(r.total_direct) }}</td></tr>
+  </table>
+
+  {{ section("DESGLOSE DE INGRESO POR COBROS", "(Cobros realizados desde CXC)") }}
+  <table class="st-block">
+    {% for m in r.collections_by_mode %}<tr class="st-mode"><td>{{ m.mode_of_payment | e }}:</td><td class="st-right">{{ sar.money(m.amount) }}</td></tr>{% endfor %}
+    <tr class="st-total"><td>TOTAL COBRANZA:</td><td class="st-right">{{ sar.money(r.total_collections) }}</td></tr>
+  </table>
+
+  {{ section("DESGLOSE DE DEVOLUCIÓN", "(Notas de crédito)") }}
+  <table class="st-block">
+    {{ row("Monto neto", r.returns.total.subtotal | abs) }}
+    {{ row("Impuesto", r.returns.total.taxes | abs) }}
+    {{ count_row("Cantidad de documentos:", r.returns.total.count) }}
+    <tr class="st-total"><td>TOTAL</td><td class="st-right">{{ sar.money(r.returns.total.total | abs) }}</td></tr>
+    {% if r.cancelled_count %}{{ count_row("Facturas anuladas (" ~ r.cancelled_count ~ "):", sar.money(r.cancelled_total)) }}{% endif %}
+  </table>
+
+  {{ section("DISTRIBUCIÓN DE DINERO RECIBIDO", "(Ingreso por ventas y cobros)") }}
+  <div class="st-box">
+    <table>
+      {{ row("FONDO DE CAJA", r.fund) }}
+      {% for m in r.received_by_mode %}<tr class="st-mode st-small"><td>{{ m.mode_of_payment | e }}</td><td class="st-right">{{ sar.money(m.amount) }}</td></tr>{% endfor %}
+      {{ row("TOTAL INGRESOS", r.total_income) }}
+      {{ row("ANTICIPOS", r.advances) }}
+      {{ row("(-) DEVOLUCIONES", r.total_refunds) }}
+      <tr class="st-total"><td>TOTAL RECIBIDO</td><td class="st-right">{{ sar.money(r.total_received) }}</td></tr>
+    </table>
+  </div>
+  {% endif %}
+
+  {{ section("CUADRE DE CAJA", "(Conteo del cajero)") }}
+  <table class="st-block">
+    {% for p in r.reconciliation %}
+    <tr class="st-strong"><td colspan="2">{{ p.mode_of_payment | e }}</td></tr>
+    {% if r.show_sales %}{{ row("Esperado:", p.expected_amount) }}{% endif %}
+    {{ row("Contado:", p.closing_amount) }}
+    {% if r.show_sales %}{{ row("Diferencia:", p.difference) }}{% endif %}
+    {% endfor %}
+    <tr class="st-total"><td>TOTAL CONTADO</td><td class="st-right">{{ sar.money(r.total_counted) }}</td></tr>
+    {% if r.show_sales %}
+    {{ row("Total esperado:", r.total_expected) }}
+    {{ row("Diferencia:", r.total_difference, True) }}
+    {% endif %}
+  </table>
+  {% for title, rows in (("ENTRADAS DE EFECTIVO", r.cash_income), ("SALIDAS DE EFECTIVO", r.cash_withdrawals)) if rows %}
+  {{ section(title) }}
+  <table class="st-block">
+    {% for movement in rows %}{{ row((movement.note or "Sin motivo") | e, movement.amount) }}{% endfor %}
+    <tr class="st-total"><td>Total:</td><td class="st-right">{{ sar.money(rows | sum(attribute="amount")) }}</td></tr>
+  </table>
+  {% endfor %}
+
+  <div class="st-sign">Firma del cajero</div>
+  <div class="st-sign">Supervisor</div>
+  <div class="st-foot">
+    <div>** LEAF ERP **</div>
+    <div>Usuario: {{ r.printed_by | e }} {{ r.printed_at }}</div>
+  </div>
+</div>

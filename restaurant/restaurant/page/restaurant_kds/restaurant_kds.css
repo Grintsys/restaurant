@@ -877,6 +877,25 @@
     border-color: var(--rkds-stage-color, #55a61c);
 }
 
+/* Tablets: the stages take their own row so no button is cut. */
+@media (min-width: 701px) and (max-width: 1000px) {
+    .rkds-topbar {
+        height: auto;
+        padding: 8px 12px;
+        grid-template-columns: auto 1fr;
+        gap: 8px 12px;
+    }
+
+    .rkds-stage-tabs {
+        order: 3;
+        grid-column: 1 / -1;
+    }
+
+    .rkds-topbar-right .rkds-top-btn {
+        white-space: nowrap;
+    }
+}
+
 @media (max-width: 700px) {
     .rkds-card {
         width: 100%;

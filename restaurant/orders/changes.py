@@ -1,8 +1,10 @@
 """Order changes: transfer, split, item cancellation, clearing, cancelling and unlocking."""
 
+from contextlib import contextmanager, nullcontext
+
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, flt, now_datetime
+from frappe.utils import cstr, flt, now_datetime
 
 from restaurant.orders.serialization import _get_areas_with_live_tables, _serialize_order
 from restaurant.pos_auth import (
@@ -21,6 +23,7 @@ from restaurant.pos_context import (
     _record_pin_failure,
     _require_pos_user,
 )
+from restaurant.utils import is_row_cancelled
 
 
 @frappe.whitelist(methods=["POST"])
@@ -58,13 +61,6 @@ def get_order_operation_context(order_name):
     return _get_ctx(order_name)
 
 
-@frappe.whitelist(methods=["POST"])
-def preview_split_order(order_name, split_items, expected_modified=None):
-    """Calculate the financial impact of a proposed account split."""
-    from restaurant.orders.order_operations import preview_split
-    return preview_split(order_name, split_items, expected_modified=expected_modified)
-
-
 def _sync_kds_after_order_change(doc):
     """Synchronize KDS tickets after an item or order mutation.
 
@@ -75,6 +71,44 @@ def _sync_kds_after_order_change(doc):
         _sync_legacy_status(doc)
     except Exception:
         frappe.log_error(frappe.get_traceback(), "KDS Sync After Order Change")
+
+
+def _lock_order(order_name):
+    """Load the order for a change, locked until the request ends and with its permissions checked."""
+    if not order_name or not frappe.db.exists("Restaurant Order", order_name):
+        frappe.throw(_("La cuenta u orden no existe."), frappe.DoesNotExistError)
+    doc = frappe.get_doc("Restaurant Order", order_name, for_update=True)
+    _check_order_company(doc)
+    doc.check_permission("write")
+    return doc
+
+
+def _is_row_in_kitchen(row):
+    return not is_row_cancelled(row) and (row.kds_status or "Pendiente") != "Pendiente"
+
+
+def _cancel_row(row, auth):
+    """Keep the row as evidence of who cancelled it and why, without charging it."""
+    row.update({
+        "is_cancelled": 1,
+        "cancelled_qty": flt(row.qty),
+        "kds_status": "Cancelado",
+        "cancellation_reason": auth["reason"],
+        "cancelled_by": frappe.session.user,
+        "cancelled_by_supervisor": auth["supervisor"],
+        "cancelled_at": now_datetime(),
+        "amount": 0.0,
+    })
+
+
+@contextmanager
+def _supervisor_cancel():
+    """Let validate_order accept the cancelled rows that a supervisor just approved."""
+    frappe.flags.in_restaurant_supervisor_cancel = True
+    try:
+        yield
+    finally:
+        frappe.flags.in_restaurant_supervisor_cancel = False
 
 
 @frappe.whitelist(methods=["POST"])
@@ -89,13 +123,7 @@ def cancel_sent_order_item(
 ):
     """Cancel a full or partial quantity of a sent-to-kitchen item with supervisor authorization."""
     _require_pos_user()
-    if not order_name or not frappe.db.exists("Restaurant Order", order_name):
-        frappe.throw(_("La cuenta u orden no existe."), frappe.DoesNotExistError)
-
-    frappe.db.sql("SELECT name FROM `tabRestaurant Order` WHERE name=%s FOR UPDATE", order_name)
-    doc = frappe.get_doc("Restaurant Order", order_name)
-    _check_order_company(doc)
-    doc.check_permission("write")
+    doc = _lock_order(order_name)
 
     if doc.status == "Facturada":
         frappe.throw(_("Esta cuenta ya fue facturada y no puede modificarse. Realiza una nota de crédito o devolución formal."))
@@ -108,8 +136,8 @@ def cancel_sent_order_item(
     if not target_row:
         frappe.throw(_("El producto seleccionado no pertenece a esta orden."), frappe.DoesNotExistError)
 
-    prev_kds = cstr(getattr(target_row, "kds_status", "") or "Pendiente")
-    if cint(getattr(target_row, "is_cancelled", 0)) or prev_kds == "Cancelado":
+    prev_kds = target_row.kds_status or "Pendiente"
+    if is_row_cancelled(target_row):
         frappe.throw(_("Este producto ya fue cancelado anteriormente."))
     if prev_kds == "Pendiente":
         frappe.throw(_("Este producto aún está en borrador y puede retirarse directamente sin autorización."))
@@ -127,63 +155,31 @@ def cancel_sent_order_item(
         reason=reason,
         require_reason=True,
     )
-    sup_user = auth["supervisor"]
-    clean_reason = auth["reason"]
-    cancel_ts = now_datetime()
-
-    frappe.flags.in_restaurant_supervisor_cancel = True
-    try:
+    with _supervisor_cancel():
+        cancelled_row = target_row
         if qty_to_cancel < req_qty - 0.001:
             target_row.qty = flt(req_qty - qty_to_cancel, 3)
-            doc.append("items", {
-                "item_code": target_row.item_code,
-                "item_name": target_row.item_name,
-                "item_group": target_row.item_group,
-                "qty": qty_to_cancel,
-                "uom": target_row.uom,
-                "base_rate": 0.0,
-                "options_rate": 0.0,
-                "discount_percentage": 0.0,
-                "rate": 0.0,
-                "amount": 0.0,
-                "tax_rate": target_row.tax_rate,
-                "options_summary": target_row.options_summary,
-                "selected_options_json": target_row.selected_options_json,
-                "note": target_row.note,
-                "command_station": target_row.command_station,
-                "kds_status": "Cancelado",
-                "is_cancelled": 1,
-                "cancelled_qty": qty_to_cancel,
-                "cancellation_reason": clean_reason,
-                "cancelled_by": frappe.session.user,
-                "cancelled_by_supervisor": sup_user,
-                "cancelled_at": cancel_ts,
+            cancelled_row = doc.append("items", {
+                field: target_row.get(field) for field in (
+                    "item_code", "item_name", "item_group", "uom", "tax_rate", "options_summary",
+                    "selected_options_json", "note", "command_station",
+                )
             })
-        else:
-            target_row.is_cancelled = 1
-            target_row.cancelled_qty = req_qty
-            target_row.kds_status = "Cancelado"
-            target_row.cancellation_reason = clean_reason
-            target_row.cancelled_by = frappe.session.user
-            target_row.cancelled_by_supervisor = sup_user
-            target_row.cancelled_at = cancel_ts
-            target_row.amount = 0.0
-
+            cancelled_row.update({"qty": qty_to_cancel, "base_rate": 0.0, "options_rate": 0.0, "discount_percentage": 0.0, "rate": 0.0})
+        _cancel_row(cancelled_row, auth)
         doc.save()
-    finally:
-        frappe.flags.in_restaurant_supervisor_cancel = False
 
     _sync_kds_after_order_change(doc)
     log_restaurant_audit(
         "Cancelar producto enviado a cocina",
-        f"Producto: {target_row.item_name or target_row.item_code} (Cant: {qty_to_cancel}) | Motivo: {clean_reason}",
+        f"Producto: {target_row.item_name or target_row.item_code} (Cant: {qty_to_cancel}) | Motivo: {auth['reason']}",
         order_name=doc.name,
-        supervisor_user=sup_user,
+        supervisor_user=auth["supervisor"],
         result="Autorizado",
         item_code=target_row.item_code,
         item_name=target_row.item_name,
         affected_qty=qty_to_cancel,
-        reason=clean_reason,
+        reason=auth["reason"],
         previous_state=prev_kds,
         resulting_state="Cancelado",
     )
@@ -205,13 +201,7 @@ def clear_pos_order(
     _require_pos_user()
     if not order_name:
         return {"cleared": True}
-    if not frappe.db.exists("Restaurant Order", order_name):
-        frappe.throw(_("La cuenta u orden no existe."), frappe.DoesNotExistError)
-
-    frappe.db.sql("SELECT name FROM `tabRestaurant Order` WHERE name=%s FOR UPDATE", order_name)
-    doc = frappe.get_doc("Restaurant Order", order_name)
-    _check_order_company(doc)
-    doc.check_permission("write")
+    doc = _lock_order(order_name)
     if doc.status == "Facturada":
         frappe.throw(_("No puedes vaciar una cuenta que ya fue facturada."))
     if doc.status == "Cancelada":
@@ -219,11 +209,7 @@ def clear_pos_order(
     if expected_modified and cstr(doc.modified) != cstr(expected_modified).strip():
         frappe.throw(_("Esta orden fue modificada recientemente por otro usuario. Recarga la cuenta antes de vaciarla."))
 
-    sent_active = [
-        r for r in (doc.items or [])
-        if cstr(getattr(r, "kds_status", "") or "Pendiente") not in ("", "Pendiente", "Cancelado")
-        and not cint(getattr(r, "is_cancelled", 0))
-    ]
+    sent_active = [row for row in doc.items if _is_row_in_kitchen(row)]
     if sent_active:
         auth = _authorize_sensitive_operation(
             "Vaciar orden confirmada",
@@ -233,55 +219,29 @@ def clear_pos_order(
             reason=reason,
             require_reason=True,
         )
-        sup_user = auth["supervisor"]
-        clean_reason = auth["reason"]
-        cancel_ts = now_datetime()
+        for row in sent_active:
+            _cancel_row(row, auth)
 
-        frappe.flags.in_restaurant_supervisor_cancel = True
-        try:
-            kept_rows = []
-            for r in (doc.items or []):
-                kds = cstr(getattr(r, "kds_status", "") or "Pendiente")
-                if cint(getattr(r, "is_cancelled", 0)) or kds == "Cancelado":
-                    kept_rows.append(r)
-                elif kds not in ("", "Pendiente"):
-                    r.is_cancelled = 1
-                    r.cancelled_qty = flt(r.qty)
-                    r.kds_status = "Cancelado"
-                    r.cancellation_reason = clean_reason
-                    r.cancelled_by = frappe.session.user
-                    r.cancelled_by_supervisor = sup_user
-                    r.cancelled_at = cancel_ts
-                    r.amount = 0.0
-                    kept_rows.append(r)
-            doc.set("items", kept_rows)
-            doc.tip_percentage = 0
-            doc.tip_amount = 0
-            doc.save()
-        finally:
-            frappe.flags.in_restaurant_supervisor_cancel = False
+    # Drafts leave the order; every cancelled row stays as evidence.
+    doc.set("items", [row for row in doc.items if is_row_cancelled(row)])
+    doc.tip_percentage = 0
+    doc.tip_amount = 0
+    with _supervisor_cancel() if sent_active else nullcontext():
+        doc.save()
 
+    if sent_active:
         _sync_kds_after_order_change(doc)
         log_restaurant_audit(
             "Vaciar orden confirmada",
-            f"Se cancelaron {len(sent_active)} línea(s) enviadas a cocina | Motivo: {clean_reason}",
+            f"Se cancelaron {len(sent_active)} línea(s) enviadas a cocina | Motivo: {auth['reason']}",
             order_name=doc.name,
-            supervisor_user=sup_user,
+            supervisor_user=auth["supervisor"],
             result="Autorizado",
             affected_qty=sum(flt(r.qty) for r in sent_active),
-            reason=clean_reason,
+            reason=auth["reason"],
             previous_state=doc.kds_status,
             resulting_state="Vaciada / Cancelado",
         )
-    else:
-        kept_rows = [
-            r for r in (doc.items or [])
-            if cint(getattr(r, "is_cancelled", 0)) or cstr(getattr(r, "kds_status", "") or "Pendiente") == "Cancelado"
-        ]
-        doc.set("items", kept_rows)
-        doc.tip_percentage = 0
-        doc.tip_amount = 0
-        doc.save()
 
     return {
         "order": _serialize_order(doc),
@@ -293,12 +253,7 @@ def clear_pos_order(
 def cancel_pos_order(order_name, supervisor_user=None, supervisor_pin=None, reason=""):
     """Cancel an unbilled Restaurant Order with supervisor authorization and release its table."""
     _require_pos_user()
-    if not order_name or not frappe.db.exists("Restaurant Order", order_name):
-        frappe.throw(_("La cuenta u orden no existe."))
-    frappe.db.sql("SELECT name FROM `tabRestaurant Order` WHERE name=%s FOR UPDATE", order_name)
-    doc = frappe.get_doc("Restaurant Order", order_name)
-    _check_order_company(doc)
-    doc.check_permission("write")
+    doc = _lock_order(order_name)
     if doc.status == "Facturada":
         frappe.throw(_("No puedes cancelar desde el POS una cuenta que ya tiene factura emitida."))
     if doc.status == "Cancelada":
@@ -313,36 +268,21 @@ def cancel_pos_order(order_name, supervisor_user=None, supervisor_pin=None, reas
         reason=reason,
         require_reason=True,
     )
-    sup_user = auth["supervisor"]
-    clean_reason = auth["reason"]
-    cancel_ts = now_datetime()
-
-    frappe.flags.in_restaurant_supervisor_cancel = True
-    try:
-        for r in (doc.items or []):
-            kds = cstr(getattr(r, "kds_status", "") or "Pendiente")
-            if kds not in ("", "Pendiente", "Cancelado") and not cint(getattr(r, "is_cancelled", 0)):
-                r.is_cancelled = 1
-                r.cancelled_qty = flt(r.qty)
-                r.kds_status = "Cancelado"
-                r.cancellation_reason = clean_reason
-                r.cancelled_by = frappe.session.user
-                r.cancelled_by_supervisor = sup_user
-                r.cancelled_at = cancel_ts
-                r.amount = 0.0
+    with _supervisor_cancel():
+        for row in doc.items:
+            if _is_row_in_kitchen(row):
+                _cancel_row(row, auth)
         doc.status = "Cancelada"
         doc.save()
-    finally:
-        frappe.flags.in_restaurant_supervisor_cancel = False
 
     _sync_kds_after_order_change(doc)
     log_restaurant_audit(
         "Cancelar orden completa",
-        f"Orden cancelada | Motivo: {clean_reason}",
+        f"Orden cancelada | Motivo: {auth['reason']}",
         order_name=doc.name,
-        supervisor_user=sup_user,
+        supervisor_user=auth["supervisor"],
         result="Autorizado",
-        reason=clean_reason,
+        reason=auth["reason"],
         previous_state=prev_status,
         resulting_state="Cancelada",
     )

@@ -79,14 +79,14 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const backdrop = this.createModal(
             `Comandar · ${this.escape(this.currentOrder.order_name || "Orden")}`,
             `
-                <p style="color:#475569;font-size:13px;margin-top:0;">
+                <p style="color:var(--rpos-muted, #475569);font-size:13px;margin-top:0;">
                     Selecciona la estación de impresión de comandas. Marca «Reimprimir» para enviar una copia de platillos ya comandados.
                 </p>
                 <div class="rpos-command-grid">
                     ${stations.map(st => tile(st, st, pendingByStation[st] || 0)).join("")}
                     ${tile("ALL", "Comandar todo", pendingTotal)}
                 </div>
-                <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:#334155;">
+                <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:var(--rpos-text, #334155);">
                     <input type="checkbox" data-cmd-reprint ${pendingTotal === 0 ? "checked" : ""}> Reimprimir también platillos ya comandados
                 </label>
             `,

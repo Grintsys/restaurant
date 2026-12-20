@@ -157,9 +157,11 @@ class TestRestaurantArea(FrappeTestCase):
         frappe.set_user(user_name)
         selection_rule = frappe.db.get_value("Custom DocPerm", {
             "parent": "Employee", "role": "Restaurant Manager", "permlevel": 0,
-        }, ["select", "read"], as_dict=True)
+        }, ["select", "read", "delete"], as_dict=True)
         self.assertEqual(selection_rule.select, 1)
-        self.assertFalse(selection_rule.read)
+        # Supervisors maintain waiters only; waiter_employee_permission hides every other employee.
+        self.assertEqual(selection_rule.read, 1)
+        self.assertFalse(selection_rule.delete)
         self.assertEqual(save_location(allowed_payload).branch, self.branch)
         with self.assertRaises(frappe.PermissionError):
             save_location(restricted_payload)

@@ -11,7 +11,7 @@ from restaurant.pos import (
     send_order_to_kitchen,
 )
 from restaurant.setup import ensure_restaurant_roles
-from restaurant.tests.fixtures import ensure_item_tax, item_tax_rows
+from restaurant.tests.fixtures import assign_test_branch, ensure_item_tax, item_tax_rows
 
 
 class TestWaiterPermissionsAndCancellations(FrappeTestCase):
@@ -78,6 +78,7 @@ class TestWaiterPermissionsAndCancellations(FrappeTestCase):
             }).insert(ignore_permissions=True)
             emp_name = emp.name
         set_encrypted_password("Employee", emp_name, pin, fieldname="restaurant_pos_pin")
+        assign_test_branch(email)
         return emp_name
 
     def setUp(self):

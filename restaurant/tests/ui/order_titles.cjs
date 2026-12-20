@@ -42,3 +42,17 @@ test("Dados los detalles de la orden, entonces la hora usa el formato del sistem
     assert.equal(pos.formatOrderTimestamp("2026-12-09 21:40:00"), "09-12-2026 21:40:00");
     assert.equal(pos.formatOrderTimestamp(""), "Sin guardar");
 });
+
+test("Dada la sesión de un cajero, entonces la barra muestra su sucursal y su caja", () => {
+    const workplace = (bootstrap, canInvoice = true) => {
+        const session = Object.create(POS.prototype);
+        session.bootstrap = bootstrap;
+        session.canInvoice = () => canInvoice;
+        return session.formatWorkplace();
+    };
+    const shift = { pos_profile: "POS 01 HNL" };
+    assert.equal(workplace({ active_branch: "Sucursal Centro", opening_shift: shift }), "Sucursal Centro · POS 01 HNL");
+    assert.equal(workplace({ active_branch: "Sucursal Centro" }), "Sucursal Centro · Sin turno abierto");
+    assert.equal(workplace({ active_branch: "Sucursal Centro" }, false), "Sucursal Centro", "El mesero no abre turno");
+    assert.equal(workplace({ active_branch: "" }), "Todas las sucursales · Sin turno abierto", "Supervisor sin sucursal asignada");
+});

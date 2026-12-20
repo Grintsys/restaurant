@@ -1,0 +1,47 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{%- import "restaurant/templates/print_formats/precuenta_macros.html" as pre -%}
+{%- set t = get_precuenta_context(doc) -%}
+{{ sar.base_style() }}
+{{ pre.style() }}
+<div class="st st-pre">
+  <div class="st-center">
+    {{ pre.heading(t) }}
+    {{ pre.title(t) }}
+  </div>
+  <div class="st-dash"></div>
+  {{ pre.pair("Orden: " ~ t.order_number, "Comensales: " ~ t.guests) }}
+  {{ pre.pair("Fecha: " ~ t.date, "Hora: " ~ t.time_12h) }}
+  <div>{{ pre.place(t) | e }}</div>
+  {% if t.waiter_name %}<div>Mesero: {{ t.waiter_name | e }}</div>{% endif %}
+  {% if t.reference %}<div>Referencia: {{ t.reference | e }}</div>{% endif %}
+  <div class="st-dash"></div>
+  <table>
+    <tr><th class="st-qty">CANT</th><th>DESCRIPCIÓN</th><th class="st-right">TOTAL</th></tr>
+    {% for item in t["items"] %}
+    <tr><td class="st-qty">{{ item.qty_display }}</td><td>{{ item.item_name | e }}{{ pre.options(item) }}</td><td class="st-right">L {{ sar.money(item.amount) }}</td></tr>
+    {% endfor %}
+  </table>
+  <div class="st-dash"></div>
+  <table>
+    {% if t.discount %}{{ pre.lempiras("Descuento aplicado:", t.discount) }}{% endif %}
+    {{ pre.lempiras("Subtotal Exento:", t.exempt_amount) }}
+    {{ pre.lempiras("Subtotal Gravado 15%:", t.taxed_amount_15) }}
+    {{ pre.lempiras("Subtotal Gravado 18%:", t.taxed_amount_18) }}
+    {{ pre.lempiras("ISV 15%:", t.isv_15) }}
+    {{ pre.lempiras("ISV 18%:", t.isv_18) }}
+  </table>
+  <div class="st-dash"></div>
+  <table>
+    {{ pre.lempiras("TOTAL CONSUMO:", t.consumption_total, "st-strong") }}
+    {% if t.tips_enabled %}{{ pre.lempiras(("Propina" if t.has_tip else "Propina Sugerida") ~ (" (%g%%)" % t.tip_percentage if t.tip_percentage else "") ~ ":", t.tip_amount) }}{% endif %}
+  </table>
+  {% if t.tips_enabled %}
+  <div class="st-dash"></div>
+  <table>{{ pre.lempiras("TOTAL CON PROPINA:", t.total_with_tip, "st-strong") }}</table>
+  {% endif %}
+  <div class="st-dash"></div>
+  <div class="st-center">SI REQUIERE FACTURA CON RTN, LLENE:</div>
+  {{ sar.fill_line("RTN:", t.customer_rtn) }}
+  {{ sar.fill_line("Nombre:", t.customer_name) }}
+  <div class="st-center st-block">ESTA NO ES SU FACTURA FISCAL<br>¡Gracias por su preferencia!</div>
+</div>

@@ -31,7 +31,7 @@ class TestCashReconciliationReport(TestCase):
         with (
             patch.object(frappe, "session", frappe._dict(user="supervisor")),
             patch.object(frappe, "get_roles", return_value=["Restaurant Manager"]),
-            patch.object(sales_period, "_get_active_user_branch", return_value="Centro"),
+            patch("restaurant.pos_context._get_assigned_user_branch", return_value="Centro"),
             patch.object(report, "_", side_effect=lambda message: message),
             patch.object(frappe, "only_for"),
             patch.object(frappe, "has_permission", return_value=True),

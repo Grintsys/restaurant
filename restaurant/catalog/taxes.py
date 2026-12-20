@@ -156,3 +156,20 @@ def is_tax_template_inclusive(template_name):
         fields=["included_in_print_rate"],
     )
     return any(cint(row.included_in_print_rate) for row in rows)
+
+
+def are_prices_tax_inclusive(pos_profile, template_name):
+    """Whether menu prices already include tax: the till's native "Tax Inclusive" flag; without a till, its template."""
+    if pos_profile and frappe.get_meta("POS Profile").has_field("posa_tax_inclusive"):
+        flag = frappe.db.get_value("POS Profile", pos_profile, "posa_tax_inclusive")
+        if flag is not None:
+            return bool(cint(flag))
+    return is_tax_template_inclusive(template_name)
+
+
+def set_tax_inclusion(taxes, inclusive):
+    """Apply the till's choice to percentage taxes; ERPNext calculates them and never includes fixed amounts."""
+    for tax in taxes:
+        if tax.get("charge_type") != "Actual":
+            tax["included_in_print_rate"] = int(inclusive)
+    return taxes

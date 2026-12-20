@@ -1,0 +1,60 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{%- import "restaurant/templates/print_formats/precuenta_macros.html" as pre -%}
+{%- set t = get_precuenta_context(doc) -%}
+{{ sar.base_style() }}
+{{ pre.style() }}
+<div class="st st-pre">
+  <div class="st-center">
+    {{ pre.heading(t) }}
+    {{ pre.title(t) }}
+  </div>
+  <div class="st-dash"></div>
+  {{ pre.pair("Orden: " ~ t.order_number, "Comensales: " ~ t.guests) }}
+  {{ pre.pair("Fecha: " ~ t.date, "Hora Imp: " ~ t.time_printed) }}
+  {{ pre.pair(pre.place(t), "Hora Abr: " ~ t.time_opened) }}
+  {% if t.waiter_name %}<div>Mesero: {{ t.waiter_name | e }}</div>{% endif %}
+  {% if t.reference %}<div>Referencia: {{ t.reference | e }}</div>{% endif %}
+  <div class="st-dash"></div>
+  <table>
+    <tr><th>DESCRIPCIÓN</th><th class="st-mid">CANT</th><th class="st-right">IMPORTE</th></tr>
+    {% for item in t["items"] %}
+    <tr><td>{{ item.item_name | e }}{{ pre.options(item) }}</td><td class="st-mid">{{ item.qty_display }}</td><td class="st-right">L {{ sar.money(item.amount) }}</td></tr>
+    {% endfor %}
+  </table>
+  <div class="st-dash"></div>
+  <table>
+    {% if t.discount %}{{ pre.lempiras("Descuento aplicado", t.discount) }}{% endif %}
+    {{ pre.lempiras("Subtotal", t.items_total) }}
+    {{ pre.lempiras("Subtotal S/Impto.", t.subtotal) }}
+    {% if t.exempt_amount %}{{ pre.lempiras("Importe Exento", t.exempt_amount) }}{% endif %}
+    {{ pre.lempiras("Impuestos 15%:", t.isv_15) }}
+    {{ pre.lempiras("Impuestos 18%:", t.isv_18) }}
+    {{ pre.lempiras("Total Impuestos:", t.tax_amount) }}
+    {{ pre.lempiras("TOTAL:", t.consumption_total, "st-strong st-big") }}
+    {% if t.usd_total %}<tr><td>Subtotal USD</td><td class="st-right">$ {{ sar.money(t.usd_total) }}</td></tr>{% endif %}
+    {% if t.has_tip %}
+    {{ pre.lempiras("Propina (TIP)" ~ (" %g%%" % t.tip_percentage if t.tip_percentage else ""), t.tip_amount) }}
+    {{ pre.lempiras("TOTAL CON PROPINA:", t.total_with_tip, "st-strong") }}
+    {% endif %}
+  </table>
+  {% if t.tips_enabled and not t.has_tip %}
+  <div class="st-dash"></div>
+  <div><b>Propina voluntaria:</b></div>
+  <table>
+    {% for tip in t.voluntary_tips %}<tr><td>{{ tip.percentage }}%</td><td class="st-right">L {{ sar.money(tip.amount) }} <span class="st-blank"></span></td></tr>{% endfor %}
+    <tr><td colspan="2" class="st-right">Otro monto Lps. <span class="st-blank"></span></td></tr>
+    <tr><td colspan="2" class="st-right">No deseo dejar propina <span class="st-blank"></span></td></tr>
+  </table>
+  {% endif %}
+  {% if t.tips_enabled %}
+  <div class="st-block"><b>Acepto Propina (TIP):</b><div class="st-line"></div></div>
+  {% endif %}
+  <div class="st-center st-block">*** DATOS FISCALES ***</div>
+  {{ sar.fill_line("RTN:", t.customer_rtn) }}
+  <div style="margin-top:8px">NOMBRE/RAZÓN SOCIAL:</div>
+  <div class="st-line">{{ t.customer_name | e }}</div>
+  <div class="st-center st-block" style="margin-top:14px">*** DATOS PARA DESCUENTOS ***</div>
+  {% for label in ("CÉDULA:", "NOMBRE:", "APELLIDOS:", "TELÉFONO:", "FECHA NACIMIENTO:", "FIRMA:") %}{{ sar.fill_line(label, "") }}{% endfor %}
+  <div class="st-center" style="margin-top:14px">ESTA NO ES SU FACTURA FISCAL<br>SU PROPÓSITO ES LA REVISIÓN<br>DE SU CUENTA</div>
+  <div class="st-center st-block">** LEAF ERP **</div>
+</div>

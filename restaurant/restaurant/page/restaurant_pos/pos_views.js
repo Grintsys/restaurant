@@ -3,7 +3,6 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
     render() {
         if (!this.operationMode) this.recalculateLocalTotals();
-        this.shell.classList.toggle("is-dark-mode", Boolean(this.darkMode));
         this.shell.classList.toggle("is-splitting", this.operationMode === "split");
         this.shell.classList.toggle("is-large-scrollbars", Boolean(this.getRposConfig().large_scrollbars));
         const cashierName = this.bootstrap?.cashier?.full_name || frappe.session.user;
@@ -24,6 +23,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         if (!perms.can_manage_tables && this.activeTab === "Mesas") {
             this.activeTab = "Caja";
         }
+        const restoreScroll = this.keepScroll();
         this.shell.innerHTML = `
             <header class="rpos-topbar">
                 <div class="rpos-topbar-left">
@@ -38,7 +38,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         </button>
                     ` : ""}
                     ${showClockPill ? `
-                        <button type="button" class="rpos-schedule-top-pill" data-action="open-schedule-modal" title="Programar fecha y hora (${this.escape(this.currentOrder.service_type)})" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#f1f5f9;color:#1e293b;font-size:12.5px;font-weight:700;cursor:pointer;">
+                        <button type="button" class="rpos-schedule-top-pill" data-action="open-schedule-modal" title="Programar fecha y hora (${this.escape(this.currentOrder.service_type)})" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid var(--rpos-line, #cbd5e1);background:var(--rpos-soft, #f1f5f9);color:var(--rpos-text, #1e293b);font-size:12.5px;font-weight:700;cursor:pointer;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                             <span>${this.escape(clockLabel)}</span>
                         </button>
@@ -49,7 +49,10 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     <span class="rpos-brand-leaf" aria-hidden="true">
                         ${this.brandLeafLogoHtml()}
                     </span>
-                    <span class="rpos-brand-title">LEAF RESTAURANT</span>
+                    <span class="rpos-brand-text">
+                        <span class="rpos-brand-title">LEAF RESTAURANT</span>
+                        <span class="rpos-brand-place" title="${this.escape(this.formatWorkplace())}">${this.escape(this.formatWorkplace())}</span>
+                    </span>
                 </div>
 
                 <div class="rpos-topbar-right">
@@ -86,7 +89,32 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
         this.bindEvents();
         this.bindSplitEvents();
+        restoreScroll();
         this.fitOrderPageToScreen();
+    }
+
+    // Drawing again starts every list at the top: put the products and the account back where the
+    // user left them, unless the list itself changed.
+    keepScroll() {
+        const view = [this.activeTab, this.selectedAreaName, this.ticketOpen, this.selectedCategory, this.productSearch].join("|");
+        const isSameView = view === this.drawnView;
+        this.drawnView = view;
+        if (!isSameView) return () => {};
+        const positions = [".rpos-products-grid", ".rpos-categories-bar", ".rpos-ticket-lines", ".rpos-floor-wrap"].map(selector => {
+            const list = this.shell.querySelector(selector);
+            return { selector, top: list?.scrollTop || 0, left: list?.scrollLeft || 0 };
+        });
+        return () => positions.forEach(({ selector, top, left }) => {
+            const list = this.shell.querySelector(selector);
+            if (list) Object.assign(list, { scrollTop: top, scrollLeft: left });
+        });
+    }
+
+    // Branch and till the session works in, as the server resolved them.
+    formatWorkplace() {
+        const branch = this.bootstrap?.active_branch || "Todas las sucursales";
+        const till = this.bootstrap?.opening_shift?.pos_profile || (this.canInvoice() ? "Sin turno abierto" : "");
+        return till ? `${branch} · ${till}` : branch;
     }
 
     // Show as many orders per page as the screen can hold, so the list has no empty space below.
@@ -99,7 +127,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         }
         const list = this.shell.querySelector(".rpos-orders-list");
         const row = list?.querySelector(".rpos-order-row");
-        if (!list || !row) return;
+        // A phone hides the list while an order is open; there is nothing to measure then.
+        if (!row?.offsetHeight) return;
         const fitting = Math.max(5, Math.floor(list.clientHeight / row.offsetHeight));
         if (fitting === this.orderPageSize) return;
         const firstShown = ((this.orderPage || 1) - 1) * (this.orderPageSize || 14);
@@ -126,6 +155,8 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
     renderTableMapOverlay(tbl, fallbackLabel = "M") {
         if (!tbl || !tbl.name) {
+            // Only supervisors open the map designer; others just see the decoration.
+            if (!this.getPermissions().is_supervisor) return "";
             return `
                 <button type="button" class="rtm-assign-btn" data-action="open-map-designer">
                     ASIGNAR MESA
@@ -135,7 +166,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         const status = tbl.status || "Disponible";
         const seats = Number(tbl.seats) || 4;
         const live = tbl.active_order;
-        const liveDetail = live ? ` · ${this.formatMoney(live.grand_total)}` : "";
+        const liveDetail = live ? ` · ${this.formatMoney(live.grand_total).replace(/ /g, "&nbsp;")}` : "";
         return `
             <button type="button"
                 class="rtm-assign-btn is-assigned status-${this.escape(status)}"
@@ -143,7 +174,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 data-table="${this.escape(tbl.name)}"
                 data-status="${this.escape(status)}">
                 MESA ${this.escape(tbl.table_number || fallbackLabel)}
-                <small>${seats} asientos · ${this.escape(status)}${liveDetail}</small>
+                <small><span class="rtm-seats">${seats} asientos · </span>${this.escape(status)}${liveDetail}</small>
             </button>
         `;
     }
@@ -187,10 +218,19 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
 
         const elements = currentArea?.elements || [];
         let floorItemsHtml = "";
+        let floorWidth = 960;
+        let floorHeight = 540;
+        let tablesWidth = 960;
+        // A phone has no room for the empty side of a plan: draw only as wide as its furthest element.
+        const minFloorWidth = window.matchMedia("(max-width: 760px)").matches ? 320 : 960;
 
         if (elements.length) {
-            const refW = Math.max(960, ...elements.map(e => (Number(e.x) || 0) + (Number(e.width) || 90) + 40));
+            const refW = Math.max(minFloorWidth, ...elements.map(e => (Number(e.x) || 0) + (Number(e.width) || 90) + 40));
+            floorWidth = refW;
             const refH = Math.max(540, ...elements.map(e => (Number(e.y) || 0) + (Number(e.height) || 90) + 40));
+            floorHeight = refH;
+            // Up to the last table; under 400 the few tables of a small plan would look oversized.
+            tablesWidth = Math.max(400, ...elements.filter(e => e.category === "tables").map(e => (Number(e.x) || 0) + (Number(e.width) || 90) + 16));
             floorItemsHtml = elements.map(el => {
                 const isTable = el.category === "tables";
                 const tbl = isTable && el.table_name ? tablesByName[el.table_name] : null;
@@ -243,7 +283,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 `;
             }).join("");
         } else {
-            floorItemsHtml = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#1e293b;font-weight:700;font-size:16px;">Esta área aún no tiene mesas registradas en el Mapa de Mesas.</div>`;
+            floorItemsHtml = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--rpos-text, #1e293b);font-weight:700;font-size:16px;">Esta área aún no tiene mesas registradas en el Mapa de Mesas.</div>`;
         }
 
         const bgClass = frappe.restaurant_floor.cssClass(currentArea?.floor_background);
@@ -264,12 +304,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     `).join("")}
                 </div>
                 <div class="rpos-subbar-right">
-                    <button type="button" class="rpos-area-tab rpos-subbar-icon-btn" data-action="open-map-designer" title="Editar Mapa de Mesas">✎</button>
+                    ${this.getPermissions().is_supervisor ? `<button type="button" class="rpos-area-tab rpos-subbar-icon-btn" data-action="open-map-designer" title="Editar Mapa de Mesas">✎</button>` : ""}
                     <button type="button" class="rpos-area-tab rpos-subbar-icon-btn" data-action="quick-table-number" title="Buscar mesa por número">#</button>
                 </div>
             </div>
             <div class="rpos-floor-wrap">
-                <div class="rtm-canvas ${bgClass}" style="${frappe.restaurant_floor.imageStyle(currentArea?.floor_background, currentArea?.floor_image)}" data-role="canvas" data-bg="${this.escape(currentArea?.floor_background || frappe.restaurant_floor.DEFAULT)}">
+                <div class="rtm-canvas ${bgClass}" style="--floor-width:${floorWidth}px;--floor-height:${floorHeight}px;--floor-fit:${((floorWidth / tablesWidth) * 100).toFixed(1)}%;${frappe.restaurant_floor.imageStyle(currentArea?.floor_background, currentArea?.floor_image)}" data-role="canvas" data-bg="${this.escape(currentArea?.floor_background || frappe.restaurant_floor.DEFAULT)}">
                     ${floorItemsHtml}
                 </div>
             </div>
@@ -327,10 +367,16 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             pendingByGroup[grp] = (pendingByGroup[grp] || 0) + Number(row.qty || 1);
         });
         const pendingGroupEntries = Object.entries(pendingByGroup);
+        // The button fits two rows: with more groups, show the first one and add up the rest.
+        const pendingGroupRows = pendingGroupEntries.length <= 2 ? pendingGroupEntries : [
+            pendingGroupEntries[0],
+            [`+${pendingGroupEntries.length - 1} más`, pendingGroupEntries.slice(1).reduce((sum, [, count]) => sum + count, 0)],
+        ];
         const applicableCombo = this.detectApplicableCombo();
+        const productCount = activeOrderLines.reduce((sum, row) => sum + Number(row.qty || 0), 0);
 
         return `
-            <div class="rpos-caja-body">
+            <div class="rpos-caja-body ${this.ticketOpen ? "is-ticket-open" : ""}">
                 <!-- Left Ticket & Controls -->
                 <aside class="rpos-ticket-pane">
                     <div class="rpos-ticket-header">
@@ -340,7 +386,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
                             ${this.currentOrder.waiter_name ? `<span>Mesero: ${this.escape(this.currentOrder.waiter_name)}</span>` : `<span>Sin mesero</span>`}
-                            ${this.currentOrder.name ? `<button type="button" data-action="exit-current-order" title="Salir de esta cuenta sin modificarla y dejar Caja lista para nueva orden" style="border:1px solid #CBD5E1;background:#FFFFFF;color:#334155;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:600;cursor:pointer;">+ Nueva</button>` : ""}
+                            ${this.currentOrder.name ? `<button type="button" data-action="exit-current-order" title="Salir de esta cuenta sin modificarla y dejar Caja lista para nueva orden" style="border:1px solid var(--rpos-line, #CBD5E1);background:var(--rpos-surface, #FFFFFF);color:var(--rpos-text, #334155);border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:600;cursor:pointer;">+ Nueva</button>` : ""}
                         </div>
                     </div>
 
@@ -350,15 +396,15 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             const isSent = this.isSentToKitchenLine(line);
             return `
                             <div class="rpos-line ${idx === this.selectedLineIndex ? "is-selected" : ""} ${isCancelled ? "is-cancelled" : ""}" role="button" tabindex="0" data-line-idx="${idx}" ${isCancelled ? `style="opacity:0.65;"` : ""}>
-                                <div class="rpos-line-main" ${isCancelled ? `style="text-decoration:line-through;color:#b91c1c;"` : ""}>
+                                <div class="rpos-line-main" ${isCancelled ? `style="text-decoration:line-through;color:var(--rpos-ink-red, #b91c1c);"` : ""}>
                                     <span class="rpos-line-qty">${Number(line.qty).toLocaleString("es-HN")}</span>
                                     <span class="rpos-line-name">
                                         ${this.escape(line.item_name)}
-                                        ${isCancelled ? `<span style="margin-left:6px;padding:1px 6px;border-radius:4px;background:#fee2e2;color:#b91c1c;font-size:10px;font-weight:700;text-decoration:none;display:inline-block;">CANCELADO</span>` : (isSent ? `<span style="margin-left:6px;padding:1px 6px;border-radius:4px;background:#dcfce7;color:#166534;font-size:10px;font-weight:600;display:inline-block;">${this.escape(line.kds_status)}</span>` : "")}
+                                        ${isCancelled ? `<span style="margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--rpos-tint-red, #fee2e2);color:var(--rpos-ink-red, #b91c1c);font-size:10px;font-weight:700;text-decoration:none;display:inline-block;">CANCELADO</span>` : (isSent ? `<span style="margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--rpos-tint-green, #dcfce7);color:var(--rpos-ink-green, #166534);font-size:10px;font-weight:600;display:inline-block;">${this.escape(line.kds_status)}</span>` : "")}
                                     </span>
                                     <span class="rpos-line-amount">${isCancelled ? this.formatMoney(0) : this.formatMoney(line.amount)}</span>
                                 </div>
-                                ${isCancelled && line.cancellation_reason ? `<div class="rpos-line-sub" style="color:#b91c1c;">Cancelado (${this.escape(line.cancellation_reason)})</div>` : ""}
+                                ${isCancelled && line.cancellation_reason ? `<div class="rpos-line-sub" style="color:var(--rpos-ink-red, #b91c1c);">Cancelado (${this.escape(line.cancellation_reason)})</div>` : ""}
                                 ${line.discount_percentage > 0 ? `<div class="rpos-line-sub">Descuento: ${line.discount_percentage}%</div>` : ""}
                                 ${(line.selected_options || []).map(opt => `
                                     <div class="rpos-line-sub">- ${this.escape(opt.option_label)}${Number(opt.additional_amount) > 0 ? ` (+${this.formatMoney(opt.additional_amount)})` : ""}</div>
@@ -370,7 +416,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
         }).join("") : `
                             <div class="rpos-ticket-empty">
                                 <div style="font-size:28px;margin-bottom:8px;">🍽️</div>
-                                <div>Selecciona platillos o bebidas a la derecha para agregarlos a la cuenta.</div>
+                                <div>Selecciona platillos o bebidas para agregarlos a la cuenta.</div>
                             </div>
                         `}
                     </div>
@@ -397,7 +443,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     </div>
 
                     ${applicableCombo ? `
-                        <div class="rpos-combo-banner" style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#effbe9;border-top:1px solid #a4ce87;font-size:12.5px;color:#1e5a00;">
+                        <div class="rpos-combo-banner" style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--rpos-tint-green, #effbe9);border-top:1px solid #a4ce87;font-size:12.5px;color:var(--rpos-ink-green, #1e5a00);">
                             <span>1 ${this.escape(applicableCombo.combo.item_name)}</span>
                             <button type="button" data-action="apply-combo-suggestion" style="background:#2F8500;color:#fff;border:none;border-radius:5px;padding:4px 12px;font-weight:700;font-size:12px;cursor:pointer;">Aplicar</button>
                         </div>
@@ -436,7 +482,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         <button type="button" class="rpos-key" data-key="7">7</button>
                         <button type="button" class="rpos-key" data-key="8">8</button>
                         <button type="button" class="rpos-key" data-key="9">9</button>
-                        <button type="button" class="rpos-key ${this.numpadMode === "price" ? "is-mode-active" : ""}" data-mode="price">Precio</button>
+                        <button type="button" class="rpos-key ${this.numpadMode === "price" ? "is-mode-active" : ""}" data-mode="price" ${this.canInvoice() ? "" : 'disabled style="opacity:0.4;cursor:not-allowed;" title="Cambio de precio no habilitado para este rol"'}>Precio</button>
                         <button type="button" class="rpos-key is-sign" data-key="+/-">+/-</button>
                         <button type="button" class="rpos-key" data-key="0">0</button>
                         <button type="button" class="rpos-key is-decimal" data-key=".">,</button>
@@ -447,11 +493,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         ${pendingGroupEntries.length ? `
                             <button type="button" class="rpos-bottom-btn is-plum" data-action="send-kds" style="grid-column:span 2;flex-direction:row;justify-content:space-between;padding:8px 14px;background:#2F8500;border-color:#236600;">
                                 <span style="font-size:15px;font-weight:800;">Enviar</span>
-                                <span style="display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-size:11.5px;">
-                                    ${pendingGroupEntries.slice(0, 3).map(([grpName, grpCnt]) => `
-                                        <span style="display:inline-flex;align-items:center;gap:6px;">
+                                <span class="rpos-send-groups">
+                                    ${pendingGroupRows.map(([grpName, grpCnt]) => `
+                                        <span class="rpos-send-group" title="${this.escape(grpName)}">
                                             <span>${this.escape(grpName)}</span>
-                                            <strong style="background:rgba(0,0,0,0.28);padding:1px 6px;border-radius:4px;">${grpCnt}</strong>
+                                            <strong>${grpCnt}</strong>
                                         </span>
                                     `).join("")}
                                 </span>
@@ -519,7 +565,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     });
                     productsHtml = Object.entries(grouped).map(([grpName, grpItems]) => `
                                 <div class="rpos-cat-group-block" style="grid-column:1 / -1;">
-                                    <div style="font-size:13px;font-weight:800;color:#002456;padding:6px 4px;border-bottom:2px solid #a4ce87;margin-bottom:8px;">${this.escape(grpName)}</div>
+                                    <div style="font-size:13px;font-weight:800;color:var(--rpos-ink-blue, #002456);padding:6px 4px;border-bottom:2px solid #a4ce87;margin-bottom:8px;">${this.escape(grpName)}</div>
                                     <div class="rpos-products-grid" style="padding:0;">
                                         ${grpItems.map(renderItemCard).join("")}
                                     </div>
@@ -538,12 +584,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                            aria-label="Buscar categoría"
                                            placeholder="Buscar categoría..."
                                            value="${this.escape(this.categorySearch || "")}"
-                                           style="min-width:140px;max-width:170px;height:40px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;background:#ffffff;color:#0f172a;">
+                                           style="min-width:140px;max-width:170px;height:40px;padding:0 10px;border:1px solid var(--rpos-line, #cbd5e1);border-radius:8px;font-size:12.5px;background:var(--rpos-surface, #ffffff);color:var(--rpos-text, #0f172a);">
                                 ` : ""}
                                 <button type="button"
                                         class="rpos-cat-card ${this.selectedCategory === "ALL" ? "is-active" : ""}"
                                         data-cat="ALL"
-                                        style="background:#e2e8f0;color:#0f172a;">
+                                        style="background:var(--rpos-fill, #e2e8f0);color:var(--rpos-text, #0f172a);">
                                     <span>Todos</span>
                                 </button>
                                 ${visibleCats.map(cat => `
@@ -563,6 +609,12 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         `;
             })()}
                 </section>
+
+                <!-- Phone only: switch between the products and the account -->
+                <button type="button" class="rpos-ticket-toggle" data-action="toggle-ticket">
+                    <span>${this.ticketOpen ? "‹ Seguir agregando" : `Ver cuenta (${productCount.toLocaleString("es-HN")})`}</span>
+                    <strong>${this.formatMoney(this.currentOrder.grand_total)}</strong>
+                </button>
             </div>
         `;
     }
@@ -759,7 +811,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                     </div>
                                     <div class="rpos-ord-col-extra">
                                         ${ord.scheduled_time ? `
-                                            <div style="font-size:11.5px;font-weight:700;color:#0f172a;line-height:1.25;text-align:left;">
+                                            <div style="font-size:11.5px;font-weight:700;color:var(--rpos-text, #0f172a);line-height:1.25;text-align:left;">
                                                 ${schedInfo.dateLine ? `<div>${this.escape(schedInfo.dateLine)}</div>` : ""}
                                                 <div>${this.escape(schedInfo.timeLine)}</div>
                                             </div>
@@ -772,7 +824,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                                     <path d="M16 10a4 4 0 0 1-8 0"/>
                                                 </svg>
                                                 <span class="rpos-ord-takeout-bar" style="width:80px;height:4px;border-radius:999px;background:${schedInfo.remainingLabel ? "#e2e8f0" : "#2F8500"};margin-top:3px;"></span>
-                                                ${schedInfo.remainingLabel ? `<span style="font-size:10.5px;font-weight:700;color:#9f1239;margin-top:2px;">${this.escape(schedInfo.remainingLabel)}</span>` : ""}
+                                                ${schedInfo.remainingLabel ? `<span style="font-size:10.5px;font-weight:700;color:var(--rpos-ink-red, #9f1239);margin-top:2px;">${this.escape(schedInfo.remainingLabel)}</span>` : ""}
                                             </div>
                                         ` : ""}
                                     </div>
@@ -802,7 +854,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                 </div>
                             `;
         }).join("") : `
-                            <div style="padding:48px;text-align:center;color:#64748b;">No se encontraron órdenes con los filtros seleccionados.</div>
+                            <div style="padding:48px;text-align:center;color:var(--rpos-muted, #64748b);">No se encontraron órdenes con los filtros seleccionados.</div>
                         `}
                     </div>
                 </div>
@@ -810,6 +862,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 ${selectedOrd ? `
                 <aside class="rpos-ticket-pane">
                         <div class="rpos-ticket-header">
+                            <button type="button" class="rpos-orders-back" data-nav="Órdenes">‹ Ver órdenes</button>
                             <div><strong>${this.escape(selectedOrd.order_name || "Venta directa")}</strong> ${!selectedOrd.is_draft_row ? `(${this.escape(selectedOrd.name)})` : ""}</div>
                             <div>${this.escape(selectedOrd.status)}</div>
                         </div>
@@ -825,7 +878,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                                     ${line.note ? `<div class="rpos-line-note">${this.escape(line.note)}</div>` : ""}
                                 </div>
                             `).join("") : `
-                                <div style="padding:36px 20px;text-align:center;color:#64748b;font-size:13px;">Esta orden aún no tiene platillos agregados.</div>
+                                <div style="padding:36px 20px;text-align:center;color:var(--rpos-muted, #64748b);font-size:13px;">Esta orden aún no tiene platillos agregados.</div>
                             `}
                         </div>
                         <div class="rpos-totals-box">
@@ -834,9 +887,9 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                             <div class="rpos-totals-row"><span>Impuestos (ISV)</span><span>${this.formatMoney(selectedOrd.tax_amount)}</span></div>
                             <div class="rpos-totals-row"><span>Servicio / Propina</span><span>${this.formatMoney(selectedOrd.tip_amount)}</span></div>
                             <div class="rpos-totals-row is-grand"><span>Total</span><span>${this.formatMoney(selectedOrd.grand_total)}</span></div>
-                            ${selectedOrd.sales_invoice ? `<div class="rpos-totals-row" style="margin-top:6px;color:#16a34a;"><span>Factura SAR</span><span>${this.escape(selectedOrd.sales_invoice)}</span></div>` : ""}
+                            ${selectedOrd.sales_invoice ? `<div class="rpos-totals-row" style="margin-top:6px;color:var(--rpos-ink-green, #16a34a);"><span>Factura SAR</span><span>${this.escape(selectedOrd.sales_invoice)}</span></div>` : ""}
                         </div>
-                        <div style="padding:10px;display:grid;grid-template-columns:${selectedOrd.sales_invoice ? "1fr 1fr 1fr" : "1fr 1fr"};gap:8px;background:#f8fafc;border-top:1px solid #e2e8f0;">
+                        <div style="padding:10px;display:grid;grid-template-columns:${selectedOrd.sales_invoice ? "1fr 1fr 1fr" : "1fr 1fr"};gap:8px;background:var(--rpos-soft, #f8fafc);border-top:1px solid var(--rpos-line, #e2e8f0);">
                             <button type="button" class="rpos-btn-secondary" data-action="${selectedOrd.is_draft_row ? "open-precuenta" : "preview-precuenta"}" data-order="${this.escape(selectedOrd.name)}">Ver Precuenta</button>
                             ${selectedOrd.sales_invoice ? `<button type="button" class="rpos-btn-green" data-action="reprint-sar-invoice" data-invoice="${this.escape(selectedOrd.sales_invoice)}" data-order="${this.escape(selectedOrd.name)}">🖨 Factura SAR</button>` : ""}
                             <button type="button" class="rpos-btn-primary" data-action="load-selected-order" data-order="${this.escape(selectedOrd.name)}">Cargar orden</button>

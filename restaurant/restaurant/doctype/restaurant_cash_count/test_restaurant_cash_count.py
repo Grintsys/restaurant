@@ -10,6 +10,22 @@ from frappe.tests.utils import FrappeTestCase
 class TestRestaurantCashCount(FrappeTestCase):
     """Tests for server-side cash count calculation, movements, and shift closing."""
 
+    def _bank(self, name):
+        """A bank registered in ERPNext, the only ones the cash count accepts."""
+        if not frappe.db.exists("Bank", name):
+            frappe.get_doc({"doctype": "Bank", "bank_name": name}).insert(ignore_permissions=True)
+
+    def _count_with_bills(self, *bills):
+        doc = frappe.new_doc("Restaurant Cash Count")
+        doc.count_type = "Arqueo Parcial"
+        doc.pos_opening_shift = "POSA-OS-TEST-0001"
+        for value, quantity in bills:
+            doc.append("denominations", {
+                "denomination_type": "Billete", "unit_value": value,
+                "denomination_label": f"Billetes L {value:g}", "quantity": quantity,
+            })
+        return doc
+
     def _build_mock_snapshot(self):
         return {
             "pos_opening_shift": "POSA-OS-TEST-0001",
@@ -300,7 +316,7 @@ class TestRestaurantCashCount(FrappeTestCase):
         doc.append("payment_details", {
             "mode_of_payment": "Tarjetas de credito",
             "detail_kind": "Tarjeta",
-            "pos_terminal": "POS BAC 1",
+            "bank_name": "BAC Credomatic",
             "reference": "LOTE-991",
             "amount": 250.0,
         })
@@ -326,9 +342,12 @@ class TestRestaurantCashCount(FrappeTestCase):
             html = frappe.get_print("Restaurant Cash Count", doc=doc, print_format=pf_name)
             self.assertIn("ARQ-TEST-PREVIEW", html)
             self.assertIn("Billetes L 500", html)
-            self.assertIn("POS BAC 1", html)
+            self.assertIn("BAC Credomatic", html)
             self.assertIn("TRF-7788", html)
             self.assertNotIn("Referencia / Lote", html)
+            self.assertIn("Arqueo de Caja", html)
+            self.assertIn("según cajero", html.lower())
+            self.assertIn("CUADRADO", html)
 
     def test_payment_details_sum_into_methods_and_classify_system_modes(self):
         from restaurant.cash.cash_count import _classify_payment_method, recalculate_cash_count_doc
@@ -336,7 +355,9 @@ class TestRestaurantCashCount(FrappeTestCase):
         self.assertEqual(_classify_payment_method("Efectivo", "Cash", "Efectivo"), "cash")
         self.assertEqual(_classify_payment_method("Tarjetas de credito", "Bank", "Efectivo"), "card")
         self.assertEqual(_classify_payment_method("Transferencia bancaria", "Bank", "Efectivo"), "transfer")
-        self.assertEqual(_classify_payment_method("Cheque", "Bank", "Efectivo"), "other")
+        self.assertEqual(_classify_payment_method("Cheque", "Bank", "Efectivo"), "check")
+        self._bank("BAC Credomatic")
+        self._bank("Banco Atlántida")
 
         doc = frappe.new_doc("Restaurant Cash Count")
         doc.count_type = "Arqueo Parcial"
@@ -364,20 +385,17 @@ class TestRestaurantCashCount(FrappeTestCase):
         doc.append("payment_methods", {"mode_of_payment": "Transferencia Bancaria", "counted_amount": 1.0})
         doc.append("payment_details", {
             "mode_of_payment": "Tarjeta",
-            "pos_terminal": "BAC POS 1",
-            "bank_name": "Should Clear",
+            "bank_name": "BAC Credomatic",
             "reference": "LOTE-10",
             "amount": 200.0,
         })
         doc.append("payment_details", {
             "mode_of_payment": "Tarjeta",
-            "pos_terminal": "Ficohsa POS 2",
             "reference": "LOTE-20",
             "amount": 150.0,
         })
         doc.append("payment_details", {
             "mode_of_payment": "Transferencia Bancaria",
-            "pos_terminal": "Should Clear",
             "bank_name": "Banco Atlántida",
             "reference": "TRF-009",
             "amount": 150.0,
@@ -394,8 +412,30 @@ class TestRestaurantCashCount(FrappeTestCase):
         self.assertEqual(doc.status, "Cuadrado")
         self.assertEqual(len(doc.payment_details), 3)
         self.assertEqual(doc.payment_details[0].detail_kind, "Tarjeta")
-        self.assertEqual(doc.payment_details[0].bank_name, "")
+        self.assertEqual(doc.payment_details[0].bank_name, "BAC Credomatic")
         self.assertEqual(doc.payment_details[2].detail_kind, "Transferencia")
-        self.assertEqual(doc.payment_details[2].pos_terminal, "")
 
+    def test_cashier_fund_is_added_to_the_counted_cash(self):
+        from restaurant.cash.cash_count import recalculate_cash_count_doc
 
+        # The till expects 1,350 in cash: 500 of opening fund and 850 of the shift.
+        doc = self._count_with_bills((500, 1), (100, 3), (50, 1))
+        doc.counted_opening_amount = 500
+        doc.append("payment_details", {"mode_of_payment": "Tarjeta", "amount": 350})
+        doc.append("payment_details", {"mode_of_payment": "Transferencia Bancaria", "amount": 150})
+        with patch("restaurant.cash.cash_count.build_cash_count_snapshot", return_value=self._build_mock_snapshot()):
+            recalculate_cash_count_doc(doc, use_denomination_cash_total=True)
+        cash = next(row for row in doc.payment_methods if row.mode_of_payment == "Efectivo")
+        self.assertEqual((doc.cash_counted_total, doc.counted_opening_amount, cash.counted_amount), (850, 500, 1350))
+        self.assertEqual((doc.total_counted, doc.total_difference, doc.status), (1850, 0, "Cuadrado"))
+
+    def test_a_bank_that_is_not_registered_is_rejected(self):
+        from restaurant.cash.cash_count import recalculate_cash_count_doc
+
+        doc = self._count_with_bills((500, 1))
+        doc.append("payment_details", {
+            "mode_of_payment": "Transferencia Bancaria", "bank_name": "Banco Inexistente LEAF", "amount": 150,
+        })
+        with patch("restaurant.cash.cash_count.build_cash_count_snapshot", return_value=self._build_mock_snapshot()):
+            with self.assertRaisesRegex(frappe.ValidationError, "no está registrado"):
+                recalculate_cash_count_doc(doc, use_denomination_cash_total=True)

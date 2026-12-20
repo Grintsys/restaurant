@@ -156,15 +156,16 @@ def get_command_configs(branch=None):
     return {command["command_name"]: command for command in _load_commands(branch)}
 
 
-def get_default_preset():
-    """Name of the enabled order preset marked "Por defecto"; else the Restaurant Order field default.
+def get_default_preset(profile_preset=None):
+    """Order preset a new account starts with: the till's own choice, else the one marked "Por defecto".
 
-    Restaurant Order Preset.is_default is the only source: the POS, the settings screens and self-order
-    read it from here.
+    Without either, the Restaurant Order field default is used.
     """
     field_default = frappe.get_meta("Restaurant Order").get_field("service_type").default
     if not frappe.db.table_exists("Restaurant Order Preset"):
         return field_default
+    if profile_preset and frappe.db.get_value("Restaurant Order Preset", profile_preset, "enabled"):
+        return frappe.db.get_value("Restaurant Order Preset", profile_preset, "preset_name")
     name = frappe.db.get_value("Restaurant Order Preset", {"is_default": 1, "enabled": 1}, "preset_name")
     if name:
         return name

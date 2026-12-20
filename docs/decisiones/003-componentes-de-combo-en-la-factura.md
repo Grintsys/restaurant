@@ -27,4 +27,4 @@ Al cobrar, cada opción "Incluir en combo" cuyo producto es **inventariable** se
 - **Costo:** las hamburguesas y otros platillos del combo todavía no descuentan sus ingredientes; eso llega con las recetas.
 - **Costo:** cada factura con combo hace una consulta más, para leer la configuración de las opciones.
 
-**Evidencia:** `restaurant/checkout/combos.py`, `restaurant/checkout/invoice.py`; pruebas `restaurant/tests/test_combo_stock.py` (5 casos: descuento y devolución al anular, cantidad multiplicada, el navegador no cambia el componente, rechazo sin existencia, opciones de solo indicación).
+**Evidencia:** `restaurant/checkout/option_components.py`, `restaurant/checkout/invoice.py`; pruebas `restaurant/tests/test_combo_stock.py` (5 casos: descuento y devolución al anular, cantidad multiplicada, el navegador no cambia el componente, rechazo sin existencia, opciones de solo indicación).

@@ -33,6 +33,42 @@ def is_supervisor(user=None):
     return bool(roles & SUPERVISOR_ROLES)
 
 
+def is_restaurant_only_employee_reader(user=None):
+    """Limit the supervisor's Employee access to the restaurant waiter directory."""
+    roles = set(frappe.get_roles(user or frappe.session.user))
+    return "Restaurant Manager" in roles and not roles.intersection({"System Manager", "HR Manager", "HR User"})
+
+
+def waiter_employee_query(user=None):
+    if is_restaurant_only_employee_reader(user):
+        return "`tabEmployee`.`designation` = 'Mesero'"
+    return None
+
+
+def waiter_employee_permission(doc, ptype, user=None):
+    if ptype in ("read", "select", "create", "write", "delete") and is_restaurant_only_employee_reader(user):
+        if doc.designation != "Mesero":
+            return False
+        if ptype == "write" and doc.get("name"):
+            previous = frappe.db.get_value("Employee", doc.name, ["name", "designation"], as_dict=True)
+            if previous and previous.designation != "Mesero":
+                return False
+    return None
+
+
+def validate_waiter_employee(doc, method=None):
+    """Restrict supervisor maintenance to waiter records and operational user links."""
+    if not is_restaurant_only_employee_reader():
+        return
+    if waiter_employee_permission(doc, "write") is False:
+        frappe.throw(_("El supervisor solo puede crear o modificar empleados con la designación Mesero."), frappe.PermissionError)
+    previous = doc.get_doc_before_save()
+    if doc.user_id and (not previous or previous.user_id != doc.user_id):
+        roles = set(frappe.get_roles(doc.user_id))
+        if "Restaurant User" not in roles or roles.intersection({"System Manager", "Restaurant Manager", "HR Manager", "HR User"}):
+            frappe.throw(_("Selecciona un usuario operativo de Restaurante para vincular al mesero."), frappe.PermissionError)
+
+
 def is_waiter_only(user=None):
     """Return True if the user operates strictly as a waiter (Restaurant User without manager/cashier)."""
     target = user or frappe.session.user

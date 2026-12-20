@@ -1,0 +1,87 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{#- Cash count ticket. Every figure comes from get_cash_count_print(doc). -#}
+{%- set a = get_cash_count_print(doc) -%}
+{%- set m = sar.money -%}
+{{ sar.base_style() }}
+<style>
+  .st-arq { font-family: Arial, Helvetica, sans-serif; }
+  .st-arq .st-name { font-size: 14px !important; font-weight: 700; }
+  .st-arq .st-title { font-size: 17px !important; letter-spacing: 4px; text-align: center; margin: 8px 0 4px; }
+  .st-arq .st-box { border: 1px dashed #000; border-radius: 8px; padding: 4px 6px; margin-top: 4px; }
+  .st-arq .st-head td { font-weight: 700; border-bottom: 1px dashed #000 !important; }
+  .st-arq .st-group td { font-weight: 700; padding-top: 6px !important; }
+  .st-arq .st-sub td { border-top: 1px solid #000 !important; font-weight: 700; }
+  .st-arq .st-line td { border-bottom: 1px solid #000 !important; }
+  .st-arq .st-qty { text-align: right; padding: 0 4px !important; }
+  .st-arq .st-result { text-align: center; font-weight: 700; margin-top: 8px; }
+  .st-arq .st-result-amount { font-size: 15px !important; }
+  .st-arq .st-sign { border-top: 1px solid #000; margin: 40px 14px 0; padding-top: 3px; text-align: center; }
+  .st-arq .st-foot { margin-top: 14px; text-align: center; font-size: 11px !important; }
+</style>
+<div class="st st-arq">
+  <div class="st-name">{{ a.company_legal_name | e }}</div>
+  {% if a.company_rtn %}<div>RTN: {{ a.company_rtn | e }}</div>{% endif %}
+  <div>Estación: {{ a.pos_profile | e }}{% if a.branch %} · {{ a.branch | e }}{% endif %}</div>
+  <table class="st-block">
+    <tr><td>Arqueo No.: <b>{{ a.name | e }}</b></td><td class="st-right">{{ a.count_type | e }}</td></tr>
+    <tr><td colspan="2">Fecha: {{ a.posting }}</td></tr>
+    <tr><td colspan="2">Cajero: {{ a.cashier_name | e }}</td></tr>
+    <tr><td colspan="2">Desde: {{ a.period_start }}</td></tr>
+    <tr><td colspan="2">Hasta: {{ a.posting }}</td></tr>
+  </table>
+  <div class="st-title">Arqueo de Caja</div>
+
+  <div class="st-box">
+    <table>
+      <tr class="st-head"><td>Descripción</td><td class="st-right">Monto</td><td class="st-qty">Cant.</td><td class="st-right">TOTAL</td></tr>
+      <tr class="st-group"><td colspan="4">FONDO DE CAJA</td></tr>
+      <tr><td>Fondo de caja</td><td class="st-right">{{ m(a.counted_fund) }}</td><td></td><td class="st-right">{{ m(a.counted_fund) }}</td></tr>
+      <tr class="st-sub"><td colspan="3">SUB-TOTAL:</td><td class="st-right">{{ m(a.counted_fund) }}</td></tr>
+      <tr class="st-group"><td colspan="4">EFECTIVO</td></tr>
+      {% for d in a.denominations %}
+      <tr><td>{{ d.label | e }}</td><td class="st-right">{{ m(d.unit) }}</td><td class="st-qty">{{ d.quantity }}</td><td class="st-right">{{ m(d.subtotal) }}</td></tr>
+      {% else %}
+      <tr><td colspan="4">Sin efectivo contado</td></tr>
+      {% endfor %}
+      <tr class="st-sub"><td colspan="3">SUB-TOTAL:</td><td class="st-right">{{ m(a.cash_counted) }}</td></tr>
+      {% for group in a.details %}
+      <tr class="st-group"><td colspan="4">{{ group.mode_of_payment | upper | e }}</td></tr>
+      {% for row in group.rows %}
+      <tr><td colspan="3">{{ row.bank | e }}{% if row.reference %} · {{ row.reference | e }}{% endif %}</td><td class="st-right">{{ m(row.amount) }}</td></tr>
+      {% endfor %}
+      <tr class="st-sub"><td colspan="3">SUB-TOTAL:</td><td class="st-right">{{ m(group.total) }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  {% if a.movements %}
+  <div class="st-box">
+    <table>
+      <tr class="st-head"><td colspan="2">INGRESOS Y EGRESOS</td></tr>
+      {% for mv in a.movements %}
+      <tr><td>{{ mv.code | e }} {{ mv.type }}<br>{{ mv.note | e }}</td><td class="st-right">{{ "-" if mv.type == "Egreso" else "" }}{{ m(mv.amount) }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="st-box">
+    <table>
+      {% if a.show_system %}
+      <tr class="st-line"><td>INGRESOS DE DINERO<br>SEGÚN SISTEMA:</td><td class="st-right">{{ m(a.system_income) }}</td></tr>
+      <tr class="st-line"><td>DEVOLUCIONES (-):</td><td class="st-right">{{ m(a.refunds) }}</td></tr>
+      <tr class="st-line"><td>TOTAL RECIBIDO:</td><td class="st-right">{{ m(a.total_received) }}</td></tr>
+      <tr class="st-line"><td>INGRESOS DE CAJA (+):</td><td class="st-right">{{ m(a.cash_income) }}</td></tr>
+      <tr class="st-line"><td>EGRESOS DE CAJA (-):</td><td class="st-right">{{ m(a.cash_expense) }}</td></tr>
+      <tr class="st-line"><td>TOTAL CAJA<br>SEGÚN SISTEMA:</td><td class="st-right">{{ m(a.total_expected) }}</td></tr>
+      {% endif %}
+      <tr><td>TOTAL CAJA<br>SEGÚN CAJERO:</td><td class="st-right">{{ m(a.total_counted) }}</td></tr>
+    </table>
+    <div class="st-result">{{ a.status | upper | e }}{% if a.show_system and a.status != "Cuadrado" %}:<div class="st-result-amount">{{ m(a.difference) }}</div>{% endif %}</div>
+  </div>
+
+  <div style="margin-top:8px">Observaciones: {{ a.notes | e }}</div>
+  <div class="st-sign">Elaborado por: {{ a.cashier_name | e }}</div>
+  <div class="st-sign">Auditado por:</div>
+  <div class="st-foot">** LEAF ERP ** · {{ a.printed_by | e }} {{ a.printed_at }}</div>
+</div>

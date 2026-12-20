@@ -95,7 +95,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
             "parent_warehouse": parent_wh,
         }).insert(ignore_permissions=True).name
 
-    def _make_pos_profile(self, label, warehouse, update_stock=0, tax_category="Contribuyente"):
+    def _make_pos_profile(self, label, warehouse, update_stock=0, tax_category="Contribuyente", branch=None):
         src_name = frappe.db.get_value("POS Profile", {"disabled": 0, "company": self.company}, "name")
         src = frappe.get_doc("POS Profile", src_name)
         doc = frappe.copy_doc(src)
@@ -109,7 +109,9 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         doc.taxes_and_charges = get_test_sales_tax_template(
             self.company, included_in_print_rate=0, include_18=True
         )
+        doc.posa_tax_inclusive = 0
         doc.applicable_for_users = []
+        doc.branch = branch or self._make_branch(f"Caja-{label}")
         enabled = {row.mode_of_payment for row in doc.payments}
         for mop in (self.cash_mop, self.card_mop, self.transfer_mop):
             if mop not in enabled and frappe.db.exists("Mode of Payment", mop):
@@ -213,7 +215,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
             frappe.set_user("Administrator")
             branch = self._make_branch(f"Sucursal-{code}")
             wh = self._make_warehouse(f"Alm-{code}")
-            prof = self._make_pos_profile(f"POS-{code}", wh, update_stock=0)
+            prof = self._make_pos_profile(f"POS-{code}", wh, update_stock=0, branch=branch)
             area_res = location.save_location({
                 "area_name": f"Salon-{code}-{self.suffix}",
                 "branch": branch,
@@ -541,12 +543,12 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
 
     def test_03_negative_and_security_controls_passing(self):
         """Verify security controls that ALREADY hold in backend."""
-        # Waiter cannot call save_restaurant_pos_config; removed helper endpoints must stay absent
+        # Waiter cannot edit the till; removed helper endpoints must stay absent
         waiter = self._make_user_and_employee("secw", "Mesero (Salón)", ["Restaurant User"], self._make_branch("SecBr"))
         frappe.set_user(waiter["user"])
         with self.assertRaises(frappe.PermissionError):
-            pos.save_restaurant_pos_config(frappe.db.get_value("POS Profile", {"company": self.company}, "name"), {})
-        for removed in ("ensure_restaurant_stock", "create_pos_product", "get_restaurant_stock_status", "authorize_clear_order"):
+            frappe.get_doc("POS Profile", {"company": self.company}).save()
+        for removed in ("get_restaurant_pos_config", "save_restaurant_pos_config", "ensure_restaurant_stock", "create_pos_product", "get_restaurant_stock_status", "authorize_clear_order"):
             self.assertFalse(hasattr(pos, removed), removed)
 
         # Rate limit locks waiter PIN after 5 wrong attempts
@@ -582,7 +584,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         """PASS: si.insert(ignore_permissions=True) propagates ignore_permissions flag to si.submit()."""
         branch = self._make_branch("PureCash")
         wh = self._make_warehouse("PureWh")
-        prof = self._make_pos_profile("PurePOS", wh, update_stock=0)
+        prof = self._make_pos_profile("PurePOS", wh, update_stock=0, branch=branch)
         cashier = self._make_user_and_employee("pc1", "Cajero (Completo)", ["Restaurant User", "Restaurant Cashier"], branch)
         item = self._make_item("PCITEM", rate=100.0)
         frappe.set_user("Administrator")
@@ -647,7 +649,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         """DEF-QA-04: Restaurant Manager is blocked by close_pos_shift from closing another cashier's shift."""
         branch = self._make_branch("MgrClose")
         wh = self._make_warehouse("MgrWh")
-        prof = self._make_pos_profile("MgrPOS", wh, update_stock=0)
+        prof = self._make_pos_profile("MgrPOS", wh, update_stock=0, branch=branch)
         cashier = self._make_user_and_employee("mc1", "Cajero (Completo)", ["Restaurant User", "Restaurant Cashier"], branch)
         manager = self._make_user_and_employee("mg1", None, ["Restaurant User", "Restaurant Manager"], branch)
         frappe.set_user("Administrator")
@@ -693,7 +695,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         prof = self._make_pos_profile("GCPOS", wh, update_stock=0)
         item = self._make_item("GCITEM", rate=100.0, tax_pct=15.0)
         frappe.set_user("Administrator")
-        frappe.db.set_value("Restaurant Settings", None, "enable_gift_cards", 1)
+        frappe.db.set_value("POS Profile", prof, "restaurant_enable_gift_cards", 1)
         from frappe.utils.password import decrypt
 
         gc = frappe.get_doc({
@@ -826,7 +828,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         br_a = self._make_branch("IsoA")
         br_b = self._make_branch("IsoB")
         wh_b = self._make_warehouse("IsoWhB")
-        prof_b = self._make_pos_profile("IsoProfB", wh_b, update_stock=0)
+        prof_b = self._make_pos_profile("IsoProfB", wh_b, update_stock=0, branch=br_b)
         user_a = self._make_user_and_employee("iso_a", "Cajero (Completo)", ["Restaurant User", "Restaurant Cashier"], br_a)
         user_b = self._make_user_and_employee("iso_b", "Cajero (Completo)", ["Restaurant User", "Restaurant Cashier"], br_b)
         area_b = frappe.get_doc({
@@ -864,7 +866,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
         """DEF-QA-07: Cashier B can preview/submit Cash Count against Cashier A's open shift."""
         br = self._make_branch("CCSec")
         wh = self._make_warehouse("CCWh")
-        prof = self._make_pos_profile("CCProf", wh, update_stock=0)
+        prof = self._make_pos_profile("CCProf", wh, update_stock=0, branch=br)
         caj_a = self._make_user_and_employee("cca", "Cajero (Completo)", ["Restaurant User", "Restaurant Cashier"], br)
         caj_b = self._make_user_and_employee("ccb", "Cajero (Completo)", ["Restaurant User", "Restaurant Cashier"], br)
 
@@ -919,7 +921,7 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
 
         branch = self._make_branch("RT")
         wh = self._make_warehouse("RTWh")
-        prof = self._make_pos_profile("RTPOS", wh, update_stock=0)
+        prof = self._make_pos_profile("RTPOS", wh, update_stock=0, branch=branch)
         frappe.db.set_value("POS Profile", prof, "branch", branch)
         area = frappe.get_doc({
             "doctype": "Restaurant Area",
@@ -1008,10 +1010,10 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
             self.assertEqual(set(pay_calls[-1].args[1]), {"source", "ts"})
 
     def test_kds_state_and_pos_config_sql_budget(self):
-        """Verify get_kds_state batching cuts N+1 queries and get_restaurant_pos_config is read-only."""
+        """Verify get_kds_state batching cuts N+1 queries and get_self_order_config is read-only."""
         branch = self._make_branch("SqlB")
         wh = self._make_warehouse("SqlWh")
-        prof = self._make_pos_profile("SqlPOS", wh, update_stock=0)
+        prof = self._make_pos_profile("SqlPOS", wh, update_stock=0, branch=branch)
         frappe.db.set_value("POS Profile", prof, "branch", branch)
         area = frappe.get_doc({
             "doctype": "Restaurant Area",
@@ -1071,11 +1073,11 @@ class TestQAComprehensiveAudit2026(FrappeTestCase):
             self.assertLessEqual(kds_sql_count, 25, f"get_kds_state ejecutó {kds_sql_count} SQL queries")
 
             queries.clear()
-            pos.get_restaurant_pos_config(pos_profile=prof)
+            pos.get_self_order_config(pos_profile=prof)
             writes = [
                 q for q in queries
                 if any(k in q.upper() for k in ("UPDATE `TABCUSTOM HTML BLOCK", "INSERT INTO", "DELETE FROM"))
             ]
-            self.assertFalse(writes, f"get_restaurant_pos_config ejecutó escrituras en GET: {writes}")
+            self.assertFalse(writes, f"get_self_order_config ejecutó escrituras en GET: {writes}")
         finally:
             frappe.db.sql = orig_sql

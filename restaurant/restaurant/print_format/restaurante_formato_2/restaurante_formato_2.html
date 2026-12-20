@@ -1,0 +1,69 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{%- set t = get_sar_ticket_context(doc) -%}
+{{ sar.base_style() }}
+<style>
+  .st-matrix { font-family: "Courier New", Consolas, "Liberation Mono", monospace; }
+  .st-matrix .st-double { border-top: 3px double #000; margin: 4px 0; }
+  .st-matrix .st-dash { border-top: 1px dashed #000; margin: 4px 0; }
+  .st-matrix .st-label { text-align: right; white-space: nowrap; }
+  .st-matrix th { white-space: nowrap; }
+</style>
+{%- macro amount_row(label, value) -%}
+<tr><td class="st-label">{{ label | e }}</td><td class="st-right">{{ sar.money(value) }}</td></tr>
+{%- endmacro -%}
+
+<div class="st st-matrix">
+  <div>{{ t.company_legal_name | e }}</div>
+  {% if t.commercial_name %}<div>{{ t.commercial_name | e }}</div>{% endif %}
+  {% for line in t.branch_lines %}<div>{{ line | e }}</div>{% endfor %}
+  {% if t.casa_matriz_lines or t.company_phone %}<div>{% if t.casa_matriz_lines %}CASA MATRIZ: {{ t.casa_matriz_lines | join(', ') | e }}. {% endif %}{% if t.company_phone %}TEL: {{ t.company_phone | e }}{% endif %}</div>{% endif %}
+  {% if t.company_email %}<div>{{ t.company_email | e }}</div>{% endif %}
+  <div>RTN. {{ t.company_rtn | e }}</div>
+  <div class="st-double"></div>
+  <div>FACTURA No. {{ t.invoice_no | e }}</div>
+  <table><tr><td>CAI</td><td class="st-right">FECHA {{ t.posting_date_fmt }}</td></tr></table>
+  <div>{{ t.cai | e }}</div>
+  <div>Cliente: {{ t.customer_name | e }}</div>
+  <div>RTN {{ t.customer_rtn | e }}</div>
+  {{ sar.fill_line('No.OC Exenta', t.oc_exenta) }}
+  {{ sar.fill_line('No.CR Exonerado', t.cr_exonerado) }}
+  {{ sar.fill_line('No.Reg.Sec.Agro', t.reg_sag) }}
+  {{ sar.exoneration_details(t) }}
+  <div class="st-center" style="margin-top:8px">{% if t.order_number %}ORDEN &nbsp;{{ t.order_number | e }}&nbsp; {% endif %}{{ t.posting_time_fmt }}</div>
+  <div class="st-double"></div>
+  <table>
+    <tr><th style="width:1%;padding-right:8px !important">CANT.</th><th>DESCRIPCIÓN</th><th class="st-right">PRECIO</th><th class="st-right">IMPORTE</th></tr>
+    {% for item in t["items"] %}
+    <tr><td>{{ item.qty_display }}</td><td colspan="3">{{ item.item_name | e }}</td></tr>
+    <tr><td></td><td></td><td class="st-right">{{ sar.money(item.net_price) }}</td><td class="st-right">{{ sar.money(item.net_gross_amount) }}</td></tr>
+    {% if item.sublines %}<tr><td></td><td colspan="3">{{ sar.sublines(item) }}</td></tr>{% endif %}
+    {% endfor %}
+  </table>
+  <div class="st-dash"></div>
+  {% if t.waiter_name %}<div>MESERO: {{ t.waiter_name | upper | e }}</div>{% endif %}
+  <div>CAJERO: {{ t.cashier_name | upper | e }}</div>
+  {% if t.cash_register %}<div>CAJA: {{ t.cash_register | upper | e }}</div>{% endif %}
+  <table>
+    {{ amount_row('DESCUENTOS Y REBAJAS L.', t.total_discount) }}
+    {{ amount_row('EXENTO L.', t.exempt_amount) }}
+    {{ amount_row('EXONERADO L.', t.exonerated_amount) }}
+    {{ amount_row('GRAVADO 15% L.', t.taxed_amount_15) }}
+    {{ amount_row('GRAVADO 18% L.', t.taxed_amount_18) }}
+    {{ amount_row('IMPTO. 15% L.', t.isv_15) }}
+    {{ amount_row('IMPTO. 18% L.', t.isv_18) }}
+    {% if t.tip_amount %}{{ amount_row('SERVICIO SUGERIDO L.', t.tip_amount) }}{% endif %}
+    {{ amount_row('TOTAL FACTURA L.', t.grand_total) }}
+    {% for payment in t.payments if payment.amount %}{{ amount_row(payment.mode_of_payment ~ ' L.', payment.amount) }}{% endfor %}
+    {{ amount_row('TOTAL PAGADO L.', t.paid_amount) }}
+    {{ amount_row('CAMBIO L.', t.change_amount) }}
+  </table>
+  <div>{{ t.amount_in_words }}</div>
+  <table>
+    <tr><td style="white-space:nowrap">Rango Autorizado</td><td class="st-right">{{ t.authorized_range_from | e }}</td></tr>
+    <tr><td class="st-label">Hasta</td><td class="st-right">{{ t.authorized_range_to | e }}</td></tr>
+  </table>
+  <div>Fecha Límite de Emisión &nbsp;{{ t.due_date_cai_fmt }}</div>
+  <div style="margin-top:10px">Original: Cliente; y,</div>
+  <div>Copia: Obligado tributario emisor.</div>
+  <div>La Factura es beneficio de todos, Exíjala</div>
+</div>

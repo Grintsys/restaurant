@@ -130,7 +130,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
     renderSplitActions() {
         const quote = this.splitQuote || this.calculateLocalSplitQuote();
         const ready = Boolean(quote && this.selectedSplitItems().length && !this.operationBusy);
-        return `<button type="button" class="rpos-split-pay" data-action="split-pay" ${ready && (quote.can_split || quote.all_selected) ? "" : "disabled"}>Pago</button>
+        // Only roles that can invoice see Pago; the server also rejects anyone else.
+        const payButton = this.canInvoice()
+            ? `<button type="button" class="rpos-split-pay" data-action="split-pay" ${ready && (quote.can_split || quote.all_selected) ? "" : "disabled"}>Pago</button>`
+            : "";
+        return `${payButton}
             <div class="rpos-split-secondary-actions">
                 <button type="button" data-action="split-create" ${ready && quote.can_split ? "" : "disabled"}>Dividir orden</button>
                 <button type="button" data-action="split-transfer" ${ready ? "" : "disabled"}>Transferir</button>
@@ -227,7 +231,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                     </div>
                     <div class="rpos-transfer-destinations" data-transfer-destinations></div>
                     <div class="rpos-transfer-new-account-wrap" data-transfer-new-wrap style="display:none;">
-                        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:16px;">
+                        <div style="background:var(--rpos-soft, #f8fafc);border:1px solid var(--rpos-line, #cbd5e1);border-radius:8px;padding:16px;">
                             <label class="rpos-field" style="margin-bottom:10px;">
                                 <span style="font-weight:700;">Nombre de la nueva cuenta u orden *</span>
                                 <input type="text" data-transfer-new-name placeholder="Ej: Barra 1, Cliente Juan, Cuenta 2..." value="${this.escape(defaultNewName)}" style="font-size:15px;padding:10px;">
@@ -312,7 +316,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                         </div>
                         <span>${this.escape(d.subtitle)}${d.isCurrent ? " (Mesa actual)" : ""}</span>
                     </button>
-                `).join("") || '<p class="rpos-transfer-empty" style="grid-column:span 2;padding:20px;text-align:center;color:#64748b;">No hay destinos activos con esta búsqueda.</p>';
+                `).join("") || '<p class="rpos-transfer-empty" style="grid-column:span 2;padding:20px;text-align:center;color:var(--rpos-muted, #64748b);">No hay destinos activos con esta búsqueda.</p>';
 
                 destinationsContainer.querySelectorAll("[data-destination-index]").forEach(button => button.addEventListener("click", () => {
                     chosen = shown[Number(button.dataset.destinationIndex)];
@@ -689,7 +693,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 </div>
                 ${allTables.length ? `
                 <div style="margin-top:10px;">
-                    <div style="font-size:12px;color:#475569;margin-bottom:6px;font-weight:600;">Mesas disponibles y en atención:</div>
+                    <div style="font-size:12px;color:var(--rpos-muted, #475569);margin-bottom:6px;font-weight:600;">Mesas disponibles y en atención:</div>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow-y:auto;">
                         ${allTables.map(t => `
                             <button type="button" class="rpos-btn-secondary" data-quick-tbl-pick="${this.escape(t.name)}" data-quick-tbl-area="${this.escape(t.area_id)}" style="padding:5px 10px;font-size:12px;">

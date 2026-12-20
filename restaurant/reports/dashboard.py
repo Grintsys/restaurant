@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, now_datetime, time_diff_in_seconds
 
+from restaurant.pos_context import _get_foreign_branches, _limit_to_assigned_branch
 from restaurant.utils import MANAGER_ROLES, check_readable_link
 
 KITCHEN_STATES = ("En preparación", "Listo")
@@ -21,21 +22,22 @@ TOP_ITEMS_LIMIT = 5
 def get_dashboard_data(company=None):
     """Return the metrics shown on the restaurant dashboard for today."""
     frappe.only_for(MANAGER_ROLES)
-    company = _resolve_company(company)
+    company = resolve_company(company)
+    branch = _limit_to_assigned_branch()
     today = getdate()
     now = now_datetime()
 
     yesterday = add_days(today, -1)
-    sales_today, invoices_today = _sales_summary(company, today)
-    sales_yesterday, _invoices_yesterday = _sales_summary(company, yesterday)
-    open_orders = _open_orders(company)
-    kitchen_orders = _kitchen_orders(company, now)
+    sales_today, invoices_today = _sales_summary(company, today, branch)
+    sales_yesterday, _invoices_yesterday = _sales_summary(company, yesterday, branch)
+    open_orders = _open_orders(company, branch)
+    kitchen_orders = _kitchen_orders(company, now, branch)
 
     return {
         "company": company,
         "currency": frappe.get_cached_value("Company", company, "default_currency"),
         "date": str(today),
-        "tables": _table_occupancy(),
+        "tables": _table_occupancy(company, branch),
         "open_orders": {
             "count": len(open_orders),
             "amount": sum(flt(row.grand_total) for row in open_orders),
@@ -52,16 +54,17 @@ def get_dashboard_data(company=None):
             "change_percent": _change_percent(sales_today, sales_yesterday),
             "invoices": invoices_today,
             "average_ticket": flt(sales_today / invoices_today, 2) if invoices_today else 0.0,
-            "by_hour": _sales_by_hour(company, today),
-            "by_hour_yesterday": _sales_by_hour(company, yesterday),
+            "by_hour": _sales_by_hour(company, today, branch),
+            "by_hour_yesterday": _sales_by_hour(company, yesterday, branch),
         },
-        "top_items": _top_items(company, today),
+        "top_items": _top_items(company, today, branch),
         "pending_tables": _pending_tables(open_orders, now),
-        "recent_activity": _recent_activity(company, now),
+        "recent_activity": _recent_activity(company, now, branch),
     }
 
 
-def _resolve_company(company):
+def resolve_company(company):
+    """The requested company, or the user's default one, once the user is allowed to see it."""
     company = company or frappe.defaults.get_user_default("Company")
     if not company:
         frappe.throw(_("Configura una compañía predeterminada para ver el dashboard."))
@@ -71,7 +74,7 @@ def _resolve_company(company):
     return company
 
 
-def _sales_summary(company, date):
+def _sales_summary(company, date, branch=None):
     """Total (with ISV) and number of invoices issued that day from restaurant orders."""
     # Only invoices issued from a restaurant order count as restaurant sales.
     result = frappe.db.sql(
@@ -81,13 +84,14 @@ def _sales_summary(company, date):
         inner join `tabRestaurant Order` ro on ro.sales_invoice = si.name
         where si.docstatus = 1 and si.is_return = 0
             and si.company = %(company)s and si.posting_date = %(date)s
+            and (%(branch)s = '' or ro.branch = %(branch)s)
         """,
-        {"company": company, "date": date},
+        {"company": company, "date": date, "branch": branch or ""},
     )
     return (flt(result[0][0]), cint(result[0][1])) if result else (0.0, 0)
 
 
-def _top_items(company, date):
+def _top_items(company, date, branch=None):
     """Best sellers of the day by net amount; zero-priced combo components are left out."""
     rows = frappe.db.sql(
         """
@@ -98,12 +102,13 @@ def _top_items(company, date):
         inner join `tabRestaurant Order` ro on ro.sales_invoice = si.name
         where si.docstatus = 1 and si.is_return = 0
             and si.company = %(company)s and si.posting_date = %(date)s
+            and (%(branch)s = '' or ro.branch = %(branch)s)
             and sii.base_net_amount > 0
         group by sii.item_code
         order by amount desc
         limit %(limit)s
         """,
-        {"company": company, "date": date, "limit": TOP_ITEMS_LIMIT},
+        {"company": company, "date": date, "branch": branch or "", "limit": TOP_ITEMS_LIMIT},
         as_dict=True,
     )
     return [
@@ -113,7 +118,7 @@ def _top_items(company, date):
     ]
 
 
-def _sales_by_hour(company, date):
+def _sales_by_hour(company, date, branch=None):
     rows = frappe.db.sql(
         """
         select hour(si.posting_time) as hour, sum(si.grand_total) as total
@@ -121,10 +126,11 @@ def _sales_by_hour(company, date):
         inner join `tabRestaurant Order` ro on ro.sales_invoice = si.name
         where si.docstatus = 1 and si.is_return = 0
             and si.company = %(company)s and si.posting_date = %(date)s
+            and (%(branch)s = '' or ro.branch = %(branch)s)
         group by hour(si.posting_time)
         order by hour
         """,
-        {"company": company, "date": date},
+        {"company": company, "date": date, "branch": branch or ""},
         as_dict=True,
     )
     return [{"hour": cint(row.hour), "total": flt(row.total)} for row in rows]
@@ -136,13 +142,19 @@ def _change_percent(current, previous):
     return round((current - previous) / previous * 100, 1)
 
 
-def _table_occupancy():
-    counts = dict(
-        frappe.db.sql(
-            """select status, count(*) from `tabRestaurant Table`
-            where status != 'Inactiva' group by status"""
+def _table_occupancy(company, branch=None):
+    """Count the tables of the branch or, without one, those of every branch of the company."""
+    filters = [["status", "!=", "Inactiva"]]
+    if branch:
+        filters.append(["branch", "=", branch])
+    elif foreign_branches := _get_foreign_branches(company):
+        filters.append(["branch", "not in", foreign_branches])
+    counts = {
+        row.status: row.total
+        for row in frappe.get_all(
+            "Restaurant Table", filters=filters, fields=["status", "count(name) as total"], group_by="status",
         )
-    )
+    }
     total = sum(counts.values())
     occupied = cint(counts.get("Ocupada"))
     return {
@@ -154,19 +166,23 @@ def _table_occupancy():
     }
 
 
-def _open_orders(company):
+def _order_filters(company, branch, **filters):
+    return {"company": company, **({"branch": branch} if branch else {}), **filters}
+
+
+def _open_orders(company, branch=None):
     return frappe.get_all(
         "Restaurant Order",
-        filters={"company": company, "status": "En curso", "docstatus": ["<", 2]},
+        filters=_order_filters(company, branch, status="En curso", docstatus=["<", 2]),
         fields=["name", "restaurant_table", "table_label", "guests", "grand_total", "creation"],
         order_by="creation asc",
     )
 
 
-def _kitchen_orders(company, now):
+def _kitchen_orders(company, now, branch=None):
     orders = frappe.get_all(
         "Restaurant Order",
-        filters={"company": company, "status": "En curso", "kds_status": ["in", KITCHEN_STATES]},
+        filters=_order_filters(company, branch, status="En curso", kds_status=["in", KITCHEN_STATES]),
         fields=[
             "name", "service_type", "table_label", "customer_name",
             "kds_status", "sent_to_kitchen_at", "creation",
@@ -216,10 +232,10 @@ def _pending_tables(open_orders, now):
     return rows[:LIST_LIMIT]
 
 
-def _recent_activity(company, now):
+def _recent_activity(company, now, branch=None):
     rows = frappe.get_all(
         "Restaurant Order",
-        filters={"company": company},
+        filters=_order_filters(company, branch),
         fields=["name", "status", "kds_status", "service_type", "table_label", "customer_name",
                 "grand_total", "modified"],
         order_by="modified desc",

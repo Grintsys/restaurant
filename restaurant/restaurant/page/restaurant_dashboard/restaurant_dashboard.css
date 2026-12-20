@@ -29,7 +29,7 @@
     background: radial-gradient(circle, rgba(108, 196, 23, .45), transparent 70%); pointer-events: none;
 }
 .rd-hero h2 { color: #fff; font-size: 24px; font-weight: 700; margin: 8px 0 2px; }
-.rd-hero p { color: rgba(255, 255, 255, .82); margin: 0; }
+.rd-hero p { color: rgba(255, 255, 255, .82); margin: 0; min-height: 1.5em; }
 .rd-live {
     display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; font-size: 12px;
     font-weight: 600; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3);
@@ -39,6 +39,9 @@
 .rd-hero-sales small { display: block; color: rgba(255, 255, 255, .82); font-size: 13px; }
 .rd-hero-sales strong { display: block; font-size: 34px; font-weight: 800; line-height: 1.15; letter-spacing: -.5px; }
 .rd-hero-change { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+/* Keep its place while the figures load, so the cards below do not jump. */
+.rd-hero-change[hidden] { display: inline-block !important; visibility: hidden; }
+.rd-hero-change[hidden]::before { content: "\00a0"; }
 .rd-hero-change.is-up { background: rgba(108, 196, 23, .3); color: #eaffd6; }
 .rd-hero-change.is-down { background: rgba(245, 158, 11, .3); color: #fff1d6; }
 .rd-status { color: var(--text-muted); font-size: 12px; min-height: 18px; margin: 0 4px 12px; }
@@ -131,8 +134,8 @@
 .rd-legend .is-available { background: var(--gray-400, #c0c6cc); }
 
 /* Best sellers */
-.rd-top-list { list-style: none; padding: 0; margin: 0; }
-.rd-top-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.rd-top-list, .rd-funnel-steps { list-style: none; padding: 0; margin: 0; }
+.rd-top-list li, .rd-funnel-steps li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
 .rd-rank {
     flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
     font-size: 13px; font-weight: 800; color: #fff; background: var(--rd-navy);
@@ -179,14 +182,28 @@
     70% { box-shadow: 0 0 0 8px rgba(108, 196, 23, 0); opacity: .75; }
     100% { box-shadow: 0 0 0 0 rgba(108, 196, 23, 0); opacity: 1; }
 }
+/* Key metric of the period (order funnel); its rows share the top sellers styles. */
+.rd-funnel { margin-bottom: 16px; }
+.rd-funnel .rd-card-head { flex-wrap: wrap; }
+.rd-funnel-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.rd-funnel-filters label { color: var(--text-muted); font-size: 12px; margin: 0; }
+.rd-funnel-status { color: var(--text-muted); font-size: 12px; margin: 0; }
+.rd-funnel-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 24px; }
+.rd-funnel-main { display: flex; flex-direction: column; }
+.rd-funnel-main strong { color: var(--rd-heading); font-size: 40px; line-height: 1.1; }
+.rd-funnel-main span { color: var(--text-muted); }
+
 @media (prefers-reduced-motion: reduce) {
     .rd-page *, .rd-page *::before { animation: none !important; transition: none !important; }
 }
 @media (max-width: 1200px) { .rd-row { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 768px) {
+    #page-restaurant-dashboard .page-actions .btn { white-space: nowrap; }
     .rd-kpis, .rd-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .rd-row-even { grid-template-columns: minmax(0, 1fr); }
+    .rd-row-even, .rd-funnel-body { grid-template-columns: minmax(0, 1fr); }
     .rd-hero { padding: 20px; }
+    /* Its own row from the start: the date arrives later and would push the sales down. */
+    .rd-hero-main { flex: 1 0 100%; }
     .rd-hero-sales { text-align: left; }
 }
 @media (max-width: 480px) {

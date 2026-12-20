@@ -183,6 +183,9 @@ def validate_managed_bundle(doc, method=None):
     was_managed = bool(previous and cint(previous.restaurant_managed))
     is_managed = bool(cint(doc.get("restaurant_managed")))
     if not (was_managed or is_managed):
+        roles = set(frappe.get_roles())
+        if "Restaurant Manager" in roles and not roles.intersection({"System Manager", "Stock Manager", "Sales User"}):
+            frappe.throw(_("El supervisor solo puede modificar las recetas gestionadas por Restaurante."), frappe.PermissionError)
         return
     _check_flag(doc.get("restaurant_managed"))
     _check_flag(doc.disabled)

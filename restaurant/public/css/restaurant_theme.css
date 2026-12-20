@@ -99,11 +99,13 @@ body.restaurant-theme-context .rtm-app {
 }
 
 /* Match the native enabled flag only, leaving other blue statuses unchanged. */
-body.restaurant-theme-context .page-container[data-page-route^="List/Item/"] .indicator-pill[data-filter="disabled,=,0"] {
+body.restaurant-theme-context .page-container[data-page-route^="List/Item/"] .indicator-pill[data-filter="disabled,=,0"],
+body.restaurant-theme-context .page-container[data-page-route^="List/POS Profile/"] .indicator-pill[data-filter="disabled,=,0"] {
     color: var(--restaurant-green);
     background-color: var(--restaurant-soft-green);
 }
-body.restaurant-theme-context .page-container[data-page-route^="List/Item/"] .indicator-pill[data-filter="disabled,=,0"]::before {
+body.restaurant-theme-context .page-container[data-page-route^="List/Item/"] .indicator-pill[data-filter="disabled,=,0"]::before,
+body.restaurant-theme-context .page-container[data-page-route^="List/POS Profile/"] .indicator-pill[data-filter="disabled,=,0"]::before {
     background-color: var(--restaurant-green);
 }
 body.restaurant-theme-context .page-form .filter-icon.active {
@@ -149,6 +151,14 @@ body.restaurant-theme-context .page-actions .primary-action.btn-primary:hover {
     background-image: linear-gradient(var(--restaurant-green), var(--restaurant-green-dark)) !important;
     border-color: var(--restaurant-green-dark) !important;
 }
+
+/* POS Profile arranged for the restaurant; see pos_profile_restaurant.js. */
+.restaurant-pos-profile .form-dashboard { display: none !important; }
+.restaurant-pos-profile { --checkbox-gradient: linear-gradient(var(--restaurant-green), var(--restaurant-green)); }
+.restaurant-pos-profile input[type="checkbox"]:checked { background-color: var(--restaurant-green) !important; }
+.restaurant-pos-profile .form-section .section-head { color: var(--restaurant-green-dark); }
+.restaurant-pos-profile .page-head .indicator-pill.blue { color: var(--restaurant-green); background-color: var(--restaurant-soft-green); }
+.restaurant-pos-profile .page-head .indicator-pill.blue::before { background-color: var(--restaurant-green); }
 
 /* Global LEAF animated leaf loader for freeze overlays and page loading states */
 #freeze .freeze-message {

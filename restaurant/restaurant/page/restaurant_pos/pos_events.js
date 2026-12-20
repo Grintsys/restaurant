@@ -7,6 +7,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
                 if (this.operationBusy) return;
                 this.closeSplitView(false);
                 this.activeTab = btn.dataset.nav;
+                this.ticketOpen = false;
                 if (this.activeTab === "Órdenes") {
                     this.selectedOrderPreviewName = "";
                 }
@@ -207,6 +208,11 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             this.render();
             return;
         }
+        if (action === "toggle-ticket") {
+            this.ticketOpen = !this.ticketOpen;
+            this.render();
+            return;
+        }
         if (action === "open-preset") return this.openPresetModal();
         if (action === "open-customer-modal") return this.openCustomerModal();
         if (action === "open-note-modal") return this.openNoteModal();
@@ -278,13 +284,7 @@ globalThis.LeafPosParts.push((Base) => class extends Base {
             const ordName = el.dataset.order;
             const ord = (this.bootstrap?.orders || []).find(o => o.name === ordName) || { order_name: ordName };
             if (invName) {
-                this.showInvoiceReceiptModal(
-                    {
-                        name: invName,
-                        print_format: this.getActivePosProfileObj().print_format || "Ticket",
-                    },
-                    ord
-                );
+                this.showInvoiceReceiptModal({ name: invName }, ord);
             }
             return;
         }

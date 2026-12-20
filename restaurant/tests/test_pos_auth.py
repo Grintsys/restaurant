@@ -6,7 +6,7 @@ from frappe.utils.password import set_encrypted_password
 
 from restaurant import pos, pos_auth
 from restaurant.setup import ensure_restaurant_roles
-from restaurant.tests.fixtures import ensure_restaurant_test_baseline
+from restaurant.tests.fixtures import assign_test_branch, ensure_restaurant_test_baseline
 
 
 class TestRestaurantPOSAuth(FrappeTestCase):
@@ -35,6 +35,7 @@ class TestRestaurantPOSAuth(FrappeTestCase):
             doc.insert(ignore_permissions=True)
         doc.set("roles", [{"role": r} for r in roles])
         doc.save(ignore_permissions=True)
+        assign_test_branch(doc.name)
         return doc.name
 
     def _make_waiter(self, first_name, pin=None, user_id=None):

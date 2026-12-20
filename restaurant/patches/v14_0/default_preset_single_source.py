@@ -16,7 +16,7 @@ def execute():
     if not frappe.db.table_exists("Restaurant Order Preset"):
         return
     if not frappe.db.exists("Restaurant Order Preset", {"is_default": 1, "enabled": 1}):
-        saved = frappe.db.get_single_value("Restaurant Settings", "default_preset")
+        saved = frappe.db.get_value("Singles", {"doctype": "Restaurant Settings", "field": "default_preset"}, "value", order_by=None)
         set_default_preset(saved)
     for row in frappe.get_all(
         "DefaultValue", filters={"parent": "__default", "defkey": ["like", "rpos_cfg_%"]}, fields=["defkey", "defvalue"]

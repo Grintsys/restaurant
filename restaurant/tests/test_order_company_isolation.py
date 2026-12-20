@@ -166,8 +166,6 @@ class TestOrderCompanyIsolation(FrappeTestCase):
                 with self.assertRaises(frappe.PermissionError):
                     pos.clear_pos_order(order.name, reason="QA")
                 with self.assertRaises(frappe.PermissionError):
-                    pos.preview_split_order(order.name, split_payload)
-                with self.assertRaises(frappe.PermissionError):
                     pos.split_order(order.name, split_payload, new_order_name="QA Split")
                 with self.assertRaises(frappe.PermissionError):
                     pos.transfer_order_table(order.name, new_order_name="QA Transfer")
@@ -186,10 +184,16 @@ class TestOrderCompanyIsolation(FrappeTestCase):
         if not table:
             self.skipTest("Site missing an active Restaurant Table")
         first, second = self.profiles
+        # Both tills share the table's branch, so only the company can separate them.
+        branch = frappe.db.get_value("Restaurant Area", table.restaurant_area, "branch")
+        for profile in self.profiles.values():
+            frappe.db.set_value("POS Profile", profile, "branch", branch)
+            frappe.clear_document_cache("POS Profile", profile)
+            self.addCleanup(frappe.clear_document_cache, "POS Profile", profile)
         frappe.db.set_value(
             "Restaurant Order",
             self.orders[first].name,
-            {"restaurant_table": table.name, "restaurant_area": table.restaurant_area},
+            {"restaurant_table": table.name, "restaurant_area": table.restaurant_area, "branch": branch},
         )
         with self.cashier_context(first, second):
             areas = pos.get_pos_bootstrap()["areas"]

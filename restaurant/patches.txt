@@ -10,3 +10,4 @@ restaurant.patches.v14_0.delete_restaurant_gift_card
 restaurant.patches.v14_0.translate_default_kds_stages
 restaurant.patches.v14_0.delete_waiter_modality_report
 restaurant.patches.v14_0.default_preset_single_source
+restaurant.patches.v14_0.move_settings_to_pos_profile

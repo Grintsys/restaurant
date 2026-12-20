@@ -1,7 +1,7 @@
 # Arquitectura del módulo Restaurante
 
 **Proyecto:** Módulo Restaurante para LEAF ERP v14 (Grintsys)
-**Última revisión:** 11/12/2026 (semana 9, fases 1 a 5 del orden del código)
+**Última revisión:** 17/12/2026 (semana 10: pantalla del cliente, modo oscuro y tickets de caja)
 **Decisiones registradas:** [`docs/decisiones/`](decisiones/)
 
 El módulo es una *Custom App* de Frappe llamada `restaurant`. Orquesta la operación de salón, cocina y caja, y delega en ERPNext todo lo transaccional: facturación, impuestos, contabilidad, inventario y numeración fiscal. La regla del proyecto es **reutilizar lo nativo y crear solo lo que no existe**.
@@ -24,6 +24,8 @@ flowchart LR
 
     impresora[["Impresora de tickets<br/>(impresión del navegador)"]]
     whatsapp[["WhatsApp<br/>(enlace para compartir la factura)"]]
+    telegram[["Telegram<br/>(alertas de descuadre de caja)"]]
+    correo[["Servidor de correo<br/>(contraseñas, facturas y errores)"]]
     sar[["SAR Honduras<br/>(CAI y rangos autorizados, cargados a mano)"]]
 
     mesero -- "abre mesas, toma órdenes,<br/>envía a cocina, imprime precuenta" --> sistema
@@ -34,6 +36,8 @@ flowchart LR
 
     sistema -- "ticket SAR y comandas" --> impresora
     sistema -- "enlace wa.me" --> whatsapp
+    sistema -- "Bot API, HTTPS" --> telegram
+    sistema -- "SMTP" --> correo
     sar -. "CAI, prefijo y rango<br/>de numeración" .-> sistema
 ```
 
@@ -115,8 +119,14 @@ apps/restaurant/
 │   ├── cash/                    # Caja: turno, movimientos, arqueo y medio de pago en efectivo
 │   ├── checkout/                # Cobro: factura, descuentos, inventario, cuentas, opciones, extras y ticket SAR
 │   ├── catalog/                 # Menú, precios, ISV del producto y configuración del platillo
-│   ├── reports/                 # Datos del tablero (solo lectura)
+│   ├── reports/                 # Datos del tablero y embudo de órdenes (solo lectura)
+│   ├── integrations/            # Avisos externos: Telegram y correo
 │   ├── pos_settings/            # Configuración del POS, estaciones y comandas
+│   ├── api.py                   # Estado de salud del sistema (único acceso público)
+│   ├── website_seo.py           # Título, descripción y robots.txt de las páginas públicas
+│   ├── setup.py                 # Roles y permisos al instalar o migrar
+│   ├── patches/                 # Cambios de datos que corren una sola vez al migrar
+│   ├── www/                     # Páginas públicas: bienvenida, privacidad, 404 y sin conexión
 │   ├── restaurant/doctype/      # DocTypes propios (capa de datos)
 │   ├── restaurant/page/         # Pantallas: POS, cocina, mesas, comandas, áreas, reportes y tablero
 │   ├── restaurant/report/       # Reportes de ventas, caja, cocina e inventario
@@ -144,10 +154,12 @@ El código va en inglés (regla del proyecto); este es su significado:
 | `tables/location.py` | Áreas | Editor de áreas del restaurante |
 | `orders/validation.py` | Validación de órdenes | `validate_order` en pasos: encabezado, cliente, mesero, mesa, sucursal, precios y totales |
 | `orders/serialization.py` | Datos de la orden | Lo que la pantalla necesita de cada orden y las mesas en vivo |
-| `orders/service.py` | Servicio de órdenes | Guardar, enviar a cocina, precuenta, reimpresión y autopedido |
+| `orders/service.py` | Servicio de órdenes | Guardar (`save_pos_order` en pasos: empresa, orden, permisos, encabezado y productos), enviar a cocina, precuenta, reimpresión y autopedido |
 | `orders/changes.py` | Cambios a órdenes | Transferir, dividir, anular productos, vaciar y desbloquear |
 | `orders/order_operations.py` | Operaciones de cuentas | Repartir cuentas sin facturar y su avance de cocina, en una sola transacción |
 | `cash/shift.py` | Caja / turno | Apertura, movimientos de efectivo, vista previa y cierre |
+| `cash/cash_count_print.py` | Arqueo de caja | Datos de los formatos del arqueo (ticket y carta): fondo, billetes, otros medios, movimientos y comparación con el sistema |
+| `cash/closing_report.py` | Cierre de ventas | Datos de los formatos de cierre (ticket y carta), leídos de las facturas, pagos y conteo del turno |
 | `cash/cash_count.py` | Arqueo | Arqueo de caja integrado con los turnos de POS Awesome |
 | `cash/payment_methods.py` | Medio en efectivo | Cuál medio de pago es efectivo, según el Perfil de POS |
 | `checkout/invoice.py` | Cobro / factura | `pay_and_invoice_order` en pasos: bloquear la orden, perfil, líneas, pagos, impuestos y factura nativa |
@@ -157,15 +169,18 @@ El código va en inglés (regla del proyecto); este es su significado:
 | `checkout/stock.py` | Inventario | Revisión de existencias antes de facturar |
 | `checkout/accounts.py` | Cuentas | Cuentas contables y datos fiscales SAR |
 | `checkout/extras.py` | Extras del cobro | Cupones, puntos, correo, WhatsApp y recibo |
+| `checkout/invoice_share.py` | Enlace público de la factura | Enlace con clave y código QR, compartidos por el formato 4, WhatsApp y correo |
 | `checkout/gift_certificates.py` | Certificados | Certificados de regalo de Grintsys en el cobro |
 | `checkout/sar_format.py` | Ticket SAR | Formato del ticket fiscal de Honduras |
 | `catalog/menu.py` | Catálogo / menú | Categorías, productos y precios de venta |
 | `catalog/taxes.py` | Impuestos del catálogo | ISV de cada producto (15 %, 18 % o exento) |
 | `catalog/item_configuration.py` | Configuración del platillo | Receta y opciones sobre Product Bundle nativo |
-| `pos_settings/config.py` | Configuración del POS | Ajustes por perfil, pantalla de reposo y autopedido |
+| `pos_settings/config.py` | Configuración del POS | Lee las opciones de cada caja desde su Perfil de POS y valida quién las cambia ([decisión 007](decisiones/007-configuracion-en-el-perfil-de-pos.md)) |
 | `pos_settings/stations.py` | Estaciones | Cocina, bar e impresión de comandas |
 | `pos_settings/commands.py` | Comandas | A qué estación va cada categoría |
 | `reports/dashboard.py` | Tablero | Cifras del tablero del gerente |
+| `reports/funnel.py` | Embudo | Cuántas cuentas llegan a cada paso, y su exportación a CSV |
+| `integrations/notifications.py` | Avisos | Alerta de descuadre por Telegram y resumen de errores por correo |
 
 ### Pantalla del POS en partes
 
@@ -184,7 +199,22 @@ Desde el PR #125 la pantalla del POS ya no es un solo archivo. Cada área tiene 
 | `pos_cash.js` | Movimientos de caja, arqueo y cierre |
 | `pos_class.js` | Une la clase base con todas las partes; va siempre al final |
 
-Cómo se cargan:
+### Pantalla del cliente, modo oscuro y tickets de caja
+
+Los agregué el 17/12/2026 y los tres reutilizan lo que ya existía:
+
+| Función | Cómo funciona | Dónde está |
+| :--- | :--- | :--- |
+| **Pantalla del cliente** | Se abre en un segundo monitor desde el menú de la caja y muestra la cuenta en vivo. Al lado pasan las imágenes de publicidad de esa caja; si no hay, las fotos del menú con su precio; y si esa opción está apagada, el logo de la empresa centrado. Se acomoda al monitor, la tableta o el teléfono. | `pos_menu.js`; campos `restaurant_display_*` del Perfil de POS |
+| **Modo oscuro** | Usa el tema nativo de Frappe, guardado en cada usuario. El módulo no tiene otro interruptor: caja, cocina y mesas siguen el mismo tema. | `public/js/restaurant_theme.js` y variables `--rpos-*` en `public/css/pos/_pos_base.scss` |
+| **Precuentas** | Dos formatos de 80 mm: `Precuenta` (corta) y `Precuenta Detallada` (propinas a elegir, datos fiscales y datos para descuentos). Cada caja elige el suyo en su Perfil de POS. Muestran los totales guardados en la orden y llevan su propio número `PRE-00001`, que no es fiscal. | `checkout/precuenta_format.py` y `restaurant/print_format/` |
+| **Propina en la factura** | En `Restaurante Formato 3 con Logo`, el total a pagar es solo el consumo. La propina voluntaria y el total con propina van al final, después de la parte fiscal. Si no hubo propina, imprime L. 0.00 y el mismo total. La factura registrada en ERPNext conserva el total con propina. Todos los tickets se ven en pantalla con el ancho del rollo de 80 mm. | `restaurant/print_format/restaurante_formato_3_con_logo/` |
+| **Factura con QR** | `Restaurante Formato 4 QR` imprime un código QR que abre el PDF de la factura sin iniciar sesión. El enlace reutiliza la clave y el servicio de descarga que ERPNext de Grintsys ya ofrece en su botón «Compartir»; el mensaje de WhatsApp lleva el mismo enlace y el correo adjunta el PDF. Sin la clave correcta, el enlace no abre nada. | `checkout/invoice_share.py`, `restaurant/print_format/restaurante_formato_4_qr/` |
+| **Cierre de ventas** | Al cerrar la caja se imprime `Cierre de Caja 80mm`, y el supervisor también puede usar `Cierre de Caja Carta`. Los dos muestran la facturación al contado y al crédito (exento, gravado, ISV 15 % y 18 %, propina), la primera y la última factura, el ingreso por forma de pago, los cobros de cuentas por cobrar, las notas de crédito, el dinero recibido y el cuadre de caja. Todo sale de lo que ya guardaron las facturas, los pagos y el cierre nativo; no se recalcula ningún impuesto. Si la caja oculta el monto esperado, el cajero solo ve su conteo y el supervisor ve todo. | `cash/closing_report.py`, `restaurant/print_format/cierre_de_caja_80mm/`, `restaurant/print_format/cierre_de_caja_carta/` |
+| **Arqueo de caja** | En el POS, el cajero escribe el fondo de caja, cuenta billetes y monedas con las denominaciones del catálogo, y anota cheques, tarjetas y transferencias con un banco registrado. Puede registrar o importar ingresos y egresos del turno. Lo que dice el sistema y el resultado (cuadrado, sobrante o faltante) aparecen después de grabar, y si la caja oculta el monto esperado, solo el supervisor los ve. Se imprime en `Arqueo de Caja - Ticket 80mm` o `Arqueo de Caja - Carta`. | `cash/cash_count.py`, `cash/cash_count_print.py`, `restaurant/page/restaurant_pos/pos_cash.js`, `templates/print_formats/arqueo_de_caja_*.html` |
+| **Tickets de caja** | Formatos de impresión de 80 mm para el movimiento de efectivo y el cierre. Cada caja puede elegir otro en su Perfil de POS. | `restaurant/print_format/` y `templates/print_formats/cash_ticket_macros.html` |
+
+Cómo se cargan las partes del POS:
 
 ```mermaid
 flowchart LR

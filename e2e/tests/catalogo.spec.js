@@ -149,22 +149,33 @@ test.describe.serial("Parte A-2: catálogo de productos, impuestos y precios (ad
         expect(doc.options.map(row => row.option_label)).toEqual(["Bien cocido", "Término medio"]);
     });
 
-    test("B7 · Dado un supervisor de salón, cuando intenta crear un producto o cambiar su impuesto, entonces el servidor lo rechaza", async ({ browser }, testInfo) => {
-        const supervisor = await browser.newContext({ ...testInfo.project.use }).then(context => context.newPage());
+    test("B7 · Dado un supervisor, cuando mantiene el catálogo, entonces crea y modifica productos pero no los borra; el mesero no puede hacer nada de eso", async ({ browser }, testInfo) => {
+        const code = `${RUN}-SUPERVISOR`;
+        const newPage = () => browser.newContext({ ...testInfo.project.use }).then(context => context.newPage());
+        const insert = (user, itemCode) => postMethod(user, "frappe.client.insert", {
+            doc: JSON.stringify({ doctype: "Item", item_code: itemCode, item_group: ITEM_GROUP, stock_uom: "Nos.", is_stock_item: 0 }),
+        });
+        const rename = (user, value) => postMethod(user, "frappe.client.set_value", {
+            doctype: "Item", name: code, fieldname: "item_name", value,
+        });
+        const supervisor = await newPage();
+        const waiter = await newPage();
         try {
             await login(supervisor, "ADMIN");
-            const insert = await postMethod(supervisor, "frappe.client.insert", {
-                doc: JSON.stringify({ doctype: "Item", item_code: `${RUN}-PROHIBIDO`, item_group: ITEM_GROUP, stock_uom: "Nos." }),
-            });
-            expect(insert.status(), "Crear producto").toBe(403);
-            const change = await postMethod(supervisor, "frappe.client.set_value", {
-                doctype: "Item", name: `${RUN}-PLAT`, fieldname: "item_name", value: "Cambio no autorizado",
-            });
-            expect(change.status(), "Cambiar producto").toBe(403);
+            expect((await insert(supervisor, code)).status(), "El supervisor crea un producto").toBe(200);
+            created.items.push(code);
+            expect((await rename(supervisor, "Creado por supervisor")).status(), "El supervisor modifica un producto").toBe(200);
+            const removal = await postMethod(supervisor, "frappe.client.delete", { doctype: "Item", name: code });
+            expect(removal.status(), "El supervisor no borra productos").toBe(403);
+
+            await login(waiter, "WAITER");
+            expect((await insert(waiter, `${RUN}-PROHIBIDO`)).status(), "El mesero no crea productos").toBe(403);
+            expect((await rename(waiter, "Cambio no autorizado")).status(), "El mesero no modifica productos").toBe(403);
         } finally {
             await supervisor.context().close();
+            await waiter.context().close();
         }
         expect(await listDocs(page, "Item", [["item_code", "=", `${RUN}-PROHIBIDO`]])).toHaveLength(0);
-        expect((await getDoc(page, "Item", `${RUN}-PLAT`)).item_name).toBe(`${RUN} Pollo asado`);
+        expect((await getDoc(page, "Item", code)).item_name).toBe("Creado por supervisor");
     });
 });

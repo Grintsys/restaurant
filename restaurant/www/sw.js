@@ -1,14 +1,14 @@
 /*
  * Service Worker for LEAF Restaurante (PWA static shell only).
- * Strictly NEVER caches /api/ requests, Desk routes, or user/fiscal data.
+ * Strictly NEVER caches /api/ requests, Desk pages, or user/fiscal data.
  */
 
-const CACHE_NAME = "leaf-restaurant-shell-v3";
+const CACHE_NAME = "leaf-restaurant-shell-v4";
 const OFFLINE_URL = "/offline";
 const SHELL_ASSETS = [
   OFFLINE_URL,
   "/assets/restaurant/manifest.json?v=2",
-  "/assets/restaurant/images/leaf-icon.png",
+  "/assets/restaurant/images/leaf-icon.png?v=2",
   "/assets/restaurant/images/restaurant-offline.jpg",
   "/assets/restaurant/images/pwa-icon-192.png?v=2",
   "/assets/restaurant/images/pwa-icon-512.png?v=2",
@@ -46,17 +46,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Never intercept API calls, private files, or Desk requests.
+  // Never intercept API calls or uploaded files.
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/private/") ||
-    url.pathname.startsWith("/files/") ||
-    url.pathname.startsWith("/app")
+    url.pathname.startsWith("/files/")
   ) {
     return;
   }
 
-  // Navigation requests: network first, fallback to offline page when unreachable.
+  // Navigation requests, the POS included: always the network, and the offline page when
+  // it is unreachable. The visited page itself is never stored.
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(() => caches.match(OFFLINE_URL))

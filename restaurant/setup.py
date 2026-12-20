@@ -13,39 +13,72 @@ def ensure_restaurant_roles():
 
 
 # Link targets each role may pick in a field without opening the record.
-# Supervisors also pick POS Profiles for kitchen displays, the Currency of cash denominations
-# and, in the Restaurant reports, the Company filter and the UOM column of product sales.
+# Supervisors also pick the Currency of cash denominations and, in the Restaurant reports, the Company filter and the UOM column of product sales.
 LINK_SELECT_DOCTYPES = {
-    "Restaurant Manager": ("Branch", "Employee", "Item Group", "POS Profile", "Currency", "Company", "UOM"),
+    "Restaurant Manager": ("Branch", "Company"),
     "Restaurant User": ("Branch", "Employee", "Item Group"),
 }
 
 
-def ensure_link_permissions():
-    """Install this app's select-only policy, preserving other roles' rules."""
-    from frappe.permissions import add_permission, rights
+# Supervisors configure their till; validate_profile_editor keeps accounting, taxes and fiscal data out of reach.
+EDIT_DOCTYPES = {"Restaurant Manager": ("POS Profile",)}
 
+# Operational masters can be maintained by the supervisor. Shared financial and
+# communication settings can be inspected; their administration stays with system roles.
+SUPERVISOR_MASTER_PERMISSIONS = {
+    "Employee": {"read", "select", "create", "write"},
+    "Designation": {"select"},
+    "Department": {"select"},
+    "Gender": {"select"},
+    "Salutation": {"select"},
+    "Holiday List": {"select"},
+    "Item": {"read", "select", "create", "write", "report"},
+    "Item Group": {"read", "select", "create", "write"},
+    "Item Price": {"read", "select", "create", "write", "report"},
+    "Product Bundle": {"read", "select", "create", "write"},
+    "Restaurant Option Group": {"read", "select", "create", "write", "report"},
+    "Currency": {"read", "select"},
+    "UOM": {"read", "select"},
+    "Item Tax Template": {"read", "select"},
+    "Warehouse": {"select"},
+    "Account": {"select"},
+    "Cost Center": {"select"},
+    "Brand": {"select"},
+    "Manufacturer": {"select"},
+    "Item Attribute": {"select"},
+    "Country": {"select"},
+    "Asset Category": {"select"},
+    "Customs Tariff Number": {"select"},
+    "Quality Inspection Template": {"select"},
+    "Price List": {"read", "select"},
+    "Mode of Payment": {"read", "select", "create", "write"},
+    "Bank": {"read", "select", "create", "write", "report"},
+    "Customer": {"read", "select", "create", "write", "report"},
+    "Restaurant Telegram Settings": {"read", "create", "write"},
+    "Print Format": {"select"},
+    "Campaign": {"select"},
+    "Supplier": {"read", "select"},
+    "Purchase Order": {"read", "select"},
+    "BOM": {"read", "select"},
+    "Work Order": {"read", "select"},
+}
+
+
+def ensure_link_permissions():
+    """Install this app's select and edit policy, preserving other roles' rules."""
     ensure_restaurant_roles()
-    for role_name, doctypes in LINK_SELECT_DOCTYPES.items():
-        for doctype in doctypes:
-            filters = {
-                "parent": doctype, "role": role_name, "permlevel": 0, "if_owner": 0,
-            }
-            permission_name = frappe.db.get_value("Custom DocPerm", filters, "name")
-            if not permission_name:
-                permission_name = add_permission(doctype, role_name, ptype="select")
-            if permission_name:
-                permission = frappe.get_doc("Custom DocPerm", permission_name)
-                expected = {right: int(right == "select") for right in rights}
-                if any(permission.get(right) != value for right, value in expected.items()):
-                    # Custom DocPerm has permissive defaults; explicitly zero every other right.
-                    permission.update(expected)
-                    permission.save()
-                frappe.clear_cache(doctype=doctype)
+    policies = [(LINK_SELECT_DOCTYPES, {"select"}), (EDIT_DOCTYPES, {"select", "read", "write"})]
+    targets = [
+        (role_name, doctype, granted)
+        for doctypes_by_role, granted in policies
+        for role_name, doctypes in doctypes_by_role.items()
+        for doctype in doctypes
+    ]
+    install_permission_targets(targets)
+    ensure_supervisor_permissions()
     ensure_cashier_permissions()
     ensure_restaurant_operational_permissions()
     ensure_cash_denominations()
-    ensure_exact_sar_rounding()
     ensure_restaurant_role_profiles()
     ensure_waiter_module_profile()
     from restaurant.website_seo import ensure_website_seo_settings
@@ -53,10 +86,53 @@ def ensure_link_permissions():
     ensure_website_seo_settings()
 
 
+def ensure_supervisor_permissions():
+    """Install the supervisor's operational master and consultation permissions."""
+    install_permission_targets(
+        ("Restaurant Manager", doctype, granted)
+        for doctype, granted in SUPERVISOR_MASTER_PERMISSIONS.items()
+        if frappe.db.exists("DocType", doctype)
+    )
+
+
+def install_permission_targets(targets):
+    from frappe.permissions import add_permission, rights
+
+    for role_name, doctype, granted in targets:
+        filters = {
+            "parent": doctype, "role": role_name, "permlevel": 0, "if_owner": 0,
+        }
+        permission_name = frappe.db.get_value("Custom DocPerm", filters, "name")
+        if not permission_name:
+            permission_name = add_permission(doctype, role_name, ptype="select")
+        if permission_name:
+            permission = frappe.get_doc("Custom DocPerm", permission_name)
+            expected = {right: int(right in granted) for right in rights}
+            if any(permission.get(right) != value for right, value in expected.items()):
+                # Custom DocPerm has permissive defaults; explicitly zero every other right.
+                permission.update(expected)
+                permission.save()
+            frappe.clear_cache(doctype=doctype)
+
+
+# Rules left by older versions: waiters never count or close the cash drawer, and only administrators
+# manage email, because password reset links leave through those accounts.
+REVOKED_CUSTOM_PERMISSIONS = (
+    ("Restaurant Cash Count", "Restaurant User"),
+    ("Email Account", "Restaurant Manager"),
+    ("Email Domain", "Restaurant Manager"),
+    ("Connected App", "Restaurant Manager"),
+)
+
+
 def ensure_restaurant_operational_permissions():
     """Keep Custom DocPerm in sync when custom rules exist for KDS and POS operational DocTypes."""
     if not frappe.db.exists("DocType", "Custom DocPerm"):
         return
+    for doctype, role_name in REVOKED_CUSTOM_PERMISSIONS:
+        if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role_name}):
+            frappe.db.delete("Custom DocPerm", {"parent": doctype, "role": role_name})
+            frappe.clear_cache(doctype=doctype)
     targets = [
         ("Restaurant Preparation Display", "Restaurant User", {"read": 1, "select": 1}),
         ("Restaurant Preparation Display", "Restaurant Cashier", {"read": 1, "select": 1}),
@@ -112,13 +188,15 @@ def ensure_cashier_permissions():
     cashier_matrix = {
         "Restaurant Manager": {
             "POS Opening Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
-            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
+            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
+            "Retiro de efectivo": {"read": 1, "print": 1},
             "Sales Invoice": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1, "report": 1, "print": 1},
             "Restaurant Cash Count": {"read": 1, "write": 1, "create": 1, "submit": 1, "cancel": 1, "print": 1},
             **sar_series_records,
         },
+        # Waiters only pick customers; the name and RTN they take stay on the order, never on the Customer.
         "Restaurant User": {
-            "Customer": {"read": 1, "select": 1},
+            "Customer": {"read": 1, "select": 1, "write": 0, "create": 0},
             "Restaurant Order": {"read": 1, "write": 1, "create": 1, "print": 1, "select": 1, "report": 1, "delete": 0},
             "Restaurant Table": {"read": 1, "select": 1},
             "Restaurant Area": {"read": 1, "select": 1},
@@ -136,7 +214,8 @@ def ensure_cashier_permissions():
             "Restaurant Preparation Stage": {"read": 1, "select": 1},
             "Restaurant Cash Count": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
             "POS Opening Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
-            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
+            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
+            "Retiro de efectivo": {"read": 1, "print": 1},
             **sar_series_records,
         },
         "Restaurant Direct Cashier": {
@@ -145,7 +224,8 @@ def ensure_cashier_permissions():
             "Restaurant Order": {"read": 1, "write": 1, "create": 1, "select": 1, "report": 1, "print": 1},
             "Restaurant Cash Count": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
             "POS Opening Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
-            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1},
+            "POS Closing Shift": {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1},
+            "Retiro de efectivo": {"read": 1, "print": 1},
             **sar_series_records,
         },
     }
@@ -198,21 +278,30 @@ def ensure_cashier_permissions():
                 }).insert(ignore_permissions=True)
 
 
-def ensure_restaurant_role_profiles():
-    """Create ready-to-assign Spanish Role Profiles for Restaurant staff."""
+def ensure_restaurant_role_profiles(only_profile=None):
+    """Create role profiles and keep the existing supervisor's native accounting roles aligned."""
     if not frappe.db.exists("DocType", "Role Profile"):
         return
     profiles = {
         "Mesero (Salón)": ["Restaurant User"],
         "Cajero (Completo)": ["Restaurant User", "Restaurant Cashier"],
         "Cajero (Facturación Directa)": ["Restaurant Cashier", "Restaurant Direct Cashier"],
-        "Supervisor de Restaurante": ["Restaurant Manager", "Restaurant User"],
+        "Supervisor de Restaurante": ["Restaurant Manager", "Restaurant User", "Accounts User", "Accounts Manager"],
     }
+    if only_profile:
+        profiles = {only_profile: profiles[only_profile]}
     for profile_name, role_list in profiles.items():
-        if frappe.db.exists("Role Profile", profile_name):
-            continue
         valid_roles = [{"role": r} for r in role_list if frappe.db.exists("Role", r)]
         if not valid_roles:
+            continue
+        if frappe.db.exists("Role Profile", profile_name):
+            if profile_name == "Supervisor de Restaurante":
+                profile = frappe.get_doc("Role Profile", profile_name)
+                existing = {row.role for row in profile.roles}
+                missing = [row for row in valid_roles if row["role"] not in existing]
+                if missing:
+                    profile.extend("roles", missing)
+                    profile.save(ignore_permissions=True)
             continue
         frappe.get_doc({
             "doctype": "Role Profile",
@@ -221,16 +310,22 @@ def ensure_restaurant_role_profiles():
         }).insert(ignore_permissions=True)
 
 
-def ensure_waiter_module_profile():
-    """Keep Desk sidebar minimal per staff profile (waiters: Inicio/Restaurante/Sitio Web; cashiers: Restaurante only)."""
+def ensure_waiter_module_profile(only_profile=None):
+    """Keep Desk workspaces aligned with the operational role profiles."""
     if not frappe.db.exists("DocType", "Module Profile"):
         return
     all_modules = frappe.get_all("Module Def", pluck="name")
     profile_allowed_map = {
-        "Mesero (Salón)": {"Restaurant", "Website", "Setup"},
+        "Mesero (Salón)": {"Restaurant"},
         "Cajero (Completo)": {"Restaurant"},
         "Cajero (Facturación Directa)": {"Restaurant"},
+        "Supervisor de Restaurante": {
+            "Restaurant", "Setup", "Accounts", "Buying", "Selling", "Stock",
+            "Core", "Website", "Manufacturing", "Support",
+        },
     }
+    if only_profile:
+        profile_allowed_map = {only_profile: profile_allowed_map[only_profile]}
 
     for profile_name, allowed_modules in profile_allowed_map.items():
         blocked_rows = [{"module": m} for m in sorted(all_modules) if m not in allowed_modules]
@@ -255,18 +350,20 @@ def ensure_waiter_module_profile():
             ws.append("roles", {"role": "System Manager"})
             ws.save(ignore_permissions=True)
 
-    for profile_name in profile_allowed_map:
+    for profile_name, allowed_modules in profile_allowed_map.items():
+        target = {m for m in all_modules if m not in allowed_modules}
         staff_users = frappe.get_all(
             "User",
             filters={"role_profile_name": profile_name, "enabled": 1},
-            fields=["name", "module_profile"],
+            pluck="name",
         )
-        for row in staff_users:
-            if row.module_profile != profile_name:
-                u = frappe.get_doc("User", row.name)
+        for user_name in staff_users:
+            u = frappe.get_doc("User", user_name)
+            # User.validate copies the profile's blocked modules; save again when the profile changed.
+            if u.module_profile != profile_name or {r.module for r in u.block_modules} != target:
                 u.module_profile = profile_name
                 u.save(ignore_permissions=True)
-                frappe.clear_cache(user=row.name)
+                frappe.clear_cache(user=user_name)
 
 
 def ensure_cash_denominations():
@@ -292,15 +389,3 @@ def ensure_cash_denominations():
             "sort_order": order,
             "enabled": 1,
         }).insert(ignore_permissions=True)
-
-
-def ensure_exact_sar_rounding():
-    """Keep exact SAR centavos: the restaurant rounded total stays disabled."""
-    # Disable automatic whole-unit rounding for exact Honduras SAR Lempiras with centavos.
-    if frappe.db.exists("DocType", "Restaurant Settings"):
-        try:
-            current_val = frappe.db.get_single_value("Restaurant Settings", "enable_rounded_total")
-            if current_val in (1, "1"):
-                frappe.db.set_value("Restaurant Settings", None, "enable_rounded_total", 0)
-        except Exception:
-            frappe.log_error("Restaurant: disabling rounded total failed")

@@ -43,6 +43,36 @@ class TestComboStock(FrappeTestCase):
             "item_code": self.combo, "qty": qty, "selected_options": options,
         })
 
+    def set_limits(self, group_name, minimum, maximum):
+        group = frappe.get_doc("Restaurant Option Group", {"main_item": self.combo, "group_name": group_name})
+        group.update({"min_selections": minimum, "max_selections": maximum})
+        group.save(ignore_permissions=True)
+
+    def test_server_rejects_a_dish_without_its_required_option(self):
+        self.set_limits("Bebidas", 1, 1)
+        with self.assertRaisesRegex(frappe.ValidationError, "al menos 1"):
+            self.order_combo(chosen=(("Platos", "Hamburguesa"),))
+        self.assertTrue(self.order_combo()["name"])
+
+    def test_server_rejects_more_options_than_allowed(self):
+        with self.assertRaisesRegex(frappe.ValidationError, "como máximo 1"):
+            self.order_combo(chosen=(("Bebidas", "Refresco"), ("Bebidas", "Agua")))
+
+    def test_a_new_limit_does_not_block_an_open_account(self):
+        order = self.order_combo(chosen=())
+        self.set_limits("Bebidas", 1, 1)
+        doc = frappe.get_doc("Restaurant Order", order["name"])
+        doc.customer_note = "Sin cambios en los productos"
+        doc.save()
+        doc.append("items", {"item_code": self.combo, "qty": 1, "base_rate": 100})
+        with self.assertRaisesRegex(frappe.ValidationError, "al menos 1"):
+            doc.save()
+
+    def test_limits_are_ignored_when_the_dish_has_its_options_turned_off(self):
+        self.set_limits("Bebidas", 1, 1)
+        frappe.db.set_value("Item", self.combo, "restaurant_options_enabled", 0)
+        self.assertTrue(self.order_combo(chosen=())["name"])
+
     def test_chosen_drink_leaves_the_warehouse_and_returns_on_cancel(self):
         self.sale.receive_stock(self.drink, 5)
         order = self.order_combo(qty=2)

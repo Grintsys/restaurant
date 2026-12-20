@@ -3,8 +3,8 @@
     if (frappe.restaurant_theme) return;
     const storageKey = "leaf.restaurant.theme.v1";
     const ownPages = new Set(["restaurant-location", "restaurant-table-map", "restaurant-commands", "restaurant-pos", "restaurant-kds", "restaurant-dashboard", "restaurant-reports"]);
-    const ownTypes = new Set(["Restaurant Command", "Restaurant Command Group", "Restaurant Area", "Restaurant Table", "Restaurant Option Group", "Restaurant Dish Option", "Restaurant Preparation Stage", "Restaurant Preparation Display", "Restaurant Preparation Ticket", "Restaurant Order", "Restaurant Order Preset", "Restaurant Settings", "Restaurant Cash Count", "Restaurant Cash Denomination"]);
-    const sharedTypes = new Set(["Item", "Item Group", "Item Price", "Price List", "Customer", "Employee", "Designation", "Branch", "UOM", "Mode of Payment"]);
+    const ownTypes = new Set(["Restaurant Command", "Restaurant Command Group", "Restaurant Area", "Restaurant Table", "Restaurant Option Group", "Restaurant Dish Option", "Restaurant Preparation Stage", "Restaurant Preparation Display", "Restaurant Preparation Ticket", "Restaurant Order", "Restaurant Order Preset", "Restaurant Cash Count", "Restaurant Cash Denomination", "Restaurant Telegram Settings"]);
+    const sharedTypes = new Set(["Item", "Item Group", "Item Price", "Price List", "Customer", "Employee", "Designation", "Branch", "UOM", "Mode of Payment", "POS Profile"]);
     const reports = new Set(["Sales Analytics", "Sales Register", "Item-wise Sales Register", "Ventas por producto", "Ventas por producto detallado", "Ventas por hora", "Ventas por día", "Ventas por modalidad", "Ventas por mesero y cajero", "Ventas por método de pago", "Descuentos, anulaciones y devoluciones", "Cuadre de caja por turno", "Tiempos de cocina", "Consumo de insumos"]);
     let active = false;
     let workspace = false;
@@ -57,6 +57,13 @@
         enter(route) { pendingRoute = routeKey(route); if (!isShared(route) && !isOwn(route)) active = false; },
         clear() { active = false; workspace = false; pendingRoute = null; modalOrigin = false; apply(); },
         refresh: update,
+        isDark: () => document.documentElement.getAttribute("data-theme") === "dark",
+        toggleDark() {
+            // Same switch as the native theme dialog: desk.js applies data-theme-mode, switch_theme saves it on the user.
+            const theme = this.isDark() ? "Light" : "Dark";
+            document.documentElement.setAttribute("data-theme-mode", theme.toLowerCase());
+            frappe.xcall("frappe.core.doctype.user.user.switch_theme", { theme });
+        },
     };
     if (!frappe.leaf_loader) {
         frappe.leaf_loader = {

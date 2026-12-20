@@ -1,0 +1,20 @@
+{%- import "restaurant/templates/print_formats/sar_ticket_macros.html" as sar -%}
+{%- import "restaurant/templates/print_formats/cash_ticket_macros.html" as cash -%}
+{%- set shift = frappe.db.get_value("POS Opening Shift", doc.pos_opening_shift, ["company", "pos_profile"], as_dict=True) or {} -%}
+{%- set pos_profile = doc.pos_profile or shift.pos_profile -%}
+{%- set is_income = doc.type_transaction == "Ingreso" -%}
+{{ sar.base_style() }}
+{{ cash.style() }}
+<div class="st st-cash">
+  {{ cash.heading(shift.company, pos_profile, "ENTRADA DE EFECTIVO" if is_income else "SALIDA DE EFECTIVO", doc.name) }}
+  <table class="st-block">
+    {{ cash.row("Fecha:", cash.moment(doc.posting_date or doc.creation)) }}
+    {{ cash.row("Caja:", pos_profile) }}
+    {{ cash.row("Turno:", doc.pos_opening_shift) }}
+    {{ cash.row("Registró:", cash.person(doc.cashier or doc.owner)) }}
+  </table>
+  <div class="st-amount st-center">L {{ sar.money(doc.amount) }}</div>
+  <div><b>Motivo:</b> {{ (doc.note or "") | e }}</div>
+  <div class="st-sign">{{ "Entregado por" if is_income else "Recibido por" }}</div>
+  <div class="st-sign">Firma del cajero</div>
+</div>

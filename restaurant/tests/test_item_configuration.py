@@ -522,6 +522,29 @@ class TestItemConfiguration(FrappeTestCase):
         context = save_option_group(item.name, self.option_group(), self.item_modified(item))
         self.assertTrue(context["groups"][0]["_can_write"])
 
+    def test_restaurant_supervisor_can_save_recipe_and_option_group(self):
+        from restaurant.setup import ensure_supervisor_permissions
+
+        ensure_supervisor_permissions()
+        item = self.make_item(restaurant_recipe_enabled=1, restaurant_options_enabled=1)
+        ingredient = self.make_ingredient()
+        email = "restaurant-supervisor-" + self.suffix + "@example.invalid"
+        frappe.get_doc({"doctype": "User", "email": email, "first_name": "Prueba",
+                        "send_welcome_email": 0, "roles": [{"role": "Restaurant Manager"}, {"role": "Restaurant User"}]}).insert()
+        frappe.set_user(email)
+        context = get_configuration(item.name)
+        self.assertTrue(context["recipe"]["editable"])
+        self.assertTrue(context["can_create_option_group"])
+        context = save_recipe(item.name, self.recipe_rows(ingredient, 8, self.ounce), self.item_modified(item))
+        self.assertTrue(context["recipe"]["exists"])
+        self.assertEqual(context["recipe"]["rows"][0]["uom"], self.ounce)
+        context = save_option_group(item.name, self.option_group(), self.item_modified(item))
+        self.assertTrue(context["groups"][0]["_can_write"])
+        group = context["groups"][0]
+        group["group_name"] = "Opciones actualizadas"
+        context = save_option_group(item.name, group, self.item_modified(item))
+        self.assertEqual(context["groups"][0]["group_name"], "Opciones actualizadas")
+
     def test_item_manager_without_currency_access_has_no_group_write_action(self):
         item = self.make_item(restaurant_options_enabled=1)
         email = "item-only-" + self.suffix + "@example.invalid"

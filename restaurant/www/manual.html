@@ -1,0 +1,1262 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Manual de usuario · LEAF Restaurante{% endblock %}
+
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block page_content %}
+<style>
+    /* Local fonts served from apps/restaurant — zero third-party requests. */
+    @font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/assets/restaurant/fonts/inter-400.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/assets/restaurant/fonts/inter-500.woff2") format("woff2"); }
+    @font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/assets/restaurant/fonts/inter-600.woff2") format("woff2"); }
+    @font-face { font-family: "Jakarta"; font-weight: 700; font-display: swap; src: url("/assets/restaurant/fonts/plus-jakarta-sans-700.woff2") format("woff2"); }
+    @font-face { font-family: "Jakarta"; font-weight: 800; font-display: swap; src: url("/assets/restaurant/fonts/plus-jakarta-sans-800.woff2") format("woff2"); }
+
+    /* Reset Frappe web container padding so the docs shell owns the full viewport. */
+    html, body { margin: 0 !important; padding: 0 !important; }
+    .page-content-wrapper, .page_content, main.container, .container { max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+
+    /* Grintsys & LEAF palette — light theme (default) & dark theme. */
+    .lmd {
+        color-scheme: light;
+        --bg: #ffffff;
+        --side: #f6f8fb;
+        --surface: #f2f5f9;
+        --paper: #ffffff;
+        --navy: #04254a;
+        --navy-deep: #011a36;
+        --navy-soft: #e9f0f7;
+        --navy-line: #c7d6e6;
+        --ink: #0f253c;
+        --body: #3d5166;
+        --muted: #607285;
+        --line: #e1e6ed;
+        --green: #2f8500;
+        --green-hover: #246800;
+        --green-bright: #3fa60a;
+        --lime: #8bd450;
+        --green-bg: #eef6e8;
+        --green-line: #c9e0bb;
+        --amber: #8b4d08;
+        --amber-bg: #fff6e8;
+        --amber-line: #efd3a6;
+        --red: #991b1b;
+        --red-bg: #fef2f2;
+        --red-line: #fecaca;
+        --orange: #ff5a1f;
+        --shadow: 0 1px 2px rgba(4, 37, 74, .05), 0 14px 34px -16px rgba(4, 37, 74, .18);
+        --top: 68px;
+        --sidebar: 282px;
+        --toc: 224px;
+        --display: "Jakarta", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+        --ease: cubic-bezier(.2, .8, .2, 1);
+        font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 15px;
+        line-height: 1.65;
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+    }
+    .lmd[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #081523;
+        --side: #0b1c2e;
+        --surface: #11263c;
+        --paper: #0e2135;
+        --navy: #dce9f5;
+        --navy-deep: #040d17;
+        --navy-soft: #132d46;
+        --navy-line: #244564;
+        --ink: #ecf2f8;
+        --body: #c5d4e2;
+        --muted: #93a8bc;
+        --line: #1f364d;
+        --green: #8bd450;
+        --green-hover: #a1e06c;
+        --green-bright: #75c63a;
+        --green-bg: #16301c;
+        --green-line: #2d5934;
+        --amber: #f3c677;
+        --amber-bg: #2e2414;
+        --amber-line: #5b4523;
+        --red: #fca5a5;
+        --red-bg: #36191a;
+        --red-line: #66282a;
+        --shadow: 0 12px 34px rgba(0, 0, 0, .35);
+    }
+
+    .lmd *, .lmd *::before, .lmd *::after { box-sizing: border-box; }
+    .lmd [hidden] { display: none !important; }
+    .lmd a { color: var(--green); text-underline-offset: 3px; }
+    .lmd button, .lmd input { font: inherit; }
+    .lmd button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .lmd button:focus-visible, .lmd a:focus-visible, .lmd input:focus-visible, .lmd summary:focus-visible {
+        outline: 3px solid var(--green-bright);
+        outline-offset: 2px;
+    }
+
+    .lmd-skip {
+        position: fixed; top: 8px; left: 10px; z-index: 2000;
+        transform: translateY(-180%);
+        background: var(--navy); color: #fff; padding: 9px 14px; border-radius: 8px;
+        text-decoration: none; font-weight: 600; font-size: 13px;
+    }
+    .lmd[data-theme="dark"] .lmd-skip { background: var(--lime); color: #081523; }
+    .lmd-skip:focus { transform: none; }
+
+    /* Top Bar */
+    .lmd-header {
+        position: sticky; top: 0; z-index: 50;
+        height: var(--top);
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+        display: flex; align-items: center; justify-content: space-between; gap: 18px;
+        padding: 0 24px;
+    }
+    .lmd-brand {
+        display: inline-flex; align-items: center; gap: 10px;
+        color: var(--ink) !important; text-decoration: none !important; flex-shrink: 0;
+    }
+    .lmd-brand img { width: 38px; height: 38px; border-radius: 10px; object-fit: contain; }
+    .lmd-brand b { display: block; font-family: var(--display); font-size: 16.5px; line-height: 1.08; letter-spacing: -.02em; color: var(--navy); }
+    .lmd-brand b span { color: var(--green); }
+    .lmd-brand small { display: block; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-top: 2px; }
+
+    .lmd-header-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
+    .lmd-search-btn {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        width: min(420px, 100%); min-height: 41px; padding: 8px 12px;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 11px;
+        color: var(--muted); font-size: 13.5px; text-align: left;
+        transition: border-color .18s, background .18s;
+    }
+    .lmd-search-btn:hover { border-color: var(--green-line); background: var(--green-bg); }
+    .lmd-search-btn .lmd-sb-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .lmd-search-btn svg { width: 15px; height: 15px; flex: none; }
+    .lmd-search-btn kbd {
+        background: var(--paper); border: 1px solid var(--line); border-radius: 5px;
+        padding: 1px 6px; font-size: 11px; color: var(--muted); font-family: inherit; white-space: nowrap;
+    }
+
+    .lmd-header-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+    .lmd-pill {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 5px 10px; border-radius: 7px;
+        background: var(--navy-soft); border: 1px solid var(--navy-line);
+        color: var(--navy); font-size: 11.5px; font-weight: 700; white-space: nowrap;
+    }
+    .lmd-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        min-height: 38px; padding: 7px 13px; border-radius: 9px;
+        border: 1px solid var(--line); background: var(--paper); color: var(--ink) !important;
+        font-size: 13px; font-weight: 600; text-decoration: none !important;
+        transition: background .18s, border-color .18s, transform .18s;
+    }
+    .lmd-btn:hover { background: var(--surface); border-color: var(--green-line); }
+    .lmd-btn.is-primary { background: var(--green); border-color: var(--green); color: #fff !important; }
+    .lmd[data-theme="dark"] .lmd-btn.is-primary { background: var(--green-bright); border-color: var(--green-bright); color: #081523 !important; }
+    .lmd-btn.is-primary:hover { background: var(--green-hover); border-color: var(--green-hover); }
+    .lmd-btn.is-icon { width: 38px; padding: 0; font-size: 17px; }
+    .lmd-btn.is-ghost { background: transparent; border-color: transparent; }
+    .lmd-btn svg { width: 15px; height: 15px; flex: none; }
+    .lmd-menu-btn { display: none; }
+
+    /* Progress bar */
+    .lmd-progress { position: fixed; top: calc(var(--top) - 2px); left: 0; z-index: 51; height: 2.5px; width: 0; background: linear-gradient(90deg, #04254a, #3fa60a, #8bd450); pointer-events: none; transition: width .1s linear; }
+    .lmd[data-theme="dark"] .lmd-progress { background: linear-gradient(90deg, #2d6eb0, #8bd450); }
+
+    /* 3-Column Shell */
+    .lmd-layout {
+        display: grid;
+        grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--toc);
+        max-width: 1680px;
+        min-height: calc(100vh - var(--top));
+        margin: 0 auto;
+    }
+
+    /* Left Sidebar */
+    .lmd-sidebar {
+        background: var(--side);
+        border-right: 1px solid var(--line);
+        position: sticky; top: var(--top);
+        height: calc(100vh - var(--top));
+        overflow-y: auto;
+        padding: 20px 14px 24px 18px;
+        scrollbar-width: thin;
+    }
+    .lmd-sidebar::-webkit-scrollbar { width: 6px; }
+    .lmd-sidebar::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; }
+    .lmd-side-head {
+        display: flex; align-items: center; justify-content: space-between;
+        margin: 0 6px 14px; padding-bottom: 13px; border-bottom: 1px solid var(--line);
+    }
+    .lmd-side-head strong { font-family: var(--display); font-size: 14.5px; color: var(--navy); }
+    .lmd-side-head span {
+        font-size: 10.5px; font-weight: 800; color: var(--green);
+        background: var(--green-bg); border: 1px solid var(--green-line);
+        padding: 2px 7px; border-radius: 6px;
+    }
+
+    .lmd-nav-group { margin-bottom: 10px; }
+    .lmd-nav-group-btn {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        width: 100%; border: 0; background: transparent;
+        padding: 8px 8px; border-radius: 8px;
+        text-align: left;
+        font-family: var(--display); font-size: 10.5px; font-weight: 800;
+        text-transform: uppercase; letter-spacing: .085em;
+        color: var(--muted);
+        transition: color .15s, background .15s;
+    }
+    .lmd-nav-group-btn:hover { color: var(--navy); background: var(--surface); }
+    .lmd-nav-group.is-open .lmd-nav-group-btn { color: var(--navy); }
+    .lmd-nav-group-btn svg { width: 13px; height: 13px; flex: none; opacity: .75; transition: transform .22s var(--ease); }
+    .lmd-nav-group.is-open .lmd-nav-group-btn svg { transform: rotate(90deg); }
+    .lmd-nav-group-items { display: none; padding: 2px 0 6px; }
+    .lmd-nav-group.is-open .lmd-nav-group-items { display: block; }
+
+    .lmd-side-link {
+        display: flex; align-items: flex-start; gap: 8px;
+        width: 100%; border: 0; border-left: 2.5px solid transparent;
+        background: transparent; border-radius: 0 7px 7px 0;
+        padding: 7px 9px 7px 10px;
+        margin: 1px 0;
+        text-align: left; text-decoration: none !important;
+        color: var(--body) !important;
+        font-size: 13px; font-weight: 500; line-height: 1.35;
+        transition: background .15s, color .15s, border-color .15s;
+    }
+    .lmd-side-link:hover { background: var(--surface); color: var(--navy) !important; }
+    .lmd-side-link[aria-current="page"] {
+        border-left-color: var(--green);
+        background: var(--green-bg);
+        color: var(--green) !important;
+        font-weight: 700;
+    }
+    .lmd-side-num {
+        flex: none; font-size: 10.5px; font-weight: 700;
+        color: var(--muted); background: var(--paper);
+        border: 1px solid var(--line); border-radius: 5px;
+        padding: 1px 5px; margin-top: 1px; line-height: 1.3;
+    }
+    .lmd-side-link[aria-current="page"] .lmd-side-num {
+        background: var(--green); border-color: var(--green); color: #fff;
+    }
+    .lmd[data-theme="dark"] .lmd-side-link[aria-current="page"] .lmd-side-num { color: #081523; }
+    .lmd-side-icon {
+        flex: none; display: inline-grid; place-items: center;
+        width: 18px; height: 18px; border-radius: 5px;
+        border: 1px solid var(--line); background: var(--paper);
+        color: var(--muted); font-size: 10px; margin-top: 1px;
+    }
+    .lmd-side-link[aria-current="page"] .lmd-side-icon {
+        border-color: var(--green-line); color: var(--green); background: var(--paper);
+    }
+
+    .lmd-side-foot {
+        margin-top: 18px; padding: 14px 8px 0;
+        border-top: 1px solid var(--line);
+        font-size: 11px; color: var(--muted); line-height: 1.45;
+    }
+    .lmd-side-foot b { display: block; color: var(--navy); font-size: 12px; margin-bottom: 2px; }
+
+    /* Center Reading Pane */
+    .lmd-main { padding: 34px clamp(22px, 3.6vw, 58px) 52px; min-width: 0; }
+    .lmd-doc { max-width: 900px; margin: 0 auto; animation: lmd-enter .22s ease-out; }
+    .lmd-doc:focus { outline: none; }
+    @keyframes lmd-enter { from { opacity: .35; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    .lmd-crumbs {
+        display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+        font-size: 12px; color: var(--muted); margin-bottom: 16px;
+    }
+    .lmd-crumbs a { color: var(--muted) !important; text-decoration: none; }
+    .lmd-crumbs a:hover { color: var(--green) !important; }
+    .lmd-crumbs b { color: var(--ink); font-weight: 600; }
+
+    .lmd-doc-kicker {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-family: var(--display); font-size: 11px; font-weight: 800;
+        letter-spacing: .12em; text-transform: uppercase;
+        color: var(--green); margin-bottom: 8px;
+    }
+    .lmd-doc-head h1 {
+        font-family: var(--display);
+        font-size: clamp(27px, 2.8vw, 38px);
+        line-height: 1.15; letter-spacing: -.025em;
+        color: var(--navy); margin: 0; font-weight: 800;
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .lmd-title-num {
+        display: inline-grid; place-items: center;
+        padding: 4px 11px; border-radius: 10px;
+        background: var(--green-bg); border: 1px solid var(--green-line);
+        color: var(--green); font-size: 15px; font-weight: 800; letter-spacing: 0;
+    }
+    .lmd-intro { font-size: 16.5px; color: var(--body); line-height: 1.62; margin: 12px 0 0; max-width: 760px; }
+
+    .lmd-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .lmd-chip {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 10px; border-radius: 7px;
+        background: var(--green-bg); border: 1px solid var(--green-line);
+        color: var(--green); font-size: 12px; font-weight: 700;
+    }
+    .lmd-chip.is-navy {
+        background: var(--navy-soft); border-color: var(--navy-line); color: var(--navy);
+    }
+    .lmd-meta-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--line); }
+    .lmd-meta-text { font-size: 12px; color: var(--muted); }
+    .lmd-divider { height: 1px; background: var(--line); margin: 22px 0 26px; }
+
+    /* Mobile TOC inside article */
+    .lmd-mobile-toc {
+        display: none;
+        border: 1px solid var(--line); border-radius: 10px;
+        background: var(--surface); padding: 10px 14px; margin: 0 0 22px;
+    }
+    .lmd-mobile-toc summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--navy); }
+    .lmd-mobile-toc a { display: block; padding: 6px 4px; font-size: 12.5px; color: var(--body); text-decoration: none; }
+    .lmd-mobile-toc a:hover { color: var(--green); }
+
+    /* Intro Quick-Access Grid (inspired by reference HTML) */
+    .lmd-hero-card {
+        position: relative; overflow: hidden;
+        border-radius: 18px; padding: 28px 30px; margin: 0 0 26px;
+        background: radial-gradient(600px 260px at 95% -15%, rgba(63, 166, 10, .38), transparent 65%), linear-gradient(135deg, #011a36, #04254a 75%);
+        color: #fff;
+        box-shadow: 0 22px 44px -26px rgba(1, 10, 24, .75);
+    }
+    .lmd-hero-card b { display: block; font-family: var(--display); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--lime); margin-bottom: 6px; }
+    .lmd-hero-card h2 { font-family: var(--display); color: #fff !important; font-size: 24px; margin: 0 0 8px !important; border: 0 !important; padding: 0 !important; }
+    .lmd-hero-card p { color: rgba(255, 255, 255, .82) !important; margin: 0 !important; max-width: 660px; font-size: 14.5px; }
+
+    .lmd-quick-grid {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px; margin: 18px 0 28px;
+    }
+    .lmd-quick-card {
+        display: flex; flex-direction: column; gap: 7px;
+        padding: 17px 18px; border-radius: 13px;
+        border: 1px solid var(--line); background: var(--paper);
+        color: var(--ink) !important; text-decoration: none !important;
+        transition: border-color .18s, background .18s, transform .18s, box-shadow .18s;
+    }
+    .lmd-quick-card:hover {
+        border-color: var(--green-line); background: var(--green-bg);
+        transform: translateY(-2px); box-shadow: var(--shadow);
+    }
+    .lmd-quick-icon {
+        display: inline-grid; place-items: center;
+        width: 34px; height: 34px; border-radius: 9px;
+        background: var(--navy-soft); border: 1px solid var(--navy-line);
+        color: var(--navy); font-weight: 800; font-size: 14px;
+    }
+    .lmd-quick-card b { font-family: var(--display); font-size: 14.5px; color: var(--navy); }
+    .lmd-quick-card p { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.45; }
+    .lmd-quick-card span.lmd-quick-cta { margin-top: auto; font-size: 12px; font-weight: 700; color: var(--green); padding-top: 4px; }
+
+    /* Article Body Typography & Components */
+    .lmd-content { min-width: 0; }
+    .lmd-content h4 {
+        font-family: var(--display); font-size: 18px; font-weight: 800;
+        color: var(--navy); margin: 28px 0 10px;
+        padding-left: 12px; border-left: 4px solid var(--green-bright);
+        scroll-margin-top: calc(var(--top) + 22px);
+    }
+    .lmd-content p { color: var(--body); margin: 0 0 13px; }
+    .lmd-content ul { padding-left: 22px; margin: 0 0 15px; color: var(--body); }
+    .lmd-content li { margin: 5px 0; }
+    .lmd-content li::marker { color: var(--green-bright); }
+    .lmd-content strong { color: var(--ink); font-weight: 650; }
+    .lmd-content hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+    .lmd-content code { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: .88em; color: var(--navy); }
+
+    /* Numbered Step Timeline */
+    .lmd-content ol { counter-reset: lmd-step; list-style: none; padding: 0; margin: 14px 0 20px; }
+    .lmd-content ol > li {
+        counter-increment: lmd-step; position: relative;
+        padding: 11px 16px 11px 52px; margin: 9px 0;
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: 12px; color: var(--body);
+        transition: border-color .18s;
+    }
+    .lmd-content ol > li:hover { border-color: var(--green-line); }
+    .lmd-content ol > li::before {
+        content: counter(lmd-step);
+        position: absolute; left: 13px; top: 11px;
+        width: 26px; height: 26px; border-radius: 50%;
+        background: var(--green-bg); border: 1px solid var(--green-line);
+        color: var(--green); font: 800 12.5px/24px var(--display); text-align: center;
+    }
+    .lmd-content ol > li ul { margin-top: 7px; }
+
+    /* Semantic labels & Callouts */
+    .lmd-content .lm-purpose {
+        background: var(--navy-soft); border: 1px solid var(--navy-line);
+        border-left: 4px solid #04254a;
+        padding: 13px 16px; border-radius: 0 11px 11px 0; color: var(--body);
+    }
+    .lmd[data-theme="dark"] .lmd-content .lm-purpose { border-left-color: #4f91d8; }
+    .lmd-content .lm-purpose strong { color: var(--navy); font-family: var(--display); }
+    .lmd-content .lm-steps-label > strong:first-child {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-family: var(--display); font-size: 11.5px; font-weight: 800;
+        text-transform: uppercase; letter-spacing: .12em; color: var(--green);
+    }
+    .lmd-content .lm-result {
+        position: relative; background: var(--green-bg); border: 1px solid var(--green-line);
+        padding: 13px 16px 13px 46px; border-radius: 12px; color: var(--body);
+    }
+    .lmd-content .lm-result::before {
+        content: "✓"; position: absolute; left: 14px; top: 13px;
+        width: 22px; height: 22px; border-radius: 50%;
+        background: var(--green); color: #fff; font-size: 12px; font-weight: 900;
+        display: grid; place-items: center;
+    }
+    .lmd[data-theme="dark"] .lmd-content .lm-result::before { color: #081523; }
+    .lmd-content .lm-result strong { color: var(--green); font-family: var(--display); }
+
+    .lmd-content blockquote {
+        position: relative; margin: 18px 0; padding: 13px 16px 13px 48px;
+        border-radius: 12px; background: var(--navy-soft); border: 1px solid var(--navy-line); color: var(--body);
+    }
+    .lmd-content blockquote p { margin: 0; color: inherit; font-size: 13.5px; }
+    .lmd-content blockquote::before {
+        content: "i"; position: absolute; left: 14px; top: 13px;
+        width: 22px; height: 22px; border-radius: 50%;
+        display: grid; place-items: center; font: 800 12px/1 var(--display);
+        color: #fff; background: #0b3a6e;
+    }
+    .lmd-content blockquote.is-important { background: var(--amber-bg); border-color: var(--amber-line); color: var(--amber); }
+    .lmd-content blockquote.is-important::before { content: "!"; background: var(--amber); color: #fff; }
+    .lmd-content blockquote.is-tip { background: var(--green-bg); border-color: var(--green-line); color: var(--green); }
+    .lmd-content blockquote.is-tip::before { content: "★"; background: var(--green); color: #fff; font-size: 10px; }
+    .lmd-content blockquote.is-warning { background: var(--red-bg); border-color: var(--red-line); color: var(--red); }
+    .lmd-content blockquote.is-warning::before { content: "!"; background: #dc2626; color: #fff; }
+    .lmd-content blockquote strong { color: inherit; }
+
+    /* POS inline icons */
+    .lm-ico {
+        display: inline-grid; place-items: center;
+        min-width: 25px; height: 25px; padding: 0 5px; margin: 0 2px; vertical-align: -5px;
+        border-radius: 7px; background: var(--paper); border: 1px solid var(--line);
+        color: var(--navy); font: 700 14px/1 "Inter", "Segoe UI Symbol", sans-serif;
+        box-shadow: 0 1px 0 var(--line);
+    }
+    .lm-ico svg { width: 15px; height: 15px; }
+    .lm-ico.is-info { border-radius: 50%; width: 25px; padding: 0; font-family: Georgia, serif; font-style: italic; color: #1d6fd1; border-color: #bcd5f3; }
+
+    /* Figures / Real Screenshots framed cleanly */
+    .lm-fig { margin: 20px 0 22px; }
+    .lm-fig-zoom {
+        display: block; width: 100%; padding: 28px 0 0;
+        border: 1px solid var(--line); border-radius: 14px;
+        background: linear-gradient(var(--surface), var(--surface)) top / 100% 28px no-repeat, var(--paper);
+        position: relative; cursor: zoom-in; overflow: hidden;
+        box-shadow: var(--shadow);
+        transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s;
+    }
+    .lm-fig-zoom::before {
+        content: ""; position: absolute; top: 10px; left: 13px; width: 8px; height: 8px; border-radius: 50%;
+        background: #ff5f57; box-shadow: 14px 0 0 #febc2e, 28px 0 0 #28c840;
+    }
+    .lm-fig-zoom::after {
+        content: "Ampliar captura"; position: absolute; right: 10px; top: 38px;
+        padding: 4px 10px; border-radius: 999px;
+        background: rgba(4, 37, 74, .88); color: #fff; font-size: 11px; font-weight: 600;
+        opacity: 0; transform: translateY(-4px); transition: .2s;
+    }
+    .lm-fig-zoom:hover { transform: translateY(-2px); border-color: var(--green-line); }
+    .lm-fig-zoom:hover::after { opacity: 1; transform: none; }
+    .lm-fig img { display: block; width: 100%; height: auto; }
+    .lm-fig.is-portrait .lm-fig-zoom { max-width: 340px; margin: 0 auto; border-radius: 26px; padding: 10px; background: #04192e; }
+    .lm-fig.is-portrait .lm-fig-zoom::before { display: none; }
+    .lm-fig.is-portrait img { border-radius: 18px; }
+    .lm-fig.is-portrait figcaption { justify-content: center; }
+    .lm-fig figcaption { margin-top: 9px; font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .lm-fig figcaption span { flex: none; font-family: var(--display); font-weight: 800; color: var(--green); font-size: 11px; text-transform: uppercase; letter-spacing: .09em; }
+
+    /* Tables */
+    .lmd-table-wrap { overflow-x: auto; margin: 14px 0 20px; border: 1px solid var(--line); border-radius: 11px; }
+    .lmd-content table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 0; }
+    .lmd-content th { background: #04254a; color: #fff; text-align: left; padding: 10px 13px; font-family: var(--display); font-weight: 700; font-size: 12.5px; }
+    .lmd-content th strong { color: #fff; }
+    .lmd-content td { border-top: 1px solid var(--line); padding: 10px 13px; vertical-align: top; color: var(--body); }
+    .lmd-content tbody tr:nth-child(even) td { background: var(--surface); }
+    .lmd-content .lm-legend td:first-child { width: 52px; text-align: center; font-size: 0; }
+    .lmd-content .lm-legend td:first-child::before {
+        content: attr(data-n); display: inline-grid; place-items: center;
+        width: 25px; height: 25px; border-radius: 50%;
+        background: var(--orange); color: #fff; font: 800 12px/1 var(--display);
+        box-shadow: 0 2px 7px rgba(255, 90, 31, .4);
+    }
+
+    /* Article Footer */
+    .lmd-doc-footer { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 38px; }
+    .lmd-feedback { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+    .lmd-feedback strong { color: var(--ink); font-size: 13.5px; }
+    .lmd-fb-btns { display: flex; gap: 7px; }
+    .lmd-fb-btns button[aria-pressed="true"] { background: var(--green-bg); border-color: var(--green-line); color: var(--green); }
+    .lmd-prev-next { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+    .lmd-pn-card {
+        display: flex; flex-direction: column; padding: 13px 16px;
+        border: 1px solid var(--line); border-radius: 11px; background: var(--paper);
+        color: var(--ink) !important; text-decoration: none !important;
+        transition: border-color .18s, background .18s;
+    }
+    .lmd-pn-card:hover { border-color: var(--green-line); background: var(--green-bg); }
+    .lmd-pn-card.is-next { text-align: right; align-items: flex-end; }
+    .lmd-pn-dir { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .lmd-pn-card b { font-family: var(--display); font-size: 13.5px; color: var(--navy); }
+    .lmd-credit { margin-top: 18px; font-size: 11.5px; color: var(--muted); }
+
+    /* Right Sidebar (On this page) */
+    .lmd-rightbar {
+        position: sticky; top: var(--top);
+        height: calc(100vh - var(--top));
+        overflow-y: auto;
+        padding: 36px 20px 28px 6px;
+        scrollbar-width: thin;
+    }
+    .lmd-right-inner { border-left: 1px solid var(--line); padding-left: 17px; }
+    .lmd-rightbar h2 {
+        font-family: var(--display); font-size: 10.5px; font-weight: 800;
+        text-transform: uppercase; letter-spacing: .09em;
+        color: var(--muted); margin: 0 0 10px;
+    }
+    .lmd-toc-link {
+        display: block; padding: 6px 0 6px 12px; margin-left: -18px;
+        border-left: 2px solid transparent;
+        color: var(--muted) !important; text-decoration: none !important;
+        font-size: 12px; line-height: 1.35;
+        transition: color .15s, border-color .15s;
+    }
+    .lmd-toc-link:hover { color: var(--green) !important; }
+    .lmd-toc-link.is-active { color: var(--green) !important; border-left-color: var(--green); font-weight: 700; }
+    .lmd-toc-empty { font-size: 12px; color: var(--muted); margin: 0; }
+    .lmd-right-help { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 15px; }
+    .lmd-right-help b { display: block; font-size: 12.5px; color: var(--navy); margin-bottom: 4px; }
+    .lmd-right-help p { font-size: 12px; color: var(--muted); margin: 0 0 8px; line-height: 1.45; }
+    .lmd-right-help a { font-size: 12px; font-weight: 700; color: var(--green); text-decoration: none; }
+
+    /* Search Dialog */
+    .lmd-dialog {
+        width: min(650px, calc(100% - 24px)); max-height: 82vh;
+        padding: 0; border-radius: 15px; border: 1px solid var(--line);
+        background: var(--paper); color: var(--ink);
+        box-shadow: 0 28px 90px rgba(1, 16, 36, .48);
+    }
+    .lmd-dialog::backdrop { background: rgba(1, 16, 36, .58); backdrop-filter: blur(4px); }
+    .lmd-dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .lmd-dlg-head svg { width: 17px; height: 17px; color: var(--muted); flex: none; }
+    .lmd-dlg-head input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 15.5px; padding: 5px 4px; min-width: 0; }
+    .lmd-dlg-body { padding: 12px; max-height: 55vh; overflow-y: auto; }
+    .lmd-dlg-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin: 2px 6px 8px; }
+    .lmd-dlg-item {
+        display: block; width: 100%; border: 1px solid transparent; background: transparent;
+        border-radius: 9px; padding: 10px 12px; text-align: left; color: var(--ink); margin-bottom: 3px;
+    }
+    .lmd-dlg-item:hover, .lmd-dlg-item:focus-visible { background: var(--green-bg); border-color: var(--green-line); outline: none; }
+    .lmd-dlg-item b { display: block; font-size: 13.5px; color: var(--navy); }
+    .lmd-dlg-item small { display: block; font-size: 11.5px; color: var(--green); font-weight: 600; margin-bottom: 2px; }
+    .lmd-dlg-item p { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.4; }
+    .lmd-dlg-empty { text-align: center; padding: 24px 16px; color: var(--muted); font-size: 13.5px; }
+    .lmd-dlg-foot { border-top: 1px solid var(--line); padding: 9px 15px; font-size: 11px; color: var(--muted); }
+
+    /* Lightbox */
+    .lm-zoom { position: fixed; inset: 0; z-index: 2000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: rgba(1, 10, 24, .92); backdrop-filter: blur(4px); }
+    .lm-zoom.is-open { display: flex; }
+    .lm-zoom img { max-width: 100%; max-height: calc(100vh - 120px); border-radius: 10px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
+    .lm-zoom p { color: #e2e8f0; margin: 0; font-size: 13.5px; text-align: center; }
+    .lm-zoom button { position: absolute; border: 0; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; font-size: 22px; }
+    .lm-zoom button:hover { background: rgba(255, 255, 255, .28); }
+    .lm-zoom .is-close { top: 16px; right: 16px; }
+    .lm-zoom .is-prev { left: 16px; top: 50%; }
+    .lm-zoom .is-next { right: 16px; top: 50%; }
+
+    .lmd-overlay { display: none; }
+
+    /* Responsive */
+    @media (max-width: 1180px) {
+        .lmd { --sidebar: 256px; --toc: 185px; }
+        .lmd-header-actions .lmd-app-link { display: none; }
+    }
+    @media (max-width: 980px) {
+        .lmd-layout { grid-template-columns: var(--sidebar) minmax(0, 1fr); }
+        .lmd-rightbar { display: none; }
+        .lmd-mobile-toc { display: block; }
+    }
+    @media (max-width: 760px) {
+        .lmd { --top: 62px; }
+        .lmd-layout { display: block; }
+        .lmd-menu-btn { display: inline-flex; }
+        .lmd-sidebar {
+            position: fixed; left: 0; top: var(--top); bottom: 0; z-index: 48;
+            width: min(296px, 84vw); height: auto;
+            transform: translateX(-110%); transition: transform .22s var(--ease);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+        }
+        .lmd-sidebar.is-open { transform: none; }
+        .lmd-overlay.is-open { display: block; position: fixed; inset: var(--top) 0 0; z-index: 47; background: rgba(1, 16, 36, .48); }
+        .lmd-header { padding: 0 12px; gap: 8px; }
+        .lmd-header-actions .lmd-pill, .lmd-header-actions .lmd-print-btn { display: none; }
+        .lmd-header-center { justify-content: flex-end; }
+        .lmd-search-btn { width: 38px; min-width: 38px; padding: 0; justify-content: center; }
+        .lmd-search-btn .lmd-sb-text, .lmd-search-btn kbd { display: none; }
+        .lmd-brand small { display: none; }
+        .lmd-main { padding: 24px 16px 40px; }
+        .lmd-quick-grid { grid-template-columns: 1fr; }
+        .lmd-prev-next { grid-template-columns: 1fr; }
+        .lmd-pn-card.is-next { text-align: left; align-items: flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .lmd *, .lmd *::before, .lmd *::after { animation: none !important; transition: none !important; }
+    }
+    @media print {
+        .lmd-header, .lmd-sidebar, .lmd-rightbar, .lmd-progress, .lmd-mobile-toc, .lmd-doc-footer, .lmd-overlay, .lm-zoom, .lmd-dialog, .lmd-skip { display: none !important; }
+        .lmd-layout { display: block; }
+        .lmd-main { padding: 0; }
+        .lmd-doc { max-width: none; }
+        .lm-fig { break-inside: avoid; }
+    }
+</style>
+
+<div class="lmd" id="lmdRoot">
+    <a class="lmd-skip" href="#lmdDoc">Saltar al artículo</a>
+
+    <header class="lmd-header">
+        <button type="button" class="lmd-btn is-icon lmd-menu-btn" id="lmdMenuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+        <a class="lmd-brand" href="#introduccion" aria-label="LEAF Restaurante, inicio del manual">
+            <img src="/assets/restaurant/images/leaf-icon.png?v=2" width="38" height="38" alt="LEAF Restaurante">
+            <span><b>LEAF <span>RESTAURANTE</span></b><small>Centro de documentación</small></span>
+        </a>
+        <div class="lmd-header-center">
+            <button type="button" class="lmd-search-btn" id="lmdSearchOpen" aria-label="Buscar en el manual">
+                <span class="lmd-sb-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <span class="lmd-sb-text">Buscar en el manual…</span>
+                </span>
+                <kbd>Ctrl K</kbd>
+            </button>
+        </div>
+        <div class="lmd-header-actions">
+            <span class="lmd-pill">{% if role_label %}{{ role_label }}{% else %}Manual v1.0{% endif %}</span>
+            <button type="button" class="lmd-btn is-icon is-ghost" id="lmdThemeBtn" aria-label="Activar modo oscuro" title="Cambiar apariencia">☾</button>
+            <button type="button" class="lmd-btn lmd-print-btn" id="lmdPrintBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                Imprimir
+            </button>
+            {% if is_guest %}
+            <a class="lmd-btn is-primary lmd-app-link" href="/login?redirect-to=/manual">Iniciar sesión</a>
+            {% else %}
+            <a class="lmd-btn is-primary lmd-app-link" href="/app/restaurante">Ir al sistema ↗</a>
+            {% endif %}
+        </div>
+    </header>
+
+    <div class="lmd-progress" id="lmdProgress" aria-hidden="true"></div>
+    <div class="lmd-overlay" id="lmdOverlay"></div>
+
+    <div class="lmd-layout">
+        <aside class="lmd-sidebar" id="lmdSidebar" aria-label="Navegación del manual">
+            <div class="lmd-side-head">
+                <strong>Manual de usuario</strong>
+                <span>ES</span>
+            </div>
+            <nav id="lmdNav"></nav>
+            <div class="lmd-side-foot">
+                <b>LEAF ERP · Grintsys</b>
+                <span>{{ section_count }} temas · {{ figure_count }} capturas reales</span><br>
+                <span>Desarrollado por Juan Manuel Padilla</span>
+            </div>
+        </aside>
+
+        <main class="lmd-main">
+            <article class="lmd-doc" id="lmdDoc" tabindex="-1" aria-label="Artículo del manual"></article>
+        </main>
+
+        <aside class="lmd-rightbar" aria-label="Índice del artículo">
+            <div class="lmd-right-inner">
+                <h2>En este artículo</h2>
+                <nav id="lmdToc"></nav>
+                <div class="lmd-right-help">
+                    <b>¿Necesitas ayuda?</b>
+                    <p>Revisa las soluciones a los inconvenientes más comunes.</p>
+                    <a href="#preguntas-frecuentes" id="lmdHelpLink">Preguntas frecuentes →</a>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <dialog class="lmd-dialog" id="lmdSearchDialog" aria-labelledby="lmdSearchTitle">
+        <div class="lmd-dlg-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <label id="lmdSearchTitle" for="lmdSearchInput" hidden>Buscar en el manual</label>
+            <input type="search" id="lmdSearchInput" placeholder="Busca mesas, punto de venta, dashboard, caja, comandas…" autocomplete="off">
+            <button type="button" class="lmd-btn is-icon is-ghost" id="lmdSearchClose" aria-label="Cerrar búsqueda">×</button>
+        </div>
+        <div class="lmd-dlg-body" id="lmdSearchResults" aria-live="polite"></div>
+        <div class="lmd-dlg-foot">Selecciona un resultado para abrir esa opción · Esc para cerrar</div>
+    </dialog>
+
+    <div class="lm-zoom" id="lmdZoom" role="dialog" aria-modal="true" aria-label="Imagen ampliada">
+        <button type="button" class="is-close" aria-label="Cerrar">×</button>
+        <button type="button" class="is-prev" aria-label="Imagen anterior">‹</button>
+        <img alt="">
+        <p></p>
+        <button type="button" class="is-next" aria-label="Imagen siguiente">›</button>
+    </div>
+
+    <!-- Single source of truth rendered by manual.py from docs/manual.md -->
+    <div id="lmdSource" hidden aria-hidden="true">{{ manual_html | safe }}</div>
+</div>
+
+<script>
+"use strict";
+(function () {
+    const root = document.getElementById("lmdRoot");
+    const source = document.getElementById("lmdSource");
+    const docEl = document.getElementById("lmdDoc");
+    const navEl = document.getElementById("lmdNav");
+    const tocEl = document.getElementById("lmdToc");
+    const sidebar = document.getElementById("lmdSidebar");
+    const overlay = document.getElementById("lmdOverlay");
+    const menuBtn = document.getElementById("lmdMenuBtn");
+    const progressEl = document.getElementById("lmdProgress");
+    const searchDialog = document.getElementById("lmdSearchDialog");
+    const searchInput = document.getElementById("lmdSearchInput");
+    const searchResults = document.getElementById("lmdSearchResults");
+    const zoom = document.getElementById("lmdZoom");
+    const zoomImg = zoom.querySelector("img");
+    const zoomText = zoom.querySelector("p");
+
+    const ROLE_META = {
+        "1": { label: "Primeros pasos", role: "Todos los perfiles" },
+        "2": { label: "Perfil rol mesero", role: "Mesero" },
+        "3": { label: "Perfil rol cocina", role: "Cocina" },
+        "4": { label: "Perfil rol cajero", role: "Cajero" },
+        "5": { label: "Perfil rol cajero de mostrador", role: "Cajero de mostrador" },
+        "6": { label: "Perfil rol gerente o supervisor", role: "Gerente o supervisor" },
+        "7": { label: "Perfil rol dueño o administrador", role: "Dueño o administrador" },
+        "8": { label: "Ayuda y referencias", role: "Todos los perfiles" }
+    };
+
+    const slug = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const cleanText = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+    const estimateMinutes = (text) => Math.max(1, Math.round((text.split(/\s+/).filter(Boolean).length || 120) / 190));
+
+    function wrapAndDecorate(html) {
+        const box = document.createElement("div");
+        box.innerHTML = html;
+        box.querySelectorAll("table").forEach((table) => {
+            const wrap = document.createElement("div");
+            wrap.className = "lmd-table-wrap";
+            table.before(wrap);
+            wrap.appendChild(table);
+            if (table.classList.contains("lm-legend")) {
+                table.querySelectorAll("tbody td:first-child").forEach((td) => td.setAttribute("data-n", td.textContent.trim()));
+            }
+        });
+        box.querySelectorAll("ol[start]").forEach((ol) => {
+            ol.style.counterReset = "lmd-step " + (Number(ol.getAttribute("start")) - 1);
+        });
+        box.querySelectorAll("hr").forEach((hr) => hr.remove());
+        // Convert plain paragraph intro/headings into structured TOC targets
+        const headings = [];
+        box.querySelectorAll("h4").forEach((h4, idx) => {
+            if (!h4.id) h4.id = "sub-" + slug(cleanText(h4)) + "-" + idx;
+            headings.push({ id: h4.id, title: cleanText(h4) });
+        });
+        return { html: box.innerHTML, headings, figCount: box.querySelectorAll(".lm-fig").length, plain: cleanText(box) };
+    }
+
+    // Parse the server-rendered docs/manual.md into structured groups & single-option articles
+    const groups = [];
+    const articles = [];
+    const byId = new Map();
+    const byLegacyAnchor = new Map();
+    const children = [...source.children];
+
+    let preambleNodes = [];
+    let firstH2 = children.findIndex((el) => el.tagName === "H2");
+    if (firstH2 === -1) firstH2 = children.length;
+    preambleNodes = children.slice(0, firstH2);
+
+    // Split preamble into intro paragraph(s) and "Roles y permisos" if present
+    const introNodes = [];
+    let rolesHeading = null;
+    const rolesNodes = [];
+    let inRoles = false;
+    preambleNodes.forEach((node) => {
+        if (node.tagName === "H3") {
+            inRoles = true;
+            rolesHeading = node;
+            return;
+        }
+        if (inRoles) rolesNodes.push(node);
+        else if (node.tagName !== "HR") introNodes.push(node);
+    });
+
+    function addArticle(group, opts) {
+        const dec = wrapAndDecorate(opts.html);
+        const article = {
+            id: opts.id,
+            legacyAnchor: opts.legacyAnchor || opts.id,
+            groupId: group.id,
+            groupTitle: group.title,
+            role: opts.role || group.role || "Todos los perfiles",
+            num: opts.num || "",
+            title: opts.title,
+            short: opts.short || opts.title,
+            intro: opts.intro || "",
+            html: dec.html,
+            headings: dec.headings,
+            figCount: dec.figCount,
+            minutes: estimateMinutes(dec.plain),
+            searchBlob: slug(group.title + " " + opts.title + " " + (opts.role || "") + " " + dec.plain).replace(/-/g, " "),
+            isIntro: Boolean(opts.isIntro)
+        };
+        group.items.push(article);
+        articles.push(article);
+        byId.set(article.id, article);
+        byLegacyAnchor.set(article.legacyAnchor, article);
+        return article;
+    }
+
+    const startGroup = { id: "primeros-pasos", title: "Primeros pasos", role: "Todos los perfiles", items: [] };
+    groups.push(startGroup);
+
+    const hasFullIntro = introNodes.some((n) => cleanText(n).length > 10) || rolesNodes.length > 0;
+    if (hasFullIntro) {
+        addArticle(startGroup, {
+            id: "introduccion",
+            groupTitle: "Primeros pasos",
+            title: "Bienvenido a LEAF Restaurante",
+            short: "Introducción",
+            role: "Todos los perfiles",
+            intro: "Encuentra la guía paso a paso de cada opción del sistema, organizada por perfil de usuario y con capturas reales.",
+            html: introNodes.map((n) => n.outerHTML).join(""),
+            isIntro: true
+        });
+    }
+    if (rolesHeading && rolesNodes.length) {
+        addArticle(startGroup, {
+            id: "roles-y-permisos",
+            legacyAnchor: rolesHeading.id || "qué-puede-hacer-cada-rol",
+            title: cleanText(rolesHeading),
+            short: "Roles de usuario",
+            role: "Todos los perfiles",
+            intro: "Cada persona accede únicamente a las opciones y a la sucursal que corresponden a su perfil.",
+            html: rolesNodes.map((n) => n.outerHTML).join("")
+        });
+    }
+
+    // Parse chapters "## N. ..." and their "### ..." options
+    let i = firstH2;
+    while (i < children.length) {
+        const node = children[i];
+        if (node.tagName !== "H2") { i++; continue; }
+        const rawTitle = cleanText(node);
+        const m = rawTitle.match(/^(\d+)\.\s+(.*)$/);
+        const chNum = m ? m[1] : "";
+        const chTitle = m ? m[2] : rawTitle;
+        const chAnchor = node.id || slug(rawTitle);
+        i++;
+
+        const chNodes = [];
+        while (i < children.length && children[i].tagName !== "H2") {
+            chNodes.push(children[i]);
+            i++;
+        }
+
+        // Chapter 1 merges directly into "Primeros pasos" just like the reference HTML
+        let group;
+        if (chNum === "1") {
+            group = startGroup;
+        } else {
+            const meta = ROLE_META[chNum] || { label: chTitle, role: chTitle };
+            group = { id: "ch-" + (chNum || slug(chTitle)), title: meta.label, role: meta.role, chAnchor, items: [] };
+            groups.push(group);
+        }
+
+        const subSections = [];
+        const leadNodes = [];
+        let cur = null;
+        chNodes.forEach((el) => {
+            if (el.tagName === "H3") {
+                cur = { heading: el, nodes: [] };
+                subSections.push(cur);
+            } else if (cur) {
+                cur.nodes.push(el);
+            } else if (el.tagName !== "HR") {
+                leadNodes.push(el);
+            }
+        });
+
+        // If a chapter has no ### subsections (e.g., 5. Cajero de mostrador or 8. FAQ), keep it as a single article
+        if (!subSections.length) {
+            const id = chNum === "8" ? "preguntas-frecuentes" : (chAnchor || slug(chTitle));
+            addArticle(group, {
+                id,
+                legacyAnchor: chAnchor,
+                title: chTitle,
+                short: chNum === "8" ? "Preguntas frecuentes" : chTitle,
+                role: group.role,
+                html: leadNodes.map((n) => n.outerHTML).join("")
+            });
+            continue;
+        }
+
+        // If a chapter has lead text before its first ###, add a short summary article
+        if (leadNodes.some((n) => cleanText(n).length > 10)) {
+            addArticle(group, {
+                id: "resumen-" + (chNum || slug(chTitle)),
+                legacyAnchor: chAnchor,
+                title: chTitle + " · Resumen",
+                short: "Resumen del perfil",
+                role: group.role,
+                html: leadNodes.map((n) => n.outerHTML).join("")
+            });
+        }
+
+        subSections.forEach((sec) => {
+            const t = cleanText(sec.heading);
+            const nm = t.match(/^(\d+\.\d+)\s+(.*)$/);
+            const num = nm ? nm[1] : "";
+            const titleText = nm ? nm[2] : t;
+            const shortTitle = titleText.split(":")[0].trim() || titleText;
+            const legacy = sec.heading.id || slug(t);
+            addArticle(group, {
+                id: legacy,
+                legacyAnchor: legacy,
+                num,
+                title: titleText,
+                short: shortTitle,
+                role: group.role,
+                html: sec.nodes.map((n) => n.outerHTML).join("")
+            });
+        });
+    }
+
+    // Remove empty Primeros pasos if single-role user has no preamble/ch1
+    const activeGroups = groups.filter((g) => g.items.length > 0);
+    if (!activeGroups.length) return;
+
+    // Quick-access cards injected on the Introducción article
+    function buildIntroCards() {
+        const pick = (fn) => articles.find(fn);
+        const candidates = [
+            { art: pick((a) => a.id === "roles-y-permisos"), icon: "♙", desc: "Consulta qué puede hacer cada perfil del restaurante." },
+            { art: pick((a) => a.groupId === "ch-2" && /punto de venta|atender una mesa/i.test(a.title)), icon: "≡", desc: "Abre cuentas, agrega platillos y envía comandas a cocina." },
+            { art: pick((a) => a.groupId === "ch-3"), icon: "⏱", desc: "Recibe comandas y avanza estados en la pantalla KDS." },
+            { art: pick((a) => a.groupId === "ch-4" && /cobrar|pantalla de pago|arqueo/i.test(a.title)), icon: "L", desc: "Cobra, factura SAR, realiza arqueos y cierra el turno." },
+            { art: pick((a) => /dashboard/i.test(a.title)), icon: "▥", desc: "Supervisa el restaurante en vivo: ventas, mesas y cocina." },
+            { art: pick((a) => a.id === "preguntas-frecuentes"), icon: "?", desc: "Respuestas rápidas a los inconvenientes más comunes." }
+        ].filter((c) => c.art);
+
+        if (!candidates.length) return "";
+        return (
+            '<div class="lmd-hero-card">' +
+                '<b>Guía de capacitación · LEAF ERP</b>' +
+                '<h2>Manual de usuario por rol</h2>' +
+                '<p>Selecciona tu perfil en el menú de la izquierda y elige una opción para ver exactamente qué hace, cómo usarla paso a paso y sus capturas reales.</p>' +
+            '</div>' +
+            '<div class="lmd-quick-grid">' +
+                candidates.map((c) =>
+                    '<a class="lmd-quick-card" href="#' + c.art.id + '">' +
+                        '<span class="lmd-quick-icon" aria-hidden="true">' + c.icon + '</span>' +
+                        '<b>' + c.art.short + '</b>' +
+                        '<p>' + c.desc + '</p>' +
+                        '<span class="lmd-quick-cta">Ver guía →</span>' +
+                    '</a>'
+                ).join("") +
+            '</div>'
+        );
+    }
+
+    // Wire FAQ shortcut in right sidebar
+    const faqArt = articles.find((a) => a.id === "preguntas-frecuentes");
+    const helpLink = document.getElementById("lmdHelpLink");
+    if (faqArt) helpLink.href = "#" + faqArt.id;
+    else helpLink.parentElement.hidden = true;
+
+    // Render left sidebar
+    function renderSidebar() {
+        navEl.innerHTML = activeGroups.map((g, gi) =>
+            '<section class="lmd-nav-group' + (gi === 0 || activeGroups.length === 1 ? " is-open" : "") + '" data-group="' + g.id + '">' +
+                '<button type="button" class="lmd-nav-group-btn" aria-expanded="' + (gi === 0 || activeGroups.length === 1) + '">' +
+                    '<span>' + g.title + '</span>' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>' +
+                '</button>' +
+                '<div class="lmd-nav-group-items">' +
+                    g.items.map((a) =>
+                        '<a class="lmd-side-link" href="#' + a.id + '" data-art="' + a.id + '">' +
+                            (a.num ? '<span class="lmd-side-num">' + a.num + '</span>' : '<span class="lmd-side-icon" aria-hidden="true">•</span>') +
+                            '<span>' + a.short + '</span>' +
+                        '</a>'
+                    ).join("") +
+                '</div>' +
+            '</section>'
+        ).join("");
+
+        navEl.querySelectorAll(".lmd-nav-group-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const groupEl = btn.closest(".lmd-nav-group");
+                const opening = !groupEl.classList.contains("is-open");
+                groupEl.classList.toggle("is-open", opening);
+                btn.setAttribute("aria-expanded", String(opening));
+            });
+        });
+    }
+
+    let currentArt = null;
+    let feedbackState = {};
+    let currentFigures = [];
+    let zoomIndex = 0;
+
+    function openZoom(i) {
+        if (!currentFigures.length) return;
+        zoomIndex = (i + currentFigures.length) % currentFigures.length;
+        const img = currentFigures[zoomIndex].querySelector("img");
+        const cap = currentFigures[zoomIndex].querySelector("figcaption");
+        zoomImg.src = img.src;
+        zoomImg.alt = img.alt;
+        zoomText.textContent = cap ? cap.textContent : img.alt;
+        zoom.classList.add("is-open");
+    }
+    const closeZoom = () => zoom.classList.remove("is-open");
+    zoom.querySelector(".is-close").addEventListener("click", closeZoom);
+    zoom.querySelector(".is-prev").addEventListener("click", (e) => { e.stopPropagation(); openZoom(zoomIndex - 1); });
+    zoom.querySelector(".is-next").addEventListener("click", (e) => { e.stopPropagation(); openZoom(zoomIndex + 1); });
+    zoom.addEventListener("click", (e) => { if (e.target === zoom) closeZoom(); });
+
+    function closeMobileSidebar() {
+        sidebar.classList.remove("is-open");
+        overlay.classList.remove("is-open");
+        menuBtn.setAttribute("aria-expanded", "false");
+    }
+
+    function renderArticle(art, focusHeading = false) {
+        if (!art) return;
+        currentArt = art;
+        document.title = art.short + " | Manual de usuario · LEAF Restaurante";
+
+        const idx = articles.indexOf(art);
+        const prev = articles[idx - 1];
+        const next = articles[idx + 1];
+
+        const tocHtml = art.headings.length
+            ? art.headings.map((h) => '<a class="lmd-toc-link" href="#' + art.id + "/" + h.id + '" data-toc="' + h.id + '">' + h.title + '</a>').join("")
+            : '<p class="lmd-toc-empty">Sección única sin subapartados.</p>';
+
+        const bodyHtml = (art.isIntro ? buildIntroCards() : "") + art.html;
+        const figChip = art.figCount ? '<span class="lmd-meta-dot" aria-hidden="true"></span><span class="lmd-meta-text">' + art.figCount + (art.figCount === 1 ? " captura" : " capturas") + '</span>' : "";
+
+        docEl.innerHTML =
+            '<div class="lmd-crumbs">' +
+                '<a href="#' + articles[0].id + '">Manual</a>' +
+                '<span aria-hidden="true">/</span>' +
+                '<span>' + art.groupTitle + '</span>' +
+                '<span aria-hidden="true">/</span>' +
+                '<b>' + art.short + '</b>' +
+            '</div>' +
+            '<div class="lmd-doc-head">' +
+                '<div class="lmd-doc-kicker">' + art.groupTitle + '</div>' +
+                '<h1>' + (art.num ? '<span class="lmd-title-num">' + art.num + '</span>' : "") + '<span>' + art.title + '</span></h1>' +
+                (art.intro ? '<p class="lmd-intro">' + art.intro + '</p>' : "") +
+                '<div class="lmd-meta">' +
+                    '<span class="lmd-chip">♙ ' + art.role + '</span>' +
+                    '<span class="lmd-meta-dot" aria-hidden="true"></span>' +
+                    '<span class="lmd-meta-text">' + art.minutes + ' min de lectura</span>' +
+                    figChip +
+                '</div>' +
+            '</div>' +
+            '<div class="lmd-divider"></div>' +
+            (art.headings.length ? '<details class="lmd-mobile-toc"><summary>En este artículo</summary>' + tocHtml + '</details>' : "") +
+            '<div class="lmd-content">' + bodyHtml + '</div>' +
+            '<footer class="lmd-doc-footer">' +
+                '<div class="lmd-feedback">' +
+                    '<strong>¿Te resultó útil esta guía?</strong>' +
+                    '<span class="lmd-fb-btns">' +
+                        '<button type="button" class="lmd-btn" data-fb="yes" aria-pressed="' + (feedbackState[art.id] === "yes") + '">✓ Sí</button>' +
+                        '<button type="button" class="lmd-btn" data-fb="no" aria-pressed="' + (feedbackState[art.id] === "no") + '">No</button>' +
+                    '</span>' +
+                    '<span id="lmdFbMsg" aria-live="polite">' + (feedbackState[art.id] ? "Gracias por tu valoración." : "") + '</span>' +
+                '</div>' +
+                '<div class="lmd-prev-next">' +
+                    (prev ? '<a class="lmd-pn-card" href="#' + prev.id + '"><span class="lmd-pn-dir">← Anterior</span><b>' + (prev.num ? prev.num + " · " : "") + prev.short + '</b></a>' : '<div></div>') +
+                    (next ? '<a class="lmd-pn-card is-next" href="#' + next.id + '"><span class="lmd-pn-dir">Siguiente →</span><b>' + (next.num ? next.num + " · " : "") + next.short + '</b></a>' : '<a class="lmd-pn-card is-next" href="#' + articles[0].id + '"><span class="lmd-pn-dir">↺ Volver</span><b>' + articles[0].short + '</b></a>') +
+                '</div>' +
+                '<p class="lmd-credit">LEAF Restaurante · Grintsys · Desarrollado por Juan Manuel Padilla</p>' +
+            '</footer>';
+
+        tocEl.innerHTML = tocHtml;
+
+        // Mark active sidebar item & ensure its role group is expanded
+        navEl.querySelectorAll(".lmd-side-link").forEach((a) => {
+            const on = a.dataset.art === art.id;
+            if (on) a.setAttribute("aria-current", "page");
+            else a.removeAttribute("aria-current");
+        });
+        const activeGroup = navEl.querySelector('.lmd-nav-group[data-group="' + art.groupId + '"]');
+        if (activeGroup) {
+            activeGroup.classList.add("is-open");
+            activeGroup.querySelector(".lmd-nav-group-btn").setAttribute("aria-expanded", "true");
+        }
+
+        // Bind portrait detection & lightbox zoom on screenshots
+        currentFigures = [...docEl.querySelectorAll(".lm-fig")];
+        currentFigures.forEach((fig, i) => {
+            const img = fig.querySelector("img");
+            const mark = () => { if (img.naturalHeight > img.naturalWidth) fig.classList.add("is-portrait"); };
+            if (img.complete) mark();
+            else img.addEventListener("load", mark, { once: true });
+            const btn = fig.querySelector(".lm-fig-zoom");
+            if (btn) btn.addEventListener("click", () => openZoom(i));
+        });
+
+        // Feedback buttons (local only)
+        docEl.querySelectorAll("[data-fb]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                feedbackState[art.id] = btn.dataset.fb;
+                docEl.querySelectorAll("[data-fb]").forEach((x) => x.setAttribute("aria-pressed", String(x === btn)));
+                document.getElementById("lmdFbMsg").textContent = "Gracias por tu valoración.";
+            });
+        });
+
+        // Rewrite internal markdown anchors pointing to other sections into SPA hash routes
+        docEl.querySelectorAll('.lmd-content a[href^="#"]').forEach((link) => {
+            const target = decodeURIComponent(link.getAttribute("href").slice(1));
+            const match = byId.get(target) || byLegacyAnchor.get(target);
+            if (match) link.setAttribute("href", "#" + match.id);
+        });
+
+        closeMobileSidebar();
+        window.scrollTo({ top: 0, behavior: "instant" });
+        if (focusHeading) docEl.focus({ preventScroll: true });
+        updateScroll();
+    }
+
+    function routeFromHash(focus = false) {
+        const raw = decodeURIComponent(location.hash.slice(1));
+        const parts = raw.split("/");
+        const art = byId.get(parts[0]) || byLegacyAnchor.get(parts[0]) || articles[0];
+        if (!currentArt || currentArt.id !== art.id) renderArticle(art, focus && !parts[1]);
+        if (parts[1]) {
+            const targetEl = document.getElementById(parts[1]);
+            if (targetEl) requestAnimationFrame(() => targetEl.scrollIntoView({ behavior: "smooth", block: "start" }));
+        }
+    }
+
+    function updateScroll() {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        progressEl.style.width = (max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0) + "%";
+        if (!currentArt || !currentArt.headings.length) return;
+        let activeId = currentArt.headings[0].id;
+        currentArt.headings.forEach((h) => {
+            const el = document.getElementById(h.id);
+            if (el && el.getBoundingClientRect().top <= 135) activeId = h.id;
+        });
+        tocEl.querySelectorAll("[data-toc]").forEach((a) => a.classList.toggle("is-active", a.dataset.toc === activeId));
+    }
+
+    let scrollTick = false;
+    window.addEventListener("scroll", () => {
+        if (scrollTick) return;
+        scrollTick = true;
+        requestAnimationFrame(() => { scrollTick = false; updateScroll(); });
+    }, { passive: true });
+    window.addEventListener("hashchange", () => routeFromHash(true));
+
+    // Mobile drawer
+    menuBtn.addEventListener("click", () => {
+        const open = sidebar.classList.toggle("is-open");
+        overlay.classList.toggle("is-open", open);
+        menuBtn.setAttribute("aria-expanded", String(open));
+    });
+    overlay.addEventListener("click", closeMobileSidebar);
+
+    // Light / Dark theme toggle
+    const themeBtn = document.getElementById("lmdThemeBtn");
+    function setTheme(dark) {
+        root.dataset.theme = dark ? "dark" : "light";
+        themeBtn.textContent = dark ? "☀" : "☾";
+        themeBtn.setAttribute("aria-label", dark ? "Activar modo claro" : "Activar modo oscuro");
+        try { localStorage.setItem("leaf-manual-theme", dark ? "dark" : "light"); } catch (e) {}
+    }
+    let savedTheme = "light";
+    try { savedTheme = localStorage.getItem("leaf-manual-theme") || "light"; } catch (e) {}
+    setTheme(savedTheme === "dark");
+    themeBtn.addEventListener("click", () => setTheme(root.dataset.theme !== "dark"));
+    document.getElementById("lmdPrintBtn").addEventListener("click", () => window.print());
+
+    // Search Modal (Ctrl+K)
+    function renderSearch() {
+        const q = slug(searchInput.value).replace(/-/g, " ").trim();
+        const terms = q ? q.split(/\s+/) : [];
+        const matches = terms.length
+            ? articles.filter((a) => terms.every((t) => a.searchBlob.includes(t))).slice(0, 20)
+            : articles.filter((a) => /introduccion|roles|punto de venta|cocina|dashboard|arqueo|preguntas/i.test(a.title + " " + a.id)).slice(0, 8);
+
+        searchResults.innerHTML =
+            '<p class="lmd-dlg-label">' + (q ? matches.length + " resultado" + (matches.length === 1 ? "" : "s") : "Accesos rápidos") + '</p>' +
+            (matches.length
+                ? matches.map((a) =>
+                    '<button type="button" class="lmd-dlg-item" data-go="' + a.id + '">' +
+                        '<small>' + a.groupTitle + (a.num ? " · " + a.num : "") + '</small>' +
+                        '<b>' + a.title + '</b>' +
+                        '<p>' + a.role + ' · ' + a.minutes + ' min de lectura</p>' +
+                    '</button>'
+                ).join("")
+                : '<p class="lmd-dlg-empty">Sin resultados para esa búsqueda. Prueba con mesa, comanda, dashboard, factura o arqueo.</p>');
+
+        searchResults.querySelectorAll("[data-go]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                searchDialog.close();
+                location.hash = btn.dataset.go;
+            });
+        });
+    }
+    function openSearch() {
+        searchInput.value = "";
+        renderSearch();
+        if (typeof searchDialog.showModal === "function") searchDialog.showModal();
+        else searchDialog.setAttribute("open", "");
+        searchInput.focus();
+    }
+    document.getElementById("lmdSearchOpen").addEventListener("click", openSearch);
+    document.getElementById("lmdSearchClose").addEventListener("click", () => searchDialog.close());
+    searchInput.addEventListener("input", renderSearch);
+    searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            const first = searchResults.querySelector("[data-go]");
+            if (first) first.click();
+        }
+    });
+    searchDialog.addEventListener("click", (e) => { if (e.target === searchDialog) searchDialog.close(); });
+
+    document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+            e.preventDefault();
+            if (!searchDialog.open) openSearch();
+        }
+        if (e.key === "Escape") {
+            closeMobileSidebar();
+            if (zoom.classList.contains("is-open")) closeZoom();
+        }
+        if (zoom.classList.contains("is-open")) {
+            if (e.key === "ArrowLeft") openZoom(zoomIndex - 1);
+            if (e.key === "ArrowRight") openZoom(zoomIndex + 1);
+        }
+    });
+
+    renderSidebar();
+    routeFromHash(false);
+})();
+</script>
+{% endblock %}

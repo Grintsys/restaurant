@@ -180,8 +180,39 @@ def ensure_cai_for_prefix(
     initial_number="00000001",
     final_number="09999999",
     days_valid=3650,
+    company=None,
 ):
     """Create an active SAR CAI authorization for a Sales Invoice series if none exists."""
+    if frappe.db.exists("DocType", "Fiscal Authorization") and frappe.db.table_exists("Fiscal Authorization"):
+        company = company or frappe.defaults.get_global_default("company") or frappe.db.get_value("Company", {}, "name")
+        if frappe.db.exists(
+            "Fiscal Authorization",
+            {"naming_series": prefix, "document_type": "Sales Invoice", "status": "Active", "docstatus": 1},
+        ):
+            return []
+        auth_name = f"QA-{prefix.rstrip('.#')}-{label[-6:]}"
+        doc = frappe.get_doc({
+            "doctype": "Fiscal Authorization",
+            "authorization_name": auth_name,
+            "company": company,
+            "regime_type": "CAI",
+            "cai_code": label,
+            "declaration_number": label,
+            "document_type": "Sales Invoice",
+            "naming_series": prefix,
+            "initial_number": int(initial_number),
+            "final_number": int(final_number),
+            "reception_date": add_days(nowdate(), -1),
+            "issue_deadline": add_days(nowdate(), days_valid),
+        })
+        doc.insert(ignore_permissions=True)
+        doc.submit()
+        if doc.status != "Active":
+            doc.db_set("status", "Active")
+        return ["Fiscal Authorization"]
+
+    if not (frappe.db.exists("DocType", "CAI") and frappe.db.table_exists("CAI")):
+        return []
     if frappe.db.exists("CAI", {"prefix": prefix, "status": "Active"}):
         return []
     doc = frappe.get_doc({
@@ -204,9 +235,17 @@ def ensure_cai_for_prefix(
 
 
 def _ensure_cai():
-    if not frappe.db.exists("POS Profile", QA_POS_PROFILE) or frappe.db.exists("CAI", {"prefix": QA_SAR_PREFIX}):
+    if not frappe.db.exists("POS Profile", QA_POS_PROFILE):
         return []
-    return ensure_cai_for_prefix(QA_SAR_PREFIX, label=QA_CAI)
+    if frappe.db.exists("DocType", "Fiscal Authorization") and frappe.db.table_exists("Fiscal Authorization"):
+        if frappe.db.exists("Fiscal Authorization", {"naming_series": QA_SAR_PREFIX, "docstatus": 1}):
+            return []
+        return ensure_cai_for_prefix(QA_SAR_PREFIX, label=QA_CAI)
+    if frappe.db.exists("DocType", "CAI") and frappe.db.table_exists("CAI"):
+        if frappe.db.exists("CAI", {"prefix": QA_SAR_PREFIX}):
+            return []
+        return ensure_cai_for_prefix(QA_SAR_PREFIX, label=QA_CAI)
+    return []
 
 
 def _ensure_stages():

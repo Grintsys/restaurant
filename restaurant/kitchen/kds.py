@@ -78,6 +78,7 @@ def _display_dict(row, pos_profiles, item_groups, stages, can_write):
         "auto_clear": cint(row.auto_clear),
         "auto_clear_minutes": cint(row.auto_clear_minutes),
         "branch": cstr(row.branch),
+        "company": cstr(row.get("company") or ""),
         "pos_profiles": pos_profiles,
         "item_groups": item_groups,
         "stages": stages,
@@ -105,19 +106,32 @@ def _enabled_displays():
     ]
 
 
-def _read_displays_batch(stage_by_name, active_branch=None):
+def _read_displays_batch(stage_by_name, active_branch=None, company=None):
     """Load the permitted preparation displays with their child tables in 4 batch queries."""
+    effective_company = company or _get_order_company()
+    has_company_field = frappe.get_meta(DISPLAY).has_field("company")
+    display_filters = {}
+    if effective_company and has_company_field:
+        display_filters["company"] = effective_company
+    display_fields = [
+        "name", "display_name", "description", "enabled", "branch",
+        "auto_clear", "auto_clear_minutes", "modified",
+    ]
+    if has_company_field:
+        display_fields.append("company")
     rows = frappe.get_list(
         DISPLAY,
-        fields=[
-            "name", "display_name", "description", "enabled", "branch",
-            "auto_clear", "auto_clear_minutes", "modified",
-        ],
+        filters=display_filters,
+        fields=display_fields,
         order_by="display_name asc, name asc",
         limit_page_length=0,
     )
     if active_branch:
-        rows = [row for row in rows if not row.branch or row.branch == active_branch]
+        rows = [
+            row for row in rows
+            if row.branch == active_branch
+            or (not row.branch and (not effective_company or (has_company_field and row.get("company") == effective_company)))
+        ]
     if not rows:
         return []
     children = {}
@@ -150,7 +164,8 @@ def _read_displays_batch(stage_by_name, active_branch=None):
 
 def _eligible_items(doc, display, station=None):
     if (
-        (display["branch"] and doc.get("branch") != display["branch"])
+        (display.get("company") and doc.get("company") and doc.company != display["company"])
+        or (display["branch"] and doc.get("branch") != display["branch"])
         or doc.status not in ("En curso", "Facturada")
         or cint(doc.docstatus) == 2
         or doc.kds_status == "Sin enviar"
@@ -298,11 +313,16 @@ def get_kds_state(display_name=None, station=None):
 
     _require_pos_user()
     active_branch = _get_working_branch()
+    active_company = _get_order_company()
 
     stages_catalog = _read_stages()
     stage_by_name = {s["name"]: s for s in stages_catalog}
 
-    displays = _read_displays_batch(stage_by_name=stage_by_name, active_branch=active_branch)
+    displays = _read_displays_batch(
+        stage_by_name=stage_by_name,
+        active_branch=active_branch,
+        company=active_company,
+    )
     selected = next((row for row in displays if row["name"] == display_name), None)
     if display_name and not selected:
         frappe.throw(_("No tienes acceso a la pantalla seleccionada."), frappe.PermissionError)
@@ -313,7 +333,7 @@ def get_kds_state(display_name=None, station=None):
 
     now = now_datetime()
     order_filters = {
-        "company": _get_order_company(),
+        "company": active_company,
         "status": ["in", ["En curso", "Facturada"]],
         "docstatus": ["!=", 2],
         "kds_status": ["in", ["En preparación", "Listo", "Entregado"]],
@@ -415,7 +435,7 @@ def save_display(data):
     _require_pos_user()
     data = _parse_data(data)
     doc = _editable_doc(DISPLAY, data)
-    for field in ("display_name", "description", "branch", "enabled", "auto_clear", "auto_clear_minutes"):
+    for field in ("display_name", "description", "branch", "company", "enabled", "auto_clear", "auto_clear_minutes"):
         if field in data:
             doc.set(field, data[field])
     for field, link_field in (("pos_profiles", "pos_profile"), ("item_groups", "item_group"), ("stages", "stage")):

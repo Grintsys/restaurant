@@ -5,6 +5,7 @@ from frappe import _
 from frappe.permissions import get_doc_permissions, get_role_permissions
 from frappe.utils import cstr
 
+from restaurant.pos_context import _resolve_company_for_branch
 from restaurant.pos_settings.stations import (
     DEFAULT_PRINTER_PORT,
     PAPER_WIDTHS,
@@ -49,6 +50,7 @@ def get_commands(search="", start=0, page_length=20, filters=None):
             "name",
             "command_name",
             "branch",
+            "company",
             "enabled",
             "print_mode",
             "printer_name",
@@ -113,6 +115,7 @@ def save_command(document):
     for fieldname in (
         "command_name",
         "branch",
+        "company",
         "enabled",
         "print_mode",
         "printer_name",
@@ -146,6 +149,16 @@ def validate_command(doc):
     if not doc.branch:
         frappe.throw(_("Selecciona la sucursal de la comanda."))
     _check_readable_link("Branch", doc.branch)
+    doc.company = cstr(doc.get("company")).strip() or _resolve_company_for_branch(doc.branch)
+    if doc.company:
+        _check_readable_link("Company", doc.company)
+        branch_company = _resolve_company_for_branch(doc.branch, fallback_default=False)
+        if branch_company and doc.company != branch_company:
+            frappe.throw(
+                _("La sucursal {0} pertenece a la empresa {1}, no a {2}.").format(
+                    doc.branch, branch_company, doc.company
+                )
+            )
     doc.enabled = validate_bool_flag(doc.enabled, _("estado de la comanda"))
     _validate_printer(doc)
     if not doc.get("groups"):

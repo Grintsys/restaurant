@@ -131,9 +131,59 @@ def _get_foreign_branches(company):
     return sorted(_get_profile_branches({"company": ["!=", company]}) - _get_profile_branches({"company": company}))
 
 
+def _resolve_company_for_branch(branch=None, fallback_default=True):
+    """Resolve the Company owning a Branch via its POS Profiles, with optional default-company fallback."""
+    branch = cstr(branch).strip()
+    if branch and frappe.db.has_column("POS Profile", "branch"):
+        companies = frappe.get_all(
+            "POS Profile",
+            filters={"branch": branch, "company": ["is", "set"]},
+            pluck="company",
+            order_by="disabled asc, creation asc",
+            limit=1,
+        )
+        if companies:
+            return companies[0]
+    return _get_default_company() if fallback_default else None
+
+
+def _is_restaurant_pos_profile(doc):
+    """Return True when a POS Profile has explicit restaurant configuration or KDS usage.
+
+    Avoids blocking pure POS Awesome profiles where checkbox Custom Fields merely carry default=1.
+    """
+    explicit_value_fields = (
+        "restaurant_tip_account",
+        "restaurant_default_preset",
+        "restaurant_precuenta_format",
+        "restaurant_idle_wallpaper_background",
+        "restaurant_idle_wallpaper_logo",
+        "restaurant_display_image_1",
+        "restaurant_display_image_2",
+        "restaurant_display_image_3",
+    )
+    if any(cstr(doc.get(fieldname)).strip() for fieldname in explicit_value_fields):
+        return True
+    if cint(doc.get("restaurant_enable_self_order")) or cint(doc.get("restaurant_enable_self_invoicing")):
+        return True
+    if cstr(doc.get("print_format")).strip().startswith("Restaurante Formato"):
+        return True
+    if not doc.is_new() and doc.name:
+        if frappe.db.exists("DocType", "Restaurant Preparation POS") and frappe.db.exists(
+            "Restaurant Preparation POS", {"pos_profile": doc.name}
+        ):
+            return True
+    return False
+
+
 def validate_pos_profile_branch(doc, method=None):
-    """POS Profile hook: one company per branch, and no till changes branch with an open shift or foreign accounts."""
+    """POS Profile hook: require branch on active restaurant profiles, enforce one company per branch,
+    and prevent branch changes while a shift or open orders exist."""
     if not doc.get("branch"):
+        if not cint(doc.get("disabled")) and _is_restaurant_pos_profile(doc):
+            frappe.throw(
+                _("Debes asignar una Sucursal (Branch) al Perfil de POS de Restaurante antes de guardarlo.")
+            )
         return
     other = frappe.db.get_value(
         "POS Profile", {"branch": doc.branch, "company": ["!=", doc.company], "name": ["!=", doc.name]},
@@ -176,7 +226,7 @@ def _get_default_customer():
 
 
 def _get_default_pos_profile(company=None):
-    """First enabled till, preferring the user's branch and the tills the user may open."""
+    """First enabled till for the company, preferring the user's branch and the tills the user may open."""
     filters = {"disabled": 0}
     if company:
         filters["company"] = company
@@ -186,18 +236,13 @@ def _get_default_pos_profile(company=None):
         fields=["name", "company", "currency", "selling_price_list", "warehouse", "customer", "branch"],
         order_by="creation asc",
     )
-    if not profiles and company:
-        profiles = frappe.get_all(
-            "POS Profile",
-            filters={"disabled": 0},
-            fields=["name", "company", "currency", "selling_price_list", "warehouse", "customer", "branch"],
-            order_by="creation asc",
-            )
+    if not profiles:
+        return None
     branch = _get_assigned_user_branch()
     reserved = _get_reserved_profiles()
     # Own branch first, then the tills this user may open.
     profiles.sort(key=lambda row: (not (branch and row.branch == branch), row.name in reserved))
-    return profiles[0] if profiles else None
+    return profiles[0]
 
 
 def _resolve_shift_name(pos_opening_shift, missing_message):

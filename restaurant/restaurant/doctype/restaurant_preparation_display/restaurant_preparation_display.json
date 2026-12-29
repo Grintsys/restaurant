@@ -12,6 +12,7 @@
   "description",
   "enabled",
   "branch",
+  "company",
   "pos_profiles",
   "item_groups",
   "stages",
@@ -45,6 +46,15 @@
    "options": "Branch",
    "search_index": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
   },
   {
    "fieldname": "pos_profiles",
@@ -119,7 +129,7 @@
  "links": [],
  "states": [],
  "title_field": "display_name",
- "search_fields": "display_name",
+ "search_fields": "display_name,branch,company",
  "sort_field": "display_name",
  "sort_order": "ASC"
 }

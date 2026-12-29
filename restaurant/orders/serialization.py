@@ -247,6 +247,8 @@ def _get_areas_with_live_tables(branch=None, company=None):
     company = company or _get_order_company()
     effective_branch = _get_working_branch() if branch is None else branch
     area_filters = {"status": "Activa"}
+    if company and frappe.get_meta("Restaurant Area").has_field("company"):
+        area_filters["company"] = company
     if effective_branch:
         area_filters["branch"] = effective_branch
     elif foreign_branches := _get_foreign_branches(company):

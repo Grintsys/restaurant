@@ -7,6 +7,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, cstr, get_datetime, now_datetime
 
+from restaurant.pos_context import _get_default_company, _resolve_company_for_branch
 from restaurant.utils import check_readable_link, parse_whole_number as _whole_number, validate_bool_flag
 
 
@@ -18,10 +19,33 @@ class RestaurantPreparationDisplay(Document):
         self.description = cstr(self.description).strip()
         if len(self.description) > 2000:
             frappe.throw(_("La descripción de la pantalla no puede superar 2000 caracteres."))
-        # Empty branch: the screen serves every branch.
+        # Empty branch: the screen serves every branch of its company.
         self.branch = cstr(self.branch).strip() or None
         if self.branch:
             check_readable_link("Branch", self.branch)
+        self.company = cstr(self.get("company")).strip() or None
+        if not self.company and self.branch:
+            self.company = _resolve_company_for_branch(self.branch, fallback_default=False)
+        if not self.company:
+            for row in self.get("pos_profiles") or []:
+                prof = cstr(row.get("pos_profile")).strip()
+                if prof:
+                    prof_company = frappe.db.get_value("POS Profile", prof, "company")
+                    if prof_company:
+                        self.company = prof_company
+                        break
+        if not self.company:
+            self.company = _get_default_company()
+        if self.company:
+            check_readable_link("Company", self.company)
+            if self.branch:
+                branch_company = _resolve_company_for_branch(self.branch, fallback_default=False)
+                if branch_company and self.company != branch_company:
+                    frappe.throw(
+                        _("La sucursal {0} pertenece a la empresa {1}, no a {2}.").format(
+                            self.branch, branch_company, self.company
+                        )
+                    )
         for fieldname, label in (("enabled", _("Activa")), ("auto_clear", _("Eliminación automática"))):
             self.set(fieldname, validate_bool_flag(self.get(fieldname), label))
         self.auto_clear_minutes = _whole_number(
@@ -29,6 +53,15 @@ class RestaurantPreparationDisplay(Document):
             _("Minutos para retirar pedidos"), 1 if self.auto_clear else 0,
         )
         self._validate_selection("pos_profiles", "pos_profile", "POS Profile")
+        if self.company:
+            for row in self.get("pos_profiles") or []:
+                prof_company = frappe.db.get_value("POS Profile", row.pos_profile, "company")
+                if prof_company and prof_company != self.company:
+                    frappe.throw(
+                        _("El Perfil de POS {0} pertenece a la empresa {1}, no a {2}.").format(
+                            row.pos_profile, prof_company, self.company
+                        )
+                    )
         self._validate_selection("item_groups", "item_group", "Item Group")
         self._validate_selection("stages", "stage", "Restaurant Preparation Stage")
         if len(self.get("stages") or []) < 3:

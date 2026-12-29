@@ -97,17 +97,38 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
 
     # Selling prices are menu data for every POS user; buying prices stay private.
     price_map = {}
-    price_rows = frappe.get_all(
-        "Item Price",
-        filters={"selling": 1},
-        fields=["item_code", "price_list", "price_list_rate"],
-        order_by="modified desc",
-    )
-    for row in price_rows:
-        if selling_price_list and row.price_list == selling_price_list:
-            price_map[row.item_code] = flt(row.price_list_rate, 2)
-        elif row.item_code not in price_map:
-            price_map[row.item_code] = flt(row.price_list_rate, 2)
+    if raw_items:
+        price_filters = {"selling": 1, "item_code": ["in", [item.name for item in raw_items]]}
+        if selling_price_list:
+            price_filters["price_list"] = selling_price_list
+        price_rows = frappe.get_all(
+            "Item Price",
+            filters=price_filters,
+            fields=["item_code", "price_list", "price_list_rate"],
+            order_by="modified desc",
+        )
+        for row in price_rows:
+            if row.item_code not in price_map:
+                price_map[row.item_code] = flt(row.price_list_rate, 2)
+
+    effective_company = company or _get_default_company()
+    if not allowed_categories and effective_company and raw_items and frappe.db.count("Company") > 1:
+        candidate_codes = [item.name for item in raw_items]
+        company_default_items = set(
+            frappe.get_all(
+                "Item Default",
+                filters={
+                    "parent": ["in", candidate_codes],
+                    "parenttype": "Item",
+                    "company": effective_company,
+                },
+                pluck="parent",
+                limit_page_length=0,
+            )
+        )
+        price_list_items = set(price_map.keys()) if selling_price_list else set()
+        allowed_codes = company_default_items | price_list_items
+        raw_items = [item for item in raw_items if item.name in allowed_codes]
 
     option_groups_by_item = {}
     if frappe.db.exists("DocType", "Restaurant Option Group"):
@@ -164,10 +185,10 @@ def _get_catalog_for_pos(selling_price_list=None, allowed_categories=None, compa
                 ],
             })
 
-    command_map = _resolve_command_map(branch)
+    command_map = _resolve_command_map(branch, company=effective_company)
 
     tax_rate_by_item = _get_item_tax_rates(
-        [item.name for item in raw_items], company or _get_default_company()
+        [item.name for item in raw_items], effective_company
     )
 
     used_group_names = []

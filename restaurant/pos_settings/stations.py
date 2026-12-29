@@ -20,17 +20,21 @@ DEFAULT_PRINTER_PORT = 9100
 PAPER_WIDTHS = ("80mm", "58mm")
 
 
-def _load_commands(branch=None):
-    """Return enabled Restaurant Commands of one branch (or all) with their groups, in 2 queries per request."""
+def _load_commands(branch=None, company=None):
+    """Return enabled Restaurant Commands of one branch/company (or all) with their groups, in 2 queries per request."""
     branch = cstr(branch).strip()
+    company = cstr(company).strip()
     cache = getattr(frappe.local, "_restaurant_commands_cache", None)
     if cache is None:
         cache = frappe.local._restaurant_commands_cache = {}
-    if branch in cache:
-        return cache[branch]
+    cache_key = (branch, company)
+    if cache_key in cache:
+        return cache[cache_key]
     filters = {"enabled": 1}
     if branch:
         filters["branch"] = branch
+    if company and frappe.get_meta("Restaurant Command").has_field("company"):
+        filters["company"] = company
     rows = frappe.get_all(
         "Restaurant Command",
         filters=filters,
@@ -68,14 +72,14 @@ def _load_commands(branch=None):
             "print_recipe": cint(row.print_recipe),
             "groups": groups_by_command.get(row.name, []),
         })
-    cache[branch] = commands
+    cache[cache_key] = commands
     return commands
 
 
-def _resolve_command_map(branch=None):
-    """Map each Item Group to the station names of the given branch."""
+def _resolve_command_map(branch=None, company=None):
+    """Map each Item Group to the station names of the given branch/company."""
     mapping = {}
-    for command in _load_commands(branch):
+    for command in _load_commands(branch, company=company):
         for item_group in command["groups"]:
             mapping.setdefault(item_group, []).append(command["command_name"])
     return mapping
@@ -87,9 +91,12 @@ def _row_stations(row):
     return names or [GENERAL_STATION]
 
 
-def get_command_stations(branch=None):
-    """Enabled stations of the given branch (or of all branches) with their branch, for the POS dialog."""
-    return [{"name": command["command_name"], "branch": command["branch"]} for command in _load_commands(branch)]
+def get_command_stations(branch=None, company=None):
+    """Enabled stations of the given branch/company (or of all branches) with their branch, for the POS dialog."""
+    return [
+        {"name": command["command_name"], "branch": command["branch"]}
+        for command in _load_commands(branch, company=company)
+    ]
 
 
 def validate_printer_address(printer_ip, printer_port):

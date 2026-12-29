@@ -6,6 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr
 
+from restaurant.pos_context import _resolve_company_for_branch
 from restaurant.utils import (
     check_readable_link as _check_readable_link,
     LIST_PAGE_LENGTH_LIMIT,
@@ -27,7 +28,7 @@ DOCTYPE = "Restaurant Area"
 AREA_STATUSES = ("Activa", "Inactiva")
 AREA_ICONS = ("Terraza", "Salón", "Barra", "Jardín")
 EDITABLE_FIELDS = (
-    "area_name", "branch", "display_order", "capacity", "status",
+    "area_name", "branch", "company", "display_order", "capacity", "status",
     "description", "image", "icon", "waiter",
     "allow_open_accounts", "color", "notes", "floor_background",
 )
@@ -169,12 +170,24 @@ def validate_area(doc, method=None):
         frappe.throw(_("El color de referencia debe tener el formato #22C55E."))
 
     _check_readable_link("Branch", doc.branch)
+    doc.company = cstr(doc.get("company")).strip() or _resolve_company_for_branch(doc.branch)
+    if doc.company:
+        _check_readable_link("Company", doc.company)
+        branch_company = _resolve_company_for_branch(doc.branch, fallback_default=False)
+        if branch_company and doc.company != branch_company:
+            frappe.throw(
+                _("La sucursal {0} pertenece a la empresa {1}, no a {2}.").format(
+                    doc.branch, branch_company, doc.company
+                )
+            )
     if doc.waiter:
         waiter = _check_readable_link("Employee", doc.waiter)
         if waiter.status != "Active" or waiter.designation != "Mesero":
             frappe.throw(_("El mesero responsable debe ser un empleado activo con cargo Mesero."))
         if waiter.branch != doc.branch:
             frappe.throw(_("El mesero responsable debe pertenecer a la sucursal seleccionada."))
+        if doc.company and waiter.get("company") and waiter.company != doc.company:
+            frappe.throw(_("El mesero responsable debe pertenecer a la empresa seleccionada."))
     if doc.image:
         validate_image_upload(doc.image)
 

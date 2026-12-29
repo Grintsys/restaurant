@@ -10,6 +10,7 @@
  "field_order": [
   "command_name",
   "branch",
+  "company",
   "enabled",
   "printer_section",
   "print_mode",
@@ -40,6 +41,15 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
   },
   {
    "fieldname": "enabled",
@@ -162,5 +172,5 @@
  "sort_field": "command_name",
  "sort_order": "ASC",
  "title_field": "command_name",
- "search_fields": "command_name,branch"
+ "search_fields": "command_name,branch,company"
 }

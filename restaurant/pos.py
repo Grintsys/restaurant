@@ -146,12 +146,15 @@ def get_pos_bootstrap():
 
     # A till without branch is still listed: opening it explains what is missing.
     profile_filters = {"disabled": 0}
+    if company:
+        profile_filters["company"] = company
     if active_branch and not is_supervisor():
         profile_filters["branch"] = ["in", ["", active_branch]]
     if not is_waiter_only():
         # Waiters never open a till, but their accounts need its settings.
         profile_filters["name"] = ["not in", _get_reserved_profiles() or [""]]
-    raw_profiles = frappe.get_all(
+    profile_reader = frappe.get_list if frappe.has_permission("POS Profile", "read") else frappe.get_all
+    raw_profiles = profile_reader(
         "POS Profile",
         filters=profile_filters,
         fields=prof_fields,
@@ -226,6 +229,8 @@ def get_pos_bootstrap():
     areas = _get_areas_with_live_tables(branch=active_branch, company=company)
 
     waiter_filters = {"designation": "Mesero", "status": "Active"}
+    if company:
+        waiter_filters["company"] = company
     if active_branch:
         waiter_filters["branch"] = ["in", [active_branch, "", None]]
     waiters = frappe.get_all(
@@ -251,9 +256,24 @@ def get_pos_bootstrap():
         if cust_meta.has_field(extra_cf):
             cust_fields.append(extra_cf)
 
-    raw_customers = frappe.get_all(
+    customer_filters = {"disabled": 0}
+    active_profile_doc = (
+        frappe.get_cached_doc("POS Profile", active_prof_name)
+        if active_prof_name and frappe.db.exists("POS Profile", active_prof_name)
+        else None
+    )
+    if active_profile_doc and active_profile_doc.get("customer_groups"):
+        allowed_cust_groups = [
+            row.customer_group
+            for row in active_profile_doc.customer_groups
+            if row.get("customer_group")
+        ]
+        if allowed_cust_groups:
+            customer_filters["customer_group"] = ["in", allowed_cust_groups]
+
+    raw_customers = frappe.get_list(
         "Customer",
-        filters={"disabled": 0},
+        filters=customer_filters,
         fields=cust_fields,
         order_by="customer_name asc",
         limit_page_length=200,
@@ -342,7 +362,7 @@ def get_pos_bootstrap():
             "requires_supervisor_auth": not supervisor_flag,
             "linked_waiter": linked_waiter,
         },
-        "supervisors": get_supervisors_for_pos(branch=active_branch),
+        "supervisors": get_supervisors_for_pos(branch=active_branch, company=company),
         "company": {
             "name": company or "Empresa Demostrativa",
             "tax_id": fiscal_info["company_tax_id"],
@@ -360,7 +380,7 @@ def get_pos_bootstrap():
         "price_lists": price_lists,
         "modes_of_payment": modes_of_payment,
         "orders": orders,
-        "command_stations": get_command_stations(active_branch),
+        "command_stations": get_command_stations(active_branch, company=company),
         "presets": presets,
         "idle_wallpaper": get_idle_settings(rpos_config),
         "customer_display": get_customer_display_settings(rpos_config),

@@ -104,7 +104,7 @@ def get_linked_employee_for_user(user=None):
     return row
 
 
-def get_supervisors_for_pos(branch=None):
+def get_supervisors_for_pos(branch=None, company=None):
     """Return active supervisor users (without secrets) for the authorization dropdown."""
     role_rows = frappe.get_all(
         "Has Role",
@@ -121,19 +121,29 @@ def get_supervisors_for_pos(branch=None):
         fields=["name", "full_name"],
         order_by="full_name asc",
     )
-    if not branch:
+    if not branch and not company:
         return [{"user": u.name, "full_name": u.full_name or u.name} for u in users]
 
-    # Respect Branch User Permission if configured on a supervisor
+    # Respect Branch and Company User Permissions if configured on a supervisor
     result = []
     for u in users:
-        allowed_branches = frappe.get_all(
-            "User Permission",
-            filters={"user": u.name, "allow": "Branch"},
-            pluck="for_value",
-        )
-        if not allowed_branches or branch in allowed_branches:
-            result.append({"user": u.name, "full_name": u.full_name or u.name})
+        if branch:
+            allowed_branches = frappe.get_all(
+                "User Permission",
+                filters={"user": u.name, "allow": "Branch"},
+                pluck="for_value",
+            )
+            if allowed_branches and branch not in allowed_branches:
+                continue
+        if company:
+            allowed_companies = frappe.get_all(
+                "User Permission",
+                filters={"user": u.name, "allow": "Company"},
+                pluck="for_value",
+            )
+            if allowed_companies and company not in allowed_companies:
+                continue
+        result.append({"user": u.name, "full_name": u.full_name or u.name})
     return result
 
 

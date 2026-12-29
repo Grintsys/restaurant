@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from restaurant.pos_context import _resolve_company_for_branch
 from restaurant.utils import parse_list_filters, parse_whole_number
 
 HEX_COLOR_PATTERN = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -62,7 +63,7 @@ SUBTYPE_TO_SHAPE = {
     "table_court_basket": "Cancha básquetbol",
 }
 TABLE_LIST_FIELDS = (
-    "name", "restaurant_area", "branch", "table_number", "seats", "shape", "status", "display_order",
+    "name", "restaurant_area", "branch", "company", "table_number", "seats", "shape", "status", "display_order",
     "color", "notes", "modified",
 )
 TABLE_LIST_ORDER = "display_order asc, table_number asc"
@@ -95,6 +96,7 @@ def validate_table(doc):
     area_doc.check_permission("read")
     doc.restaurant_area = area_doc.name
     doc.branch = area_doc.branch
+    doc.company = area_doc.get("company") or _resolve_company_for_branch(area_doc.branch)
 
     doc.table_number = (doc.table_number or "").strip()
     if not doc.table_number:

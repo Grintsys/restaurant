@@ -13,6 +13,7 @@
   "location_details",
   "area_name",
   "branch",
+  "company",
   "display_order",
   "capacity",
   "status",
@@ -49,6 +50,15 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
   },
   {
    "fieldname": "display_order",
@@ -164,6 +174,6 @@
  "sort_field": "display_order",
  "sort_order": "ASC",
  "title_field": "area_name",
- "search_fields": "area_name,branch",
+ "search_fields": "area_name,branch,company",
  "quick_entry": 0
 }

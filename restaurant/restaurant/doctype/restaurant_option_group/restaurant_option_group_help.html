@@ -1,0 +1,23 @@
+<div class="p-1">
+	<h4 style="margin-top: 0;">Guía rápida de configuración: Restaurant Option Group (Modificadores)</h4>
+	<ol>
+		<li><strong>Platillo principal:</strong> Selecciona el <strong>Producto o platillo</strong> al que aplicará este grupo de modificadores (términos de cocción, guarniciones, salsas, extras).</li>
+		<li><strong>Nombre y estado:</strong> Define el <strong>Nombre del grupo</strong> visible para meseros/cajeros (ej. <em>Término de la carne</em> o <em>Extras opcionales</em>) y asegúrate de que <strong>Deshabilitado</strong> esté desmarcado.</li>
+		<li><strong>Reglas de selección:</strong> Para opciones <strong>obligatorias</strong> configura <strong>Mínimo de selecciones</strong> = <code>1</code> y <strong>Máximo de selecciones</strong> = <code>1</code> (o el tope permitido). Para extras <strong>opcionales</strong> usa <strong>Mínimo de selecciones</strong> = <code>0</code>.</li>
+		<li><strong>Moneda y detalle de opciones:</strong> Selecciona la <strong>Moneda</strong> y llena la tabla <strong>Opciones</strong> con cada variante y su precio adicional (<code>0</code> si no tiene recargo).</li>
+	</ol>
+	<hr>
+	<h4>Reglas críticas y multi-compañía:</h4>
+	<ol>
+		<li><strong>Habilitar en el Item:</strong> Asegúrate de que el platillo tenga activa la opción de modificadores (<code>restaurant_options_enabled</code>) en la pestaña de Restaurante del maestro <strong>Item</strong>.</li>
+		<li><strong>Coincidencia de moneda:</strong> La <strong>Moneda</strong> del grupo de opciones debe coincidir con la moneda de la <strong>Price List</strong> usada en el <strong>POS Profile</strong> de la empresa.</li>
+		<li><strong>Control de cocina:</strong> Usa nombres cortos y claros en las opciones para que se lean sin recortes en las comandas térmicas y pantallas KDS.</li>
+	</ol>
+	<hr>
+	<h4>Pantallas relacionadas:</h4>
+	<ul class="mb-0">
+		<li><a href="/app/item">Item (Maestro de platillos y bebidas)</a></li>
+		<li><a href="/app/restaurant-command">Restaurant Command (Impresión de comandas)</a></li>
+		<li><a href="/app/pos-profile">POS Profile (Perfiles de punto de venta)</a></li>
+	</ul>
+</div>

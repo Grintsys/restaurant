@@ -1,0 +1,23 @@
+<div class="p-1">
+	<h4 style="margin-top: 0;">Guía rápida de configuración: Restaurant Telegram Settings</h4>
+	<ol>
+		<li><strong>Crear el bot en Telegram:</strong> Abre Telegram, busca a <code>@BotFather</code>, ejecuta <code>/newbot</code>, sigue los pasos y copia el token generado.</li>
+		<li><strong>Ingresar el token:</strong> Pega el token en <strong>Token del bot</strong> (Frappe lo almacena cifrado).</li>
+		<li><strong>Obtener el Chat ID:</strong> Agrega el bot al grupo de supervisores o gerencia (o inicia una conversación directa con él y escríbele «hola»). Guarda el registro y pulsa <strong>Detectar mi chat</strong> para llenar <strong>Número del chat</strong> (los grupos suelen iniciar con <code>-100...</code>).</li>
+		<li><strong>Identificar y activar:</strong> Asigna un <strong>Nombre del chat</strong> descriptivo, marca <strong>Activar alertas de caja</strong>, guarda el registro y pulsa <strong>Enviar prueba</strong> para confirmar recepción en Telegram.</li>
+	</ol>
+	<hr>
+	<h4>Reglas críticas y multi-compañía:</h4>
+	<ol>
+		<li><strong>Eventos que notifican:</strong> Esta integración envía alertas automáticas al enviar (<em>Submit</em>) un <strong>Restaurant Cash Count</strong> o un <strong>POS Closing Shift</strong>, además de resúmenes de auditoría/errores programados.</li>
+		<li><strong>Configuración global (Single):</strong> Este DocType es único por sitio; en instancias multi-compañía asegúrate de que el grupo de Telegram receptor esté autorizado para supervisar todas las sucursales del sitio o mantén instancias separadas por cliente.</li>
+		<li><strong>Seguridad del token:</strong> Nunca compartas ni pegues el <strong>Token del bot</strong> en tickets, chats públicos ni artículos de conocimiento.</li>
+	</ol>
+	<hr>
+	<h4>Pantallas relacionadas:</h4>
+	<ul class="mb-0">
+		<li><a href="/app/restaurant-cash-count">Restaurant Cash Count (Arqueos de caja)</a></li>
+		<li><a href="/app/restaurant-audit-log">Restaurant Audit Log (Bitácora de auditoría)</a></li>
+		<li><a href="/app/pos-closing-shift">POS Closing Shift (Cierres de turno POS)</a></li>
+	</ul>
+</div>

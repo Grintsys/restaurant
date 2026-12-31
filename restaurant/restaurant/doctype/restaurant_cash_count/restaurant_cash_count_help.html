@@ -1,0 +1,25 @@
+<div class="p-1">
+	<h4 style="margin-top: 0;">Guía rápida de configuración y operación: Restaurant Cash Count (Arqueo)</h4>
+	<ol>
+		<li><strong>Prerrequisito del turno:</strong> Verifica que exista un <strong>POS Opening Shift</strong> abierto y que las denominaciones de billetes y monedas estén creadas en <strong>Restaurant Cash Denomination</strong>.</li>
+		<li><strong>Datos de cabecera:</strong> Elige el <strong>Tipo de Arqueo</strong> y selecciona el <strong>Turno de Apertura POS</strong>; el sistema completará <strong>Perfil POS</strong>, <strong>Empresa</strong>, <strong>Sucursal</strong>, <strong>Moneda</strong> y el cajero.</li>
+		<li><strong>Conteo físico de efectivo:</strong> Ingresa la cantidad de cada billete y moneda en <strong>Denominaciones de Efectivo</strong> y confirma el <strong>Fondo de Caja según Cajero</strong>. Se calcularán <strong>Total en Billetes</strong>, <strong>Total en Monedas</strong> y <strong>Total Efectivo Físico Contado</strong>.</li>
+		<li><strong>Otros métodos y movimientos:</strong> Registra los montos contados en <strong>Métodos de Pago</strong>, agrega vouchers en <strong>Detalle de Tarjetas, Transferencias y Otros</strong> y revisa los <strong>Ingresos y Retiros Importados</strong> (ej. retiros de caja).</li>
+		<li><strong>Revisión de diferencias y envío:</strong> Compara <strong>Total Esperado en Sistema</strong> contra <strong>Total Contado en Arqueo</strong>, documenta cualquier sobrante o faltante en <strong>Notas del Arqueo</strong> y pulsa <strong>Enviar (Submit)</strong> para generar el <strong>Cierre de Turno POS Generado</strong> y disparar la alerta a Telegram si está activa.</li>
+	</ol>
+	<hr>
+	<h4>Reglas críticas y multi-compañía:</h4>
+	<ol>
+		<li><strong>Aislamiento por Empresa y Sucursal:</strong> El arqueo solo debe importar facturas, pagos y movimientos de efectivo del mismo <strong>Turno de Apertura POS</strong>, <strong>Empresa</strong> y <strong>Sucursal</strong>.</li>
+		<li><strong>Seguridad en conteo:</strong> Realiza el conteo físico a ciegas antes de contrastar los totales esperados para asegurar auditoría real.</li>
+		<li><strong>Cierre definitivo:</strong> Una vez enviado el arqueo y creado el <strong>POS Closing Shift</strong>, cualquier corrección debe ser autorizada y ejecutada por un supervisor.</li>
+	</ol>
+	<hr>
+	<h4>Pantallas relacionadas:</h4>
+	<ul class="mb-0">
+		<li><a href="/app/restaurant-cash-denomination">Restaurant Cash Denomination (Catálogo de denominaciones)</a></li>
+		<li><a href="/app/pos-opening-shift">POS Opening Shift (Apertura de turno)</a></li>
+		<li><a href="/app/pos-closing-shift">POS Closing Shift (Cierre de turno)</a></li>
+		<li><a href="/app/restaurant-telegram-settings">Restaurant Telegram Settings (Alertas de caja)</a></li>
+	</ul>
+</div>

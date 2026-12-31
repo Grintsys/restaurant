@@ -1,0 +1,24 @@
+<div class="p-1">
+	<h4 style="margin-top: 0;">Guía rápida de configuración: Restaurant Area</h4>
+	<ol>
+		<li><strong>Datos principales:</strong> Define el <strong>Nombre del área</strong> (ej. <em>Salón Principal</em>, <em>Terraza</em>, <em>Barra</em>), la <strong>Sucursal</strong>, la <strong>Empresa</strong> y el <strong>Estado</strong>.</li>
+		<li><strong>Capacidad y orden:</strong> Ajusta el <strong>Orden de visualización</strong> en el POS y la <strong>Capacidad estimada</strong> de personas.</li>
+		<li><strong>Operación del salón:</strong> Opcionalmente asigna un <strong>Mesero responsable</strong> y define si <strong>Permite apertura de cuentas</strong> en esta área.</li>
+		<li><strong>Mapa visual de mesas:</strong> Elige un <strong>Fondo del piso</strong> o sube una imagen de plano y guarda las coordenadas de ubicación en <strong>Diseño del mapa</strong>. Después crea las mesas vinculadas en <strong>Restaurant Table</strong>.</li>
+	</ol>
+	<hr>
+	<h4>Reglas críticas y multi-compañía:</h4>
+	<ol>
+		<li><strong>Jerarquía obligatoria:</strong> Mantén la estructura <strong>Company</strong> → <strong>Branch (Sucursal)</strong> → <strong>Restaurant Area</strong> → <strong>Restaurant Table</strong>.</li>
+		<li><strong>Coincidencia con POS Profile:</strong> La <strong>Empresa</strong> y la <strong>Sucursal</strong> del área deben coincidir exactamente con el <strong>POS Profile</strong> que opera las comandas y cobros de ese salón.</li>
+		<li><strong>Aislamiento entre restaurantes:</strong> Nunca asignes mesas de una sucursal o empresa a un área de otra razón social.</li>
+	</ol>
+	<hr>
+	<h4>Pantallas relacionadas:</h4>
+	<ul class="mb-0">
+		<li><a href="/app/restaurant-table">Restaurant Table (Mesas del salón)</a></li>
+		<li><a href="/app/pos-profile">POS Profile (Perfil de caja y sucursal)</a></li>
+		<li><a href="/app/restaurant-command">Restaurant Command (Comandas de cocina/bar)</a></li>
+		<li><a href="/app/restaurant-preparation-display">Restaurant Preparation Display (Pantallas KDS)</a></li>
+	</ul>
+</div>

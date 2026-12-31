@@ -1,0 +1,25 @@
+<div class="p-1">
+	<h4 style="margin-top: 0;">Guía rápida de configuración: Restaurant Preparation Display (KDS)</h4>
+	<ol>
+		<li><strong>Identificación:</strong> Define el <strong>Nombre de la pantalla</strong> (ej. <em>KDS Cocina</em>, <em>KDS Bar</em>), una <strong>Descripción</strong> opcional y marca <strong>Activa</strong>.</li>
+		<li><strong>Sucursal y empresa:</strong> Selecciona <strong>Sucursal</strong> y <strong>Empresa</strong> propietaria del monitor de preparación.</li>
+		<li><strong>Puntos de venta conectados:</strong> En la tabla <strong>Puntos de venta</strong> agrega los <strong>POS Profiles</strong> que enviarán pedidos a esta pantalla.</li>
+		<li><strong>Categorías filtradas:</strong> En <strong>Categorías de producto</strong> indica los grupos de platillos o bebidas que debe mostrar esta estación.</li>
+		<li><strong>Flujo de etapas y limpieza:</strong> Agrega en orden las <strong>Etapas de preparación</strong> (creadas en <strong>Restaurant Preparation Stage</strong>). Activa <strong>Eliminación automática</strong> y define <strong>Minutos para retirar pedidos</strong> una vez completados.</li>
+	</ol>
+	<hr>
+	<h4>Reglas críticas y multi-compañía:</h4>
+	<ol>
+		<li><strong>Coherencia de Company y Branch:</strong> Todos los <strong>POS Profiles</strong> enlazados en esta pantalla deben pertenecer a la misma <strong>Empresa</strong> y <strong>Sucursal</strong> para impedir fuga de comandas entre restaurantes.</li>
+		<li><strong>Orden lógico de etapas:</strong> Verifica que la secuencia de etapas refleje el proceso real de cocina (ej. <em>Pendiente</em> → <em>En preparación</em> → <em>Listo</em> → <em>Entregado</em>).</li>
+		<li><strong>Limpieza de pantalla:</strong> Un valor adecuado en <strong>Minutos para retirar pedidos</strong> evita saturar el monitor durante horas pico.</li>
+	</ol>
+	<hr>
+	<h4>Pantallas relacionadas:</h4>
+	<ul class="mb-0">
+		<li><a href="/app/restaurant-preparation-stage">Restaurant Preparation Stage (Etapas KDS)</a></li>
+		<li><a href="/app/restaurant-command">Restaurant Command (Impresión de comandas)</a></li>
+		<li><a href="/app/pos-profile">POS Profile (Perfiles de punto de venta)</a></li>
+		<li><a href="/app/restaurant-preparation-ticket">Restaurant Preparation Ticket (Tickets de cocina)</a></li>
+	</ul>
+</div>

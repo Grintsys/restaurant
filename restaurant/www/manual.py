@@ -10,7 +10,7 @@ import unicodedata
 import frappe
 import markdown2
 
-REPO_URL = "https://github.com/SOLFAHSA/restaurant/blob/feature/modulo-restaurante/"
+REPO_URL = "https://github.com/Grintsys/restaurant/blob/master/"
 IMAGE_PREFIX = "../restaurant/public/"
 CHAPTER_RE = re.compile(r"^## (\d+)\. (.+)$", re.M)
 HEADING_RE = re.compile(r"<h([234])>(.*?)</h\1>", re.S)

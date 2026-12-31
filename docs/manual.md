@@ -1,8 +1,8 @@
 # Manual de usuario por rol — LEAF Restaurante
 
-Este manual explica, paso a paso, cómo usa el sistema cada persona del restaurante. Está escrito para quien atiende, cocina, cobra o administra, no para programadores. La parte técnica está en el [README](../README.md) y en los documentos de `docs/`.
+Este manual explica, paso a paso, cómo usa el sistema cada persona del restaurante. Está escrito para quien atiende, cocina, cobra o administra, no para programadores. Está redactado para el equipo operativo y administrativo de LEAF ERP.
 
-**Dirección del sistema:** https://demo.grintsys.com
+**Dirección del sistema:** la URL asignada a tu negocio en LEAF ERP (por ejemplo, https://demo.grintsys.com)
 **Desarrollado por:** Juan Manuel Padilla, para Grintsys (LEAF ERP)
 
 ## Contenido
@@ -27,7 +27,7 @@ Este manual explica, paso a paso, cómo usa el sistema cada persona del restaura
 | **Gerente o supervisor** | Configurar áreas, mesas, cocina, comandas y cajas de su sucursal; mantener productos, precios, clientes y métodos de pago; autorizar cancelaciones; ver reportes y el dashboard | Crear usuarios, borrar cajas, configurar el correo del sistema ni ver otras sucursales |
 | **Dueño o administrador** | Todo, incluidas las cuentas de usuario, las cajas, las sucursales y el correo del sistema | — |
 
-Cada persona solo ve la información de **su sucursal**. Si algo no aparece, lo más probable es que tu usuario no tenga ese permiso: pídeselo al administrador.
+Cada persona solo ve la información de **su empresa y su sucursal**. Si algo no aparece, lo más probable es que tu usuario no tenga ese permiso: pídeselo al administrador.
 
 ---
 
@@ -35,7 +35,7 @@ Cada persona solo ve la información de **su sucursal**. Si algo no aparece, lo 
 
 ### Entrar al sistema
 
-1. Abre https://demo.grintsys.com en el navegador del teléfono, la tablet o la computadora.
+1. Abre la dirección web de tu sistema LEAF ERP (por ejemplo, https://demo.grintsys.com) en el navegador del teléfono, la tablet o la computadora.
 2. Pulsa **Iniciar sesión**.
 3. Escribe el correo y la contraseña que te dio el administrador y pulsa **Iniciar sesión**.
 
@@ -1923,7 +1923,7 @@ El selector de impresión ofrece estas alternativas.
 
 ### 6.8 Meseros: consultar y registrar al personal
 
-**Para qué sirve:** consultar, registrar y actualizar al personal de servicio del restaurante. Entra desde **Restaurante → Meseros**. Se abre el formulario y listado estándar de empleados de ERPNext con la designación Mesero, limitado por las empresas y sucursales autorizadas para tu cuenta.
+**Para qué sirve:** consultar, registrar y actualizar al personal de servicio del restaurante. Entra desde **Restaurante → Meseros**. Se abre el formulario y listado estándar de empleados de LEAF ERP con la designación Mesero, limitado por las empresas y sucursales autorizadas para tu cuenta.
 
 #### Consultar el listado de meseros
 
@@ -2069,8 +2069,8 @@ El supervisor debe controlar los pedidos demorados, verificar con el equipo cuá
 | **Grupo de Productos** | Categoría a la que pertenece, por ejemplo Bebidas, Entradas o Materia prima. |
 | **Unidad de Medida (UdM) predeterminada** | Unidad principal del artículo, por ejemplo Nos. para unidades, libras o kilogramos para ingredientes. |
 | **Deshabilitado** | Impide utilizar el artículo como producto activo. Déjalo desmarcado si va a estar disponible. |
-| **Permitir Elemento Alternativo** | Habilita el uso de artículos alternativos en los procesos de ERPNext que admiten sustituciones. |
-| **Mantener Stock** | Indica que ERPNext debe llevar las existencias y movimientos de inventario de ese mismo artículo. |
+| **Permitir Elemento Alternativo** | Habilita el uso de artículos alternativos en los procesos de LEAF ERP que admiten sustituciones. |
+| **Mantener Stock** | Indica que LEAF ERP debe llevar las existencias y movimientos de inventario de ese mismo artículo. |
 | **Posee variantes** | Convierte el artículo en una plantilla con variantes, por ejemplo tamaños o presentaciones. Las ventas utilizan sus variantes concretas. |
 | **Incluir artículo en fabricación** | Identifica el artículo para los procesos nativos de fabricación que correspondan. |
 | **Stock de apertura** | Cantidad inicial que se registra al crear un producto inventariable cuando se cuenta con la autorización y configuración de almacén necesarias. |
@@ -2108,7 +2108,7 @@ Las pestañas del producto organizan su información según la configuración de
 | **Tablero** | Consulta información y documentos relacionados con el artículo, si están disponibles. |
 | **Contabilidad** | Configuración contable del artículo para las operaciones estándar que correspondan. |
 | **Compras** y **Ventas** | Datos comerciales, unidades y operaciones de compra o venta del artículo. |
-| **Impuesto** | Consulta y selección de los impuestos configurados en ERPNext para ese producto. |
+| **Impuesto** | Consulta y selección de los impuestos configurados en LEAF ERP para ese producto. |
 | **Calidad** | Configuración de inspecciones de calidad cuando aplica. |
 | **Manufactura** | Información relacionada con la fabricación, según el tipo de producto. |
 | **Restaurante** | Visibilidad en el punto de venta, receta, opciones del cliente y apariencia de la tarjeta del menú. |
@@ -2124,13 +2124,13 @@ Abre el producto guardado y revisa las pestañas que correspondan a su uso. En l
 | **Contabilidad** | Los datos y cuentas contables predeterminados por compañía que corresponden a las operaciones del artículo, incluidos los almacenes cuando aparecen dentro de los valores predeterminados. |
 | **Compras** | Si el artículo se compra, su unidad de compra, proveedor y datos comerciales que correspondan. Por ejemplo, el restaurante compra los ingredientes de una receta. |
 | **Ventas** | Si se permite vender el artículo y su unidad de venta. Un platillo del menú debe estar habilitado para la venta y contar con el precio de la lista que utiliza la caja. |
-| **Impuesto** | Las plantillas de impuesto del producto que ERPNext utiliza al calcular su facturación. |
+| **Impuesto** | Las plantillas de impuesto del producto que LEAF ERP utiliza al calcular su facturación. |
 
 Para el inventario de Restaurante, revisa también **Restaurante → Configuración** y abre el Perfil de POS correspondiente a la sucursal. La factura del punto de venta utiliza el **Almacén** de ese perfil para los productos o componentes que actualizan existencias. El almacén predeterminado del artículo sirve de referencia en los demás flujos estándar donde corresponda.
 
 Para configurar el impuesto, abre **Impuesto**, agrega la plantilla del producto que la empresa haya configurado y verifica su aplicación, por ejemplo las plantillas de ISV 15 % o ISV 18 % utilizadas por el proyecto. En el caso de bebidas alcohólicas, selecciona la plantilla específica que corresponda a su clasificación fiscal y esté aprobada por el responsable de contabilidad. La clasificación aplicable requiere validación tributaria local.
 
-Pulsa **Guardar** después de revisar la información. Cuando realices una venta de prueba, comprueba el almacén utilizado y los impuestos que calcula la factura. ERPNext aplica la configuración de la empresa y del producto al generar el documento.
+Pulsa **Guardar** después de revisar la información. Cuando realices una venta de prueba, comprueba el almacén utilizado y los impuestos que calcula la factura. LEAF ERP aplica la configuración de la empresa y del producto al generar el documento.
 
 #### Decidir si el producto debe mantener stock
 
@@ -2138,14 +2138,14 @@ La opción **Mantener Stock** determina qué artículo controla el inventario. E
 
 | Caso | Mantener Stock | Configuración |
 | :--- | :--- | :--- |
-| Ingrediente, empaque o artículo en existencias (harina, carne, botella, bandeja) | Marcado | Registra su unidad de inventario, existencias y movimientos en ERPNext. |
+| Ingrediente, empaque o artículo en existencias (harina, carne, botella, bandeja) | Marcado | Registra su unidad de inventario, existencias y movimientos en LEAF ERP. |
 | Producto terminado que se almacena y se vende directamente (bebida embotellada) | Marcado | El inventario de ese producto se descuenta en las ventas que actualizan existencias. |
 | Platillo que se prepara con ingredientes (hamburguesa o pizza) | Desmarcado | Activa su receta en Restaurante y configura los componentes inventariables que se consumen al facturar. |
 | Platillo, servicio o menú sin control de componentes | Desmarcado | Puede venderse mediante su precio sin gestionar existencias del artículo terminado. |
 
-Para un artículo inventariable, las entradas y salidas se registran mediante los documentos de inventario de ERPNext, de acuerdo con los permisos del usuario. El Kardex o historial de inventario permite consultar los movimientos. Para un platillo con receta, el consumo se registra sobre los componentes inventariables mediante la factura que actualiza stock.
+Para un artículo inventariable, las entradas y salidas se registran mediante los documentos de inventario de LEAF ERP, de acuerdo con los permisos del usuario. El Kardex o historial de inventario permite consultar los movimientos. Para un platillo con receta, el consumo se registra sobre los componentes inventariables mediante la factura que actualiza stock.
 
-> **Importante:** define correctamente Mantener Stock desde la creación. ERPNext puede impedir cambiar ese indicador o la unidad base cuando ya existen movimientos históricos de inventario.
+> **Importante:** define correctamente Mantener Stock desde la creación. LEAF ERP puede impedir cambiar ese indicador o la unidad base cuando ya existen movimientos históricos de inventario.
 
 #### Configurar la pestaña Restaurante
 
@@ -2181,7 +2181,7 @@ Para un artículo inventariable, las entradas y salidas se registran mediante lo
 | **Guardar receta** | Registra los componentes y sus cantidades. |
 | **Abrir paquete de productos** | Consulta el paquete nativo donde se conserva la receta activa. |
 
-5. Guarda la receta y revisa la tabla de componentes y la cantidad de inventario equivalente. Cuando factures un platillo mediante el flujo que actualiza stock, ERPNext descontará los componentes correspondientes.
+5. Guarda la receta y revisa la tabla de componentes y la cantidad de inventario equivalente. Cuando factures un platillo mediante el flujo que actualiza stock, LEAF ERP descontará los componentes correspondientes.
 
 En el ejemplo de **Combo familiar #5**, la receta por cada combo incluye una Pepsi de dos litros, dos bandejas, tres unidades de tajadas y un pollo entero. Si se vende más de un combo, las cantidades de los componentes se multiplican según las unidades vendidas.
 
@@ -2369,7 +2369,7 @@ Abre **Productos y platillos**, selecciona un producto, busca su **Grupo de Prod
 
 ### 6.15 Métodos de pago: configurar las formas de cobro
 
-**Para qué sirve:** definir cómo puede pagar el cliente y qué cuenta contable existente utiliza ERPNext para registrar cada forma de cobro en la empresa correspondiente.
+**Para qué sirve:** definir cómo puede pagar el cliente y qué cuenta contable existente utiliza LEAF ERP para registrar cada forma de cobro en la empresa correspondiente.
 
 #### Consultar los métodos disponibles
 
@@ -2406,7 +2406,7 @@ Abre **Productos y platillos**, selecciona un producto, busca su **Grupo de Prod
 | :--- | :--- |
 | **Modo de pago** | Nombre que reconocerá el cajero durante el cobro, por ejemplo Transferencia bancaria. |
 | **Tipo** | Clasificación estándar: Efectivo (Cash), Banco (Bank), General o Teléfono (Phone). El tipo Efectivo tiene un tratamiento específico para el conteo de efectivo y el cambio de caja. |
-| **Habilitado** | Permite utilizar el método. ERPNext impide deshabilitarlo mientras siga asignado a un Perfil de POS. |
+| **Habilitado** | Permite utilizar el método. LEAF ERP impide deshabilitarlo mientras siga asignado a un Perfil de POS. |
 | **Cuentas** | Tabla donde se selecciona la cuenta contable asociada a cada compañía. |
 | **Compañía** | Empresa que utilizará el método. Debe corresponder a la cuenta contable seleccionada. |
 | **Cuenta predeterminada** | Cuenta existente de caja, banco o cuentas por cobrar que corresponda al método y a la compañía. Usa la indicada por el responsable contable. |
@@ -2422,7 +2422,7 @@ Abre **Productos y platillos**, selecciona un producto, busca su **Grupo de Prod
 2. En sus métodos de pago, agrega el método que guardaste y revisa el método predeterminado cuando corresponda. Guarda el Perfil de POS.
 3. Regresa al punto de venta, abre una cuenta de demostración y pulsa **Pago**. Comprueba que el nuevo método aparezca entre las opciones habilitadas y que puedas seleccionarlo al registrar el cobro.
 
-**Resultado:** el cajero puede identificar la forma de pago del cliente y ERPNext utiliza la cuenta contable configurada para ese método al emitir la factura y sus documentos correspondientes. El supervisor puede crear y editar los modos de pago; las cuentas contables se seleccionan del catálogo existente.
+**Resultado:** el cajero puede identificar la forma de pago del cliente y LEAF ERP utiliza la cuenta contable configurada para ese método al emitir la factura y sus documentos correspondientes. El supervisor puede crear y editar los modos de pago; las cuentas contables se seleccionan del catálogo existente.
 
 ---
 
@@ -2483,7 +2483,7 @@ Por ejemplo, si cuentas 4 billetes de L 50 y 3 monedas de L 1, el efectivo corre
 
 **Para qué sirve:** registrar los bancos que pueden utilizarse en el restaurante para identificar operaciones de cheque, tarjetas o transferencias durante el arqueo de caja.
 
-1. Entra en **Restaurante → Catálogo → Bancos**. Se abrirá el listado estándar de Banco de ERPNext.
+1. Entra en **Restaurante → Catálogo → Bancos**. Se abrirá el listado estándar de Banco de LEAF ERP.
 
 ![Listado de bancos sin registros, con las opciones para crear el primero](../restaurant/public/images/manual/supervisor/29-listado-bancos.png)
 
@@ -2548,7 +2548,7 @@ En el arqueo, utiliza el banco que corresponda al comprobante del medio de pago 
 | **Detalles de Contacto Principal** | Despliega los datos del contacto para registrar su teléfono y correo, cuando estén disponibles. |
 | **Detalles de la Dirección Primaria** | Despliega los datos de la dirección principal del cliente, incluyendo la ubicación y demás campos disponibles. |
 | **Edit Full Form** | Abre la ficha completa para registrar datos adicionales. |
-| **Guardar** | Registra el cliente en ERPNext. |
+| **Guardar** | Registra el cliente en LEAF ERP. |
 | **×** | Cierra la ventana sin continuar la creación rápida. |
 
 4. Completa los campos obligatorios y los datos de contacto y facturación necesarios. Verifica el nombre y la identificación tributaria con el cliente antes de guardar.
@@ -2871,7 +2871,7 @@ Antes de autorizar, comprueba con quien atiende la mesa qué se va a cancelar y 
    - **Cajero (Facturación Directa)**
    - **Supervisor de Restaurante**
 4. Guarda. La persona recibe un correo para crear su contraseña.
-5. Para limitarla a una sucursal, agrega un **Permiso de usuario** con su sucursal.
+5. Para limitarla a una empresa o sucursal, agrega un **Permiso de usuario** para **Empresa** y **Sucursal** en entornos multi-empresa.
 
 No compartas contraseñas: cada persona usa su propia cuenta, así el sistema registra quién hizo cada cosa.
 
@@ -2892,6 +2892,10 @@ Solo el administrador puede borrar una caja. Si ya tiene ventas, márcala como *
 - **Precios de productos** y **Listas de precios:** los precios de venta.
 - Las recetas indican qué ingredientes y en qué cantidad (onzas, libras, unidades) usa cada platillo. Al facturar, el sistema descuenta esos ingredientes del inventario.
 
+### Facturación fiscal SAR (Honduras)
+
+Antes de facturar en Honduras, el administrador debe verificar la configuración de la empresa en **Configuración Fiscal (`Fiscal Configuration`)** y registrar los rangos CAI o CAEE vigentes en **Autorización Fiscal (`Fiscal Authorization`)**. Cada pantalla de configuración clave incluye al final del formulario una **Guía rápida de configuración** con sus reglas multi-empresa y enlaces relacionados.
+
 ### Avisos por Telegram
 
 El sistema avisa por Telegram cuando una caja o un arqueo se cierra **con descuadre** (sobrante o faltante). Así te enteras aunque no estés en el local.
@@ -2904,7 +2908,7 @@ Los pasos para conectar el bot, detectar el chat y enviar la prueba están en [6
 
 > **Importante:** solo el administrador configura el correo. Por estas cuentas salen los enlaces para recuperar contraseñas, así que el supervisor no las ve ni las puede cambiar.
 
-1. Entra en **Restaurante → Configuración → Correo electrónico**. Se abre la lista **Cuentas de correo electrónico** de Frappe.
+1. Entra en **Restaurante → Configuración → Correo electrónico**. Se abre la lista **Cuentas de correo electrónico** de LEAF ERP.
 
 ![Listado actualizado de cuentas de correo y botón de creación, con la cuenta de envío anonimizada](../restaurant/public/images/manual/supervisor/37-listado-correo.png)
 
@@ -3003,3 +3007,9 @@ Espera a que vuelva y pulsa **Reintentar conexión**. Lo que ya estaba guardado 
 
 **Olvidé mi contraseña.**
 En la pantalla de inicio pulsa **¿Olvidaste tu contraseña?** Si no te llega el correo, pide al administrador que te la restablezca.
+
+**¿Cómo consulto dudas rápidas dentro del sistema?**
+Si tu sitio tiene habilitado el **Asistente IA de LEAF**, puedes consultarle dudas operativas o procesos paso a paso directamente desde el escritorio. Además, las pantallas principales de configuración muestran una guía rápida integrada al final del formulario.
+
+**No veo mi empresa, sucursal o caja.**
+LEAF ERP aísla la información por **Empresa** y **Sucursal** mediante **Permiso de usuario**. Pide al administrador que revise los permisos asignados a tu cuenta.
